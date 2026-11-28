@@ -512,6 +512,19 @@
     if(document.querySelector('.r3-menu')) return reefBoardMenuClose();
     var m = document.createElement('div'); m.className = 'r3-menu' + (reefNight() ? ' night' : ''); m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Menu');
     var buckets = { quick: [], learn: [], play: [], util: [] };
+    var tileColors = {
+      '[data-act="open-library"]': 't-teal',
+      '[data-act="open-stats"]': 't-gold',
+      '[data-act="toggle-edit-mode"]': 't-coral',
+      '[data-r3-shop]': 't-rose',
+      '[data-r3-games]': 't-plum',
+      '[data-jmb-camera]': 't-mint',
+      '#askBtn': 't-sky',
+      '[data-r3-voy]': 't-gold',
+      '[data-r3-mode]': 't-teal',
+      '.rb-guide > summary': 't-sky',
+      '[data-whats-new]': 't-amber'
+    };
     var seen = {};
     BOARD_MENU.forEach(function(it){
       if(seen[it[0]]) return;
@@ -525,32 +538,41 @@
       var isOn = (it[0].indexOf('music-toggle') >= 0 && orig.getAttribute('aria-pressed') === 'true') ||
                  (it[0].indexOf('toggle-sound') >= 0 && /off/.test(orig.getAttribute('aria-label') || '')) ||
                  (it[0] === '[data-r3-theme]' && reefNight());
-      buckets[sec].push({ orig: orig, label: label, svg: svg, isOn: isOn, sec: sec });
+      var tone = tileColors[it[0]] || (/shop/i.test(label) ? 't-rose' : /camera/i.test(label) ? 't-mint' : /ask /i.test(label) ? 't-sky' : /game/i.test(label) ? 't-plum' : 't-teal');
+      buckets[sec].push({ orig: orig, label: label, svg: svg, isOn: isOn, sec: sec, tone: tone });
     });
     function addRow(parent, entry, cls){
       var row = document.createElement('button'); row.type = 'button';
-      row.className = 'r3-menu-row' + (cls ? ' ' + cls : '') + (entry.isOn ? ' on' : '');
+      row.className = 'r3-menu-row' + (cls ? ' ' + cls : '') + (entry.tone && cls.indexOf('r3-menu-tile') >= 0 ? ' ' + entry.tone : '') + (entry.isOn ? ' on' : '');
       row.setAttribute('role', 'menuitem');
-      row.innerHTML = entry.svg + '<span>' + esc(entry.label) + '</span>';
+      row.innerHTML = '<i class="r3-menu-ic" aria-hidden="true">' + entry.svg + '</i><span>' + esc(entry.label) + '</span>';
       row.addEventListener('click', function(){
         reefBoardMenuClose(); entry.orig.click();
         if(entry.orig.tagName === 'SUMMARY' && entry.orig.parentElement.open) entry.orig.focus({preventScroll:true});
       });
       parent.appendChild(row);
     }
+    // Handcrafted Adventure Satchel / NookPhone Pause Menu Header (Shelly/Lumi medallion + explorer name!)
+    var profName = (S && S.profile && S.profile.name) ? S.profile.name : 'Explorer';
+    var head = document.createElement('div'); head.className = 'r3-menu-banner';
+    head.innerHTML = '<span class="r3-menu-ava" aria-hidden="true">' + (typeof reefGuideMini === 'function' ? reefGuideMini(reefNight()) : '🐢') + '</span>' +
+      '<div class="r3-menu-who"><b>' + esc(profName) + '</b><small>' + (reefNight() ? 'Midnight Reef' : 'Coral Classroom') + '</small></div>';
+    m.appendChild(head);
     if(buckets.quick.length){
       var qBar = document.createElement('div'); qBar.className = 'r3-menu-quick';
       buckets.quick.forEach(function(e){ addRow(qBar, e, 'r3-menu-pill'); });
       m.appendChild(qBar);
     }
-    [['learn', 'Learn & navigate'], ['play', 'Play & tools']].forEach(function(pair){
-      var list = buckets[pair[0]]; if(!list.length) return;
-      var hd = document.createElement('div'); hd.className = 'r3-menu-hd'; hd.textContent = pair[1];
-      m.appendChild(hd);
+    // Colorful tactile 3D game-app squircle tile grid (span last orphan tile full-width so the grid is 100% symmetrical!)
+    var allTiles = buckets.learn.concat(buckets.play);
+    if(allTiles.length){
       var grid = document.createElement('div'); grid.className = 'r3-menu-grid';
-      list.forEach(function(e){ addRow(grid, e, ''); });
+      var spanLast = (allTiles.length % 3 === 1);
+      allTiles.forEach(function(e, idx){
+        addRow(grid, e, (spanLast && idx === allTiles.length - 1) ? 'r3-menu-tile wide' : 'r3-menu-tile');
+      });
       m.appendChild(grid);
-    });
+    }
     if(buckets.util.length){
       var foot = document.createElement('div'); foot.className = 'r3-menu-foot';
       buckets.util.forEach(function(e){ addRow(foot, e, 'r3-menu-sub'); });

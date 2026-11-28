@@ -57,20 +57,116 @@
       return fetch(name + '.mp3').then(function(r){ if(!r.ok) throw new Error('status ' + r.status); reefMusicNote(name, 'downloaded'); return r.arrayBuffer(); });
     });
   }
+  // Per-region studio acoustic & tonal vibe profiles so every island's designated musical identity
+  // (cavernous crystal echo, heroic wooden-hull brass, breezy steel-drum beach, dry crisp puzzle pier,
+  // hollow stone lighthouse rotunda, sunny accordion boardwalk vs smoky jazz lounge, dreamy lagoon) pops immediately!
+  var RM_VIBES = {
+    'day-song':                 { lowG: 2.2, lowF: 180, midG: 3.4, midF: 3000, midQ: .85, hiG: 2.2, hiF: 5200, lp: 18000, dly: .18, fb: .26, wet: .15 },
+    'night-song':               { lowG: 4.4, lowF: 130, midG: 1.8, midF: 2400, midQ: .80, hiG: -.8, hiF: 5000, lp:  6400, dly: .34, fb: .40, wet: .28 },
+    'region-caves-song':        { lowG: 3.8, lowF: 120, midG: 4.8, midF: 4000, midQ: 1.0, hiG: 3.2, hiF: 6200, lp: 18000, dly: .29, fb: .48, wet: .38 },
+    'region-caves-night-song':  { lowG: 4.5, lowF: 110, midG: 5.0, midF: 4300, midQ: 1.1, hiG: 2.4, hiF: 6000, lp: 11000, dly: .38, fb: .54, wet: .44 },
+    'region-captain-song':      { lowG: 4.8, lowF: 175, midG: 4.4, midF: 1350, midQ: .90, hiG: 3.0, hiF: 5000, lp: 18000, dly: .14, fb: .24, wet: .18 },
+    'region-captain-night-song':{ lowG: 4.6, lowF: 150, midG: 3.0, midF: 1100, midQ: .85, hiG: -.6, hiF: 4600, lp:  7600, dly: .22, fb: .32, wet: .24 },
+    'region-beach-song':        { lowG: 2.4, lowF: 165, midG: 4.6, midF: 3600, midQ: .90, hiG: 3.4, hiF: 5800, lp: 18000, dly: .21, fb: .30, wet: .22 },
+    'region-beach-night-song':  { lowG: 3.8, lowF: 195, midG: 2.4, midF: 2100, midQ: .85, hiG: -.6, hiF: 4800, lp:  7200, dly: .26, fb: .34, wet: .26 },
+    'region-lagoon-song':       { lowG: 3.0, lowF: 240, midG: 3.8, midF: 3400, midQ: .85, hiG: 2.6, hiF: 5600, lp: 18000, dly: .31, fb: .40, wet: .31 },
+    'region-lagoon-night-song': { lowG: 3.6, lowF: 180, midG: 4.2, midF: 2900, midQ: .95, hiG: 0.4, hiF: 5200, lp:  8200, dly: .35, fb: .42, wet: .33 },
+    'region-light-song':        { lowG:-1.2, lowF: 210, midG: 4.6, midF: 2800, midQ: 1.0, hiG: 2.8, hiF: 5400, lp: 18000, dly: .115,fb: .36, wet: .26 },
+    'region-light-night-song':  { lowG: 4.2, lowF: 140, midG: 3.4, midF: 2200, midQ: .90, hiG: 0.6, hiF: 4800, lp:  8400, dly: .165,fb: .42, wet: .32 },
+    'region-town-song':         { lowG: 2.0, lowF: 190, midG: 4.5, midF: 1900, midQ: .90, hiG: 3.2, hiF: 5400, lp: 18000, dly: .09, fb: .16, wet: .08 },
+    'region-town-night-song':   { lowG: 4.6, lowF: 170, midG: 3.2, midF: 1450, midQ: .90, hiG:-1.6, hiF: 4400, lp:  5400, dly: .19, fb: .28, wet: .20 },
+    'region-patterns-song':     { lowG: 2.4, lowF: 145, midG: 4.8, midF: 2650, midQ: 1.0, hiG: 3.0, hiF: 5800, lp: 18000, dly: .06, fb: .10, wet: .04 },
+    'region-patterns-night-song':{ lowG: 2.8, lowF: 155, midG: 4.0, midF: 2500, midQ: .95, hiG: 1.2, hiF: 5000, lp: 11000, dly: .12, fb: .18, wet: .10 }
+  };
   function reefMusicBus(ctx){
     if(RM.bus && RM.busCtx === ctx) return RM.bus;
     if(!ctx || typeof ctx.createBiquadFilter !== 'function') return null;
     try {
       var lp = ctx.createBiquadFilter();
       lp.type = 'lowpass'; lp.frequency.value = RM.speechDuck ? 2400 : 18000; lp.Q.value = 0.5;
-      // Warm melodic presence boost (+1.8 dB @ 2.6 kHz) so the orchestral regional melodies sparkle clearly on laptop & mobile speakers.
+      var low = ctx.createBiquadFilter();
+      low.type = 'lowshelf'; low.frequency.value = 180; low.gain.value = 2.0;
       var eq = ctx.createBiquadFilter();
-      eq.type = 'peaking'; eq.frequency.value = 2600; eq.Q.value = 0.85; eq.gain.value = 1.8;
-      lp.connect(eq);
-      eq.connect(ctx.destination);
-      RM.bus = lp; RM.busEq = eq; RM.busCtx = ctx; RM._busFocus = !!RM.speechDuck;
+      eq.type = 'peaking'; eq.frequency.value = 2600; eq.Q.value = 0.85; eq.gain.value = 2.4;
+      var hi = ctx.createBiquadFilter();
+      hi.type = 'highshelf'; hi.frequency.value = 5200; hi.gain.value = 1.6;
+      lp.connect(low); low.connect(eq); eq.connect(hi); hi.connect(ctx.destination);
+      // Per-region spatial echo / chamber resonance send (smoothly morphs dry/wet & delay time per island!)
+      var dly = null, fb = null, wet = null, wetLp = null;
+      if(typeof ctx.createDelay === 'function' && typeof ctx.createGain === 'function'){
+        try {
+          dly = ctx.createDelay(1.0); dly.delayTime.value = 0.18;
+          fb = ctx.createGain(); fb.gain.value = 0.24;
+          wetLp = ctx.createBiquadFilter(); wetLp.type = 'lowpass'; wetLp.frequency.value = 3800;
+          wet = ctx.createGain(); wet.gain.value = 0.12;
+          hi.connect(dly); dly.connect(wetLp); wetLp.connect(fb); fb.connect(dly); wetLp.connect(wet); wet.connect(ctx.destination);
+        } catch(e2){ dly = fb = wet = wetLp = null; }
+      }
+      RM.bus = lp; RM.busLow = low; RM.busEq = eq; RM.busHi = hi; RM.busDly = dly; RM.busFb = fb; RM.busWet = wet;
+      RM.busCtx = ctx; RM._busFocus = !!RM.speechDuck; RM._busVibe = null;
       return lp;
     } catch(e){ return null; }
+  }
+  function reefMusicApplyVibe(name, focus){
+    if(!RM.bus || !RM.busCtx) return;
+    var v = RM_VIBES[name] || { lowG: 1.5, lowF: 180, midG: 2.0, midF: 2600, midQ: .85, hiG: 1.0, hiF: 5200, lp: 18000, dly: .16, fb: .20, wet: .08 };
+    var key = (name || 'default') + ':' + (focus ? '1' : '0');
+    if(RM._busVibe === key) return;
+    RM._busVibe = key;
+    try {
+      var now = RM.busCtx.currentTime, dur = 0.65;
+      function ramp(param, val){
+        if(!param || typeof param.linearRampToValueAtTime !== 'function') return;
+        param.cancelScheduledValues(now); param.setValueAtTime(param.value, now); param.linearRampToValueAtTime(val, now + dur);
+      }
+      ramp(RM.bus.frequency, focus ? 2400 : v.lp);
+      if(RM.busLow){ ramp(RM.busLow.frequency, v.lowF); ramp(RM.busLow.gain, v.lowG); }
+      if(RM.busEq){ ramp(RM.busEq.frequency, v.midF); ramp(RM.busEq.Q, v.midQ); ramp(RM.busEq.gain, v.midG); }
+      if(RM.busHi){ ramp(RM.busHi.frequency, v.hiF); ramp(RM.busHi.gain, v.hiG); }
+      if(RM.busDly && RM.busFb && RM.busWet){
+        ramp(RM.busDly.delayTime, v.dly);
+        ramp(RM.busFb.gain, focus ? v.fb * 0.45 : v.fb);
+        ramp(RM.busWet.gain, focus ? v.wet * 0.35 : v.wet);
+      }
+    } catch(e){}
+  }
+  // Short bespoke musical arrival motif (in each region's exact key & instrument character!) played once on region entry.
+  function reefRegionArrivalSting(name){
+    if(!name || !RM_VIBES[name] || !reefSoundOn() || !reefMusicOn() || document.hidden) return;
+    if(typeof reefCalm === 'function' && reefCalm()) return;
+    var c = RM.busCtx || reefMusicCtx();
+    if(!c || c.state !== 'running' || typeof c.createOscillator !== 'function') return;
+    var motifs = {
+      'region-caves-song':         { notes: [440, 523.25, 659.25, 739.99, 880], step: .12, type: 'sine',     dur: .95, vol: .095, dly: .28 }, // A Dorian crystal chime
+      'region-caves-night-song':   { notes: [440, 587.33, 659.25, 739.99, 1046.5], step: .15, type: 'sine',  dur: 1.15, vol: .085, dly: .36 },
+      'region-captain-song':       { notes: [293.66, 440, 587.33, 698.46],     step: .11, type: 'triangle', dur: .78, vol: .11,  dly: .14 }, // D Minor heroic horn call
+      'region-captain-night-song': { notes: [293.66, 349.23, 440, 587.33],     step: .15, type: 'triangle', dur: 1.0, vol: .09,  dly: .22 },
+      'region-beach-song':         { notes: [523.25, 659.25, 739.99, 987.77],  step: .10, type: 'triangle', dur: .75, vol: .095, dly: .20 }, // C Lydian steel-drum sparkle
+      'region-beach-night-song':   { notes: [392.00, 493.88, 587.33, 739.99],  step: .14, type: 'sine',     dur: .95, vol: .085, dly: .25 },
+      'region-lagoon-song':        { notes: [293.66, 369.99, 440, 587.33, 739.99], step: .11, type: 'sine', dur: 1.0, vol: .09,  dly: .30 }, // D Major storybook harp
+      'region-lagoon-night-song':  { notes: [587.33, 739.99, 880, 1174.66],    step: .14, type: 'sine',     dur: 1.05, vol: .075, dly: .34 },
+      'region-light-song':         { notes: [311.13, 466.16, 622.25, 932.33],  step: .14, type: 'sine',     dur: .95, vol: .095, dly: .12 }, // Eb Major lighthouse bell
+      'region-light-night-song':   { notes: [311.13, 392.00, 466.16, 622.25],  step: .16, type: 'triangle', dur: 1.05, vol: .085, dly: .18 },
+      'region-town-song':          { notes: [392.00, 493.88, 587.33, 659.25, 783.99], step: .08, type: 'triangle', dur: .62, vol: .095, dly: .09 }, // G6 harbor swing
+      'region-town-night-song':    { notes: [392.00, 493.88, 659.25, 739.99],  step: .14, type: 'sine',     dur: .92, vol: .085, dly: .20 },
+      'region-patterns-song':      { notes: [349.23, 440, 523.25, 587.33, 698.46], step: .075, type: 'triangle', dur: .52, vol: .095, dly: .06 }, // F Major marimba pattern
+      'region-patterns-night-song':{ notes: [349.23, 523.25, 659.25, 698.46],  step: .11, type: 'sine',     dur: .80, vol: .080, dly: .14 }
+    };
+    var mf = motifs[name]; if(!mf) return;
+    try {
+      var t0 = c.currentTime + .03, out = c.createGain(), dly = c.createDelay(1), fb = c.createGain(), wet = c.createGain();
+      dly.delayTime.value = mf.dly; fb.gain.value = .36; wet.gain.value = .32;
+      out.gain.value = 1;
+      out.connect(c.destination); out.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(c.destination);
+      mf.notes.forEach(function(freq, idx){
+        var o = c.createOscillator(), g = c.createGain(), st = t0 + idx * mf.step;
+        o.type = mf.type; o.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(.0001, st);
+        g.gain.exponentialRampToValueAtTime(mf.vol, st + .018);
+        g.gain.exponentialRampToValueAtTime(.0001, st + mf.dur);
+        o.connect(g); g.connect(out); o.start(st); o.stop(st + mf.dur + .05);
+      });
+    } catch(e){}
   }
   function reefMusicEl(name){
     if(RM_SONGS.indexOf(name) < 0) return null;
@@ -203,11 +299,13 @@
         reefMusicPause(m);
       });
       RM.cur = null;
+      RM._busVibe = null;
       if(RM.bus && RM.busCtx){
         try {
           var bNow = RM.busCtx.currentTime;
           RM.bus.frequency.cancelScheduledValues(bNow);
           RM.bus.frequency.setValueAtTime(2400, bNow);
+          if(RM.busWet){ RM.busWet.gain.cancelScheduledValues(bNow); RM.busWet.gain.setValueAtTime(0, bNow); }
           RM._busFocus = true;
         } catch(e){}
       }
@@ -223,17 +321,16 @@
       var fade = !RM.cur || name === 'timer-song' || RM.cur === 'timer-song' ? .25 : on && RM.cur === name ? (RM.speechDuck ? .25 : .8) : 1.2;   // the very first song comes straight in   // switching songs crossfades; the timer comes in quickly
       reefMusicLevel(m, on ? tg.vol * RM_BASE * RM.duck * speechMul : 0, fade);
     });
+    var prevCur = RM.cur;
     RM.cur = tg ? tg.name : null;
+    if(RM.cur && prevCur && RM.cur !== prevCur && /^region-/.test(RM.cur)){
+      reefRegionArrivalSting(RM.cur);
+    }
     if(RM.bus && RM.busCtx){
       try {
         var focus = !tg || tg.vol < 0.9 || RM.duck < 0.9 || !!RM.speechDuck;
-        if(RM._busFocus !== focus){
-          RM._busFocus = focus;
-          var now = RM.busCtx.currentTime;
-          RM.bus.frequency.cancelScheduledValues(now);
-          RM.bus.frequency.setValueAtTime(RM.bus.frequency.value, now);
-          RM.bus.frequency.linearRampToValueAtTime(focus ? 2400 : 18000, now + (focus ? 0.3 : 0.45));
-        }
+        RM._busFocus = focus;
+        reefMusicApplyVibe(RM.cur, focus);
       } catch(e){}
     }
   }

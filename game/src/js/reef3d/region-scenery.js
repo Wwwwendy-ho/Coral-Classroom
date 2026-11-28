@@ -2434,7 +2434,8 @@
         return;
       }
       var geo=own(new T.BufferGeometry());geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
-      var patFloorTex=id==='caves' ? makeCaveStrataTex() : (id==='patterns' ? makePierPlankTex() : null), patFloorMat=null, patScale=id==='caves'?7.2:(id==='patterns'?4.6:6.4);
+      var patFloorTex=id==='caves' ? makeCaveStrataTex() : (id==='patterns' ? makePierPlankTex() : null);
+      var patFloorMat=null, patScale=id==='caves'?7.2:(id==='patterns'?4.6:6.4);
       if(patFloorTex){
         var gUvs=[];
         for(var gi2=0;gi2<pos.length;gi2+=3) gUvs.push(pos[gi2]/patScale,pos[gi2+2]/patScale);
@@ -2443,9 +2444,44 @@
       }
       var floor;
       if(patFloorMat){ floor=mesh(geo,patFloorMat,0,0,0); root.add(floor); }
-      else { floor=add(geo,id==='town'?'#a59b87':top,0,0,0,0,0,0,false); }
+      else {
+        // Apply rich shared world-surfaces atlas texture ('stone' / 'sand' / 'grass') so Harbor Town, Bottle Beach & Story Lagoon
+        // floors have genuine tactile surface grain instead of plain flat polygons (while staying 100% pureAtlas!).
+        var surfKind = id==='town' ? 'stone' : (id==='beach' ? 'sand' : (id==='lagoon' ? 'grass' : 'stone'));
+        floor=add(geo,id==='town'?'#c8bba2':top,0,0,0,0,0,0,surfKind);
+      }
       floor.userData.reefStructure='broad-ground';floor.userData.reefGround=true;
       if(id==='town')pattern(tops,deckY+.006,false);
+      // Add rich sculpted inlaid ground craft directly on pureAtlas islands (wind-rippled sand bars & shells on Beach,
+      // mossy river-stone stepping flagstones & wildflower clusters on Lagoon, sun-baked limestone plazas on Town!).
+      if(id==='beach' || id==='lagoon' || id==='town'){
+        for(var fi0=0;fi0<main.length;fi0++){
+          var fs=main[fi0], fn=main[(fi0+1)%main.length];
+          var fmx=(fs.x+fn.x)*.5, fmz=(fs.z+fn.z)*.5;
+          var fang=Math.atan2(fn.x-fs.x,fn.z-fs.z);
+          if(id==='beach'){
+            // Sun-sculpted wind-rippled golden sandbar ribs & pearly beach pebbles framing the sandy route
+            var rib=add(cyl(1.35,1.55,.04,10),fi0%2?'#f4dfac':'#e6c98e',fmx,deckY+.014,fmz,0,fang,0,'sand');
+            rib.scale.set(1.35,1,.58); rib.userData.reefGround=true;
+            if(fi0%2===0){
+              var shP=add(cyl(.22,.26,.04,7),'#fff2dc',fmx+(fi0%4?1.5:-1.5),deckY+.022,fmz+(fi0%3?1.1:-1.1),0,fi0,0,'stone');
+              shP.userData.reefGround=true;
+            }
+          } else if(id==='lagoon'){
+            // Inlaid warm mossy limestone stepping flagstones & emerald clover tufts along the lagoon promenade
+            var st1=add(cyl(.78,.86,.045,8),fi0%2?'#d9d2b6':'#cfc8a8',fmx,deckY+.018,fmz,0,fang+.3,0,'stone');
+            st1.scale.set(1.2,1,.85); st1.userData.reefGround=true;
+            var moss=add(cyl(.55,.68,.032,7),fi0%2?'#5db668':'#4ea45c',fmx+(fi0%2?1.6:-1.6),deckY+.014,fmz+(fi0%3?-1.2:1.2),0,fi0,0,'grass');
+            moss.userData.reefGround=true;
+          } else if(id==='town'){
+            // Inlaid warm Mediterranean terracotta & ivory plaza mosaic flagstones between cobblestones
+            var pz=block(2.15,.028,2.15,fi0%2?'#d6b892':'#e5d6b8',fmx,deckY+.012,fmz,fang,'stone');
+            pz.userData.reefGround=true;
+            var trim=block(1.38,.032,1.38,fi0%2?'#c78868':'#b6a88f',fmx,deckY+.015,fmz,fang+Math.PI*.25,'stone');
+            trim.userData.reefGround=true;
+          }
+        }
+      }
       if(patFloorMat){
         // Keep the damp outer shelf rim textured seamlessly with the same seabed map
         var wp=[], wc=[], wuv=[];
@@ -10274,41 +10310,72 @@
             // Smooth 20-segment curved masonry spandrel fill & 18-segment classical limestone voussoir arch + springline imposts
             archedSpandrel(wA0,wA1,tr.ySpring,tr.yCrown,tr.yTop,wallThick,tr.wallCol);
             voussoirArch(wA0,wA1,tr.ySpring,tr.yCrown,tr.yTop,wallThick,tr.trimCol);
-            // Slender burnished-brass lighthouse window mullions (1 center vertical bar + 2 slim horizontal transoms)
-            var rMulBot=rWallAt(tr.yBot)+0.45, rMulTop=rWallAt(tr.yCrown)+0.45;
-            var mBx=cxL+Math.cos(aMid)*rMulBot, mBz=czL+Math.sin(aMid)*rMulBot;
-            var mTx=cxL+Math.cos(aMid)*rMulTop, mTz=czL+Math.sin(aMid)*rMulTop;
-            var mLen=Math.hypot(mTx-mBx,tr.yCrown-tr.yBot,mTz-mBz);
-            limb(mBx,tr.yBot+0.15,mBz,mTx-mBx,tr.yCrown-tr.yBot-0.15,mTz-mBz,mLen,0.055,0.055,'#c79a40',false);
-            [tr.yBot+(tr.ySpring-tr.yBot)*0.52, tr.ySpring].forEach(function(yTr, tri){
-              var mA0=tri ? (wA0 + 0.085) : (wA0 + 0.068), mA1=tri ? (wA1 - 0.085) : (wA1 - 0.068);
-              var rT=rWallAt(yTr)+0.72;
-              var tLx=cxL+Math.cos(mA0)*rT, tLz=czL+Math.sin(mA0)*rT;
-              var tRx=cxL+Math.cos(mA1)*rT, tRz=czL+Math.sin(mA1)*rT;
-              var tLen=Math.hypot(tRx-tLx,tRz-tLz);
-              limb(tLx,yTr,tLz,tRx-tLx,0,tRz-tLz,tLen,0.048,0.048,'#c79a40',false);
+            // Finished Architectural Maritime Arched Window Sash:
+            // Perimeter bronze-brass frame seated flush into the curved stone jambs & exact cosine-sine arch curve,
+            // 3 vertical mullions reaching cleanly from sill to arch crown, 2 curved jamb-to-jamb transoms, + translucent glazed pane!
+            var aW0=wA0+0.005, aW1=wA1-0.005, aHalf=(aW1-aW0)*0.5, archH=tr.yCrown-tr.ySpring;
+            var rOffW=0.48, ySill=tr.yBot+0.16;
+            // 1. Solid side jamb perimeter frame bars anchored cleanly into the masonry cheeks (sill -> springline)
+            [aW0, aW1].forEach(function(sAng){
+              var rB=rWallAt(ySill)+rOffW, rT=rWallAt(tr.ySpring)+rOffW;
+              var bx=cxL+Math.cos(sAng)*rB, bz=czL+Math.sin(sAng)*rB;
+              var tx=cxL+Math.cos(sAng)*rT, tz=czL+Math.sin(sAng)*rT;
+              limb(bx,ySill,bz,tx-bx,tr.ySpring-ySill,tz-bz,Math.hypot(tx-bx,tr.ySpring-ySill,tz-bz),0.056,0.056,'#b98a34',false);
             });
-            // Burnished-brass arched window perimeter sash frames (side jambs, bottom sill rail & curved arch crown)
-            [wA0 + 0.015, wA1 - 0.015].forEach(function(sAng){
-              var sBx=cxL+Math.cos(sAng)*rMulBot, sBz=czL+Math.sin(sAng)*rMulBot;
-              var rSp=rWallAt(tr.ySpring)+0.45;
-              var sTx=cxL+Math.cos(sAng)*rSp, sTz=czL+Math.sin(sAng)*rSp;
-              var sLen=Math.hypot(sTx-sBx,tr.ySpring-(tr.yBot+0.14),sTz-sBz);
-              limb(sBx,tr.yBot+0.14,sBz,sTx-sBx,tr.ySpring-(tr.yBot+0.14),sTz-sBz,sLen,0.042,0.042,'#c79a40',false);
+            // 2. Curved bottom sill rail & 2 curved horizontal transoms spanning 100% jamb-to-jamb (ZERO floating gaps!)
+            [ySill, ySill+(tr.ySpring-ySill)*0.48, tr.ySpring].forEach(function(yTr, tri){
+              var nH=3, rT=rWallAt(yTr)+rOffW, barR=tri===0?0.056:0.048;
+              for(var hi=0;hi<nH;hi++){
+                var ha0=aW0+(aW1-aW0)*(hi/nH), ha1=aW0+(aW1-aW0)*((hi+1)/nH);
+                var hx0=cxL+Math.cos(ha0)*rT, hz0=czL+Math.sin(ha0)*rT;
+                var hx1=cxL+Math.cos(ha1)*rT, hz1=czL+Math.sin(ha1)*rT;
+                limb(hx0,yTr,hz0,hx1-hx0,0,hz1-hz0,Math.hypot(hx1-hx0,hz1-hz0),barR,barR,'#c79a40',false);
+              }
             });
-            var sbLx=cxL+Math.cos(wA0+0.015)*rMulBot, sbLz=czL+Math.sin(wA0+0.015)*rMulBot;
-            var sbRx=cxL+Math.cos(wA1-0.015)*rMulBot, sbRz=czL+Math.sin(wA1-0.015)*rMulBot;
-            limb(sbLx,tr.yBot+0.16,sbLz,sbRx-sbLx,0,sbRz-sbLz,Math.hypot(sbRx-sbLx,sbRz-sbLz),0.044,0.044,'#c79a40',false);
-            var nSash=5, aS0=wA0+0.015, aS1=wA1-0.015, rArchS=rWallAt(tr.ySpring)+0.45;
+            // 3. Three vertical mullions (left-quarter, center, right-quarter) running cleanly from sill to the exact arch curve!
+            [-0.48, 0, 0.48].forEach(function(uFrac){
+              var mAng=aMid+uFrac*aHalf;
+              var yTopM=tr.ySpring+Math.sqrt(Math.max(0.05,1-uFrac*uFrac))*archH-0.04;
+              var rB=rWallAt(ySill)+rOffW, rT=rWallAt(yTopM)+rOffW;
+              var bx=cxL+Math.cos(mAng)*rB, bz=czL+Math.sin(mAng)*rB;
+              var tx=cxL+Math.cos(mAng)*rT, tz=czL+Math.sin(mAng)*rT;
+              var radM=uFrac===0?0.055:0.044;
+              limb(bx,ySill,bz,tx-bx,yTopM-ySill,tz-bz,Math.hypot(tx-bx,yTopM-ySill,tz-bz),radM,radM,'#c79a40',false);
+            });
+            // 4. Smooth 8-segment curved brass arch sash following the EXACT cosine-sine intrados curve of archedSpandrel!
+            var nSash=8;
             for(var si2=0;si2<nSash;si2++){
-              var ph0=si2/nSash*Math.PI, ph1=(si2+1)/nSash*Math.PI;
-              var sa0=aS0+(aS1-aS0)*(si2/nSash), sa1=aS0+(aS1-aS0)*((si2+1)/nSash);
-              var sy0=tr.ySpring+Math.sin(ph0)*(tr.yCrown-tr.ySpring-0.08);
-              var sy1=tr.ySpring+Math.sin(ph1)*(tr.yCrown-tr.ySpring-0.08);
-              var sx0=cxL+Math.cos(sa0)*rArchS, sz0=czL+Math.sin(sa0)*rArchS;
-              var sx1=cxL+Math.cos(sa1)*rArchS, sz1=czL+Math.sin(sa1)*rArchS;
-              limb(sx0,sy0,sz0,sx1-sx0,sy1-sy0,sz1-sz0,Math.hypot(sx1-sx0,sy1-sy0,sz1-sz0),0.042,0.042,'#c79a40',false);
+              var ph0=(si2/nSash)*Math.PI, ph1=((si2+1)/nSash)*Math.PI;
+              var sa0=aMid-Math.cos(ph0)*aHalf, sa1=aMid-Math.cos(ph1)*aHalf;
+              var sy0=tr.ySpring+Math.sin(ph0)*(archH-0.04), sy1=tr.ySpring+Math.sin(ph1)*(archH-0.04);
+              var rA0=rWallAt(sy0)+rOffW, rA1=rWallAt(sy1)+rOffW;
+              var sx0=cxL+Math.cos(sa0)*rA0, sz0=czL+Math.sin(sa0)*rA0;
+              var sx1=cxL+Math.cos(sa1)*rA1, sz1=czL+Math.sin(sa1)*rA1;
+              limb(sx0,sy0,sz0,sx1-sx0,sy1-sy0,sz1-sz0,Math.hypot(sx1-sx0,sy1-sy0,sz1-sz0),0.054,0.054,'#b98a34',false);
             }
+            // 5. Delicate translucent curved sky/sea-glinted leaded window glass pane seated cleanly inside the sash!
+            (function addWindowPane(){
+              var gPos=[], gIdx=[], nG=10;
+              for(var gi=0;gi<=nG;gi++){
+                var ph=(gi/nG)*Math.PI, angG=aMid-Math.cos(ph)*aHalf;
+                var yGTop=tr.ySpring+Math.sin(ph)*(archH-0.04);
+                var rGB=rWallAt(ySill)+rOffW+0.04, rGT=rWallAt(yGTop)+rOffW+0.04;
+                gPos.push(cxL+Math.cos(angG)*rGB, ySill, czL+Math.sin(angG)*rGB);
+                gPos.push(cxL+Math.cos(angG)*rGT, yGTop, czL+Math.sin(angG)*rGT);
+              }
+              for(var gj=0;gj<nG;gj++){
+                var k0=gj*2; gIdx.push(k0,k0+2,k0+3, k0,k0+3,k0+1);
+              }
+              var gGeo=new T.BufferGeometry();
+              gGeo.setAttribute('position',new T.Float32BufferAttribute(gPos,3));
+              gGeo.setIndex(gIdx); gGeo.computeVertexNormals();
+              var gMat=new T.MeshBasicMaterial({
+                color:view.night?'#4c7ea8':'#d4f0fa', transparent:true, opacity:view.night?0.18:0.13,
+                side:T.DoubleSide, depthWrite:false
+              });
+              var gMesh=new T.Mesh(gGeo,gMat); gMesh.renderOrder=2; gMesh.raycast=function(){};
+              extras.add(gMesh);
+            })();
           }
         });
         // Grand Sunlit Ribbed Cupola Dome (y = 33.8 -> 42.0) with wide open sunlit sky oculus (r = 9.4)
@@ -10637,15 +10704,17 @@
             // 3. Crisp burnished-brass step nosing bar crowning the camera-facing front lip of every tread
             var noseLip=block(stairW+0.28,0.045,0.09,'#e6bd5e',pt.x-pt.tx*(stepDepth*0.48),yTop-0.015,pt.z-pt.tz*(stepDepth*0.48),yaw,false);
             noseLip.userData.reefGround=true;
-            // Continuous angled twin dark-oak carriage stringers underneath inner & outer tread edges
-            var sIx=pt.x-pt.nx*(halfW-0.25), sIz=pt.z-pt.nz*(halfW-0.25);
-            var sOx=pt.x+pt.nx*(halfW-0.25), sOz=pt.z+pt.nz*(halfW-0.25);
-            var sY=yTop-treadH-riserH*0.65;
+            // 4. Sturdy architectural limestone masonry soffit slab & heavy dark-oak carriage box underneath every step!
+            var soffit=block(stairW+0.08,0.44,stepDepth+0.12,'#cfc1a4',pt.x,yTop-treadH-0.28,pt.z,yaw,'stone');
+            // Continuous heavy twin dark-oak carriage stringers underneath inner & outer tread edges
+            var sIx=pt.x-pt.nx*(halfW-0.18), sIz=pt.z-pt.nz*(halfW-0.18);
+            var sOx=pt.x+pt.nx*(halfW-0.18), sOz=pt.z+pt.nz*(halfW-0.18);
+            var sY=yTop-treadH-0.46;
             if(prevStrIn){
               var lIn=Math.hypot(sIx-prevStrIn[0],sY-prevStrIn[1],sIz-prevStrIn[2]);
-              if(lIn>0.05) limb(prevStrIn[0],prevStrIn[1],prevStrIn[2],sIx-prevStrIn[0],sY-prevStrIn[1],sIz-prevStrIn[2],lIn,0.17,0.17,'#684023','timber');
+              if(lIn>0.05) limb(prevStrIn[0],prevStrIn[1],prevStrIn[2],sIx-prevStrIn[0],sY-prevStrIn[1],sIz-prevStrIn[2],lIn,0.24,0.24,'#603a20','timber');
               var lOut=Math.hypot(sOx-prevStrOut[0],sY-prevStrOut[1],sOz-prevStrOut[2]);
-              if(lOut>0.05) limb(prevStrOut[0],prevStrOut[1],prevStrOut[2],sOx-prevStrOut[0],sY-prevStrOut[1],sOz-prevStrOut[2],lOut,0.17,0.17,'#684023','timber');
+              if(lOut>0.05) limb(prevStrOut[0],prevStrOut[1],prevStrOut[2],sOx-prevStrOut[0],sY-prevStrOut[1],sOz-prevStrOut[2],lOut,0.24,0.24,'#603a20','timber');
             }
             prevStrIn=[sIx,sY,sIz]; prevStrOut=[sOx,sY,sOz];
           }
@@ -10690,47 +10759,64 @@
           // Carved beveled coastal limestone tile plinth + brass collar meeting tile bottom flush at s.y!
           add(cyl(pedR,pedR+0.12,pedH,16),'#e2d7bf',s.x,sy+treadOff-0.02+pedH*0.5,s.z,0,0,0,'stone').userData.reefGround=true;
           add(smoothTorus(pedR+0.03,0.04,6,20),'#d8aa4a',s.x,sy-0.02,s.z,Math.PI/2,0,0,false);
-          // Sculpted 3-tier limestone corbel bracket directly beneath the oak stair carriage
-          stoneCorbel(s.x,yUnder,s.z,sf.nx,sf.nz,1.15,stairW*0.78);
-          if(sy<1.35){
-            // Ground-level solid stepped limestone masonry ramp plinth seated solidly on floorY (zero floating!)
-            var gH=Math.max(0.22,yUnder-floorY+0.06);
-            var gPlinth=wornBox(stairW+0.05,gH,2.4,'#cfc2a7',s.x,floorY-0.02+gH*0.5,s.z,'stone');
+          // Sculpted sturdy curved limestone corbel bracket directly beneath the oak-and-stone stair carriage
+          stoneCorbel(s.x,yUnder-0.14,s.z,sf.nx,sf.nz,1.42,stairW*0.92);
+          if(sy<2.6){
+            // Ground-level solid stepped limestone masonry arcade plinth seated solidly on floorY (zero floating!)
+            var gH=Math.max(0.26,yUnder-floorY+0.06);
+            var gPlinth=wornBox(stairW+0.22,gH,2.85,'#cfc2a7',s.x,floorY-0.02+gH*0.5,s.z,'stone');
             gPlinth.rotation.y=Math.atan2(sf.tx,sf.tz);
           } else {
             var isOuterTurn=(sf.r>=rBottom-5.2);
             if(isOuterTurn){
-              // Flying arched stone buttress connecting Turn 1 stair corbel cleanly into the curved rotunda wall!
-              if(si%2===0){
-                var rw=rWallAt(sy-1.65)+0.35;
-                var wx0=s.x+sf.nx*1.25, wy0=yUnder-0.42, wz0=s.z+sf.nz*1.25;
-                var wx1=cxL+sf.nx*rw, wy1=Math.max(floorY+0.4,yUnder-1.55), wz1=czL+sf.nz*rw;
-                var blen=Math.hypot(wx1-wx0,wy1-wy0,wz1-wz0);
-                if(blen>0.2){
-                  limb(wx0,wy0,wz0,wx1-wx0,wy1-wy0,wz1-wz0,blen,0.28,0.34,'#cbbda2','stone');
-                  // Carved stone wall corbel console anchoring the strut into the masonry wall
-                  wornBox(0.92,0.86,0.96,'#bfb094',wx1-sf.nx*0.45,wy1-0.22,wz1-sf.nz*0.45,'stone').rotation.y=Math.atan2(sf.nx,sf.nz);
-                }
+              // Heavy cantilevered stone flying-buttress arch & wall console at EVERY outer space tying stairs solidly to the rotunda wall!
+              var rw=rWallAt(sy-1.65)+0.35;
+              var wx0=s.x+sf.nx*1.35, wy0=yUnder-0.46, wz0=s.z+sf.nz*1.35;
+              var wx1=cxL+sf.nx*rw, wy1=Math.max(floorY+0.4,yUnder-2.15), wz1=czL+sf.nz*rw;
+              var blen=Math.hypot(wx1-wx0,wy1-wy0,wz1-wz0);
+              if(blen>0.2){
+                limb(wx0,wy0,wz0,wx1-wx0,wy1-wy0,wz1-wz0,blen,0.36,0.44,'#cbbda2','stone');
+                // Upper horizontal masonry tie beam into the rotunda wall
+                var wTopLen=Math.hypot(wx1-wx0,wz1-wz0);
+                if(wTopLen>0.2) limb(wx0,yUnder-0.10,wz0,wx1-wx0,0,wz1-wz0,wTopLen,0.28,0.28,'#d6c8ad','stone');
+                // Carved stone wall corbel console anchoring the strut into the masonry wall
+                wornBox(1.15,1.10,1.15,'#bfb094',wx1-sf.nx*0.45,wy1-0.24,wz1-sf.nz*0.45,'stone').rotation.y=Math.atan2(sf.nx,sf.nz);
               }
-              // Grounded fluted limestone structural column on every 3rd outer space
-              if(si%3===0){
+              // Grounded fluted limestone structural column on every 2nd outer space (sturdy arcade rhythm!)
+              if(si%2===0){
                 var cOx=s.x+sf.nx*1.32, cOz=s.z+sf.nz*1.32;
-                if(columnClearOfSpaces(cOx,cOz,yUnder,2.15)) stoneColumn(cOx,cOz,yUnder-0.06,0.34);
+                if(columnClearOfSpaces(cOx,cOz,yUnder,2.10)) stoneColumn(cOx,cOz,yUnder-0.06,0.42);
               }
             } else {
-              // Inner upper Turn 2: tall fluted classical limestone atrium columns reaching straight to floorY
-              // whenever clear of spaces (no floating mid-window flying-buttress struts or corbel boxes).
+              // Inner upper Turn 2: radial arched stone-and-brass vault tie-ribs springing solidly from the central
+              // monumental Fresnel lighthouse column outward to the inner stair underside + grounded atrium columns!
+              if(si%2===0 || si===main.length-1){
+                var rCore=1.68;
+                var ix0=cxL+sf.nx*rCore, iy0=Math.max(4.4,yUnder-3.15), iz0=czL+sf.nz*rCore;
+                var ix1=s.x-sf.nx*1.35, iy1=yUnder-0.28, iz1=s.z-sf.nz*1.35;
+                var rSpan=Math.hypot(ix1-ix0,iy1-iy0,iz1-iz0);
+                if(rSpan>0.5 && rSpan<14.5){
+                  // Two-segment curved stone & brass radial vault rib springing from the central column
+                  var mxR=(ix0+ix1)*0.5, myR=(iy0+iy1)*0.5+0.68, mzR=(iz0+iz1)*0.5;
+                  var lR1=Math.hypot(mxR-ix0,myR-iy0,mzR-iz0), lR2=Math.hypot(ix1-mxR,iy1-myR,iz1-mzR);
+                  limb(ix0,iy0,iz0,mxR-ix0,myR-iy0,mzR-iz0,lR1,0.34,0.28,'#cbbda2','stone');
+                  limb(mxR,myR,mzR,ix1-mxR,iy1-myR,iz1-mzR,lR2,0.28,0.26,'#d8cab0','stone');
+                  // Brass tension tie-rod bracing the radial arch rib cleanly
+                  var hTie=Math.hypot(ix1-ix0,iz1-iz0);
+                  limb(ix0,iy1-0.22,iz0,ix1-ix0,0,iz1-iz0,hTie,0.09,0.09,'#c89a3c',false);
+                }
+              }
               if(si%2===1 || si===main.length-1){
-                if(columnClearOfSpaces(s.x,s.z,yUnder,2.35)){
-                  stoneColumn(s.x,s.z,yUnder-0.08,0.36);
+                if(columnClearOfSpaces(s.x,s.z,yUnder,2.30)){
+                  stoneColumn(s.x,s.z,yUnder-0.08,0.42);
                 } else {
                   var altX=s.x-sf.nx*1.15, altZ=s.z-sf.nz*1.15;
-                  if(columnClearOfSpaces(altX,altZ,yUnder,2.2)){
-                    stoneColumn(altX,altZ,yUnder-0.08,0.34);
+                  if(columnClearOfSpaces(altX,altZ,yUnder,2.15)){
+                    stoneColumn(altX,altZ,yUnder-0.08,0.40);
                   } else {
                     var altX2=s.x+sf.nx*1.15, altZ2=s.z+sf.nz*1.15;
-                    if(columnClearOfSpaces(altX2,altZ2,yUnder,2.2)){
-                      stoneColumn(altX2,altZ2,yUnder-0.08,0.34);
+                    if(columnClearOfSpaces(altX2,altZ2,yUnder,2.15)){
+                      stoneColumn(altX2,altZ2,yUnder-0.08,0.40);
                     }
                   }
                 }

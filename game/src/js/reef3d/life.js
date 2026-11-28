@@ -131,21 +131,69 @@
   /* The camera's extra moves. Called after the usual follow camera is placed (not while pinching to the map). */
   function reef3dCamLife(view, now, t, calm){
     var THREE = window.THREE, cam = view.cam;
-    // the swoop in: from high above and off to one side, easing down onto her
+    // Cinematic Mario-Party bird's-eye whole-map zoom-in when entering any region!
+    // Holds briefly high above the entire island while meshes/textures settle, then arcs smoothly down onto Shelly/Lumi.
     var f = view.flyIn;
     if(f){
-      if(f.t0 == null) f.t0 = now;   // from the first frame actually drawn (not under the opening transition)
-      var p = Math.min(1, (now - f.t0) / f.dur), e = 1 - Math.pow(1 - p, 3);
-      if(p >= 1 || calm){ view.flyIn = null; }
-      else {
-        var look = view.camLook, off = cam.position.clone().sub(look), d = off.length();
-        var ang = (1 - e) * .9, h = (1 - e);
-        off.applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).normalize();
-        off.y += h * 2.2; off.normalize().multiplyScalar(d * (1 + h * 2.4));
-        cam.position.copy(look).add(off); cam.lookAt(look);
-        view.touchAt = now;
-        return;
+      if(calm || view.encounter || view.camPin || view.moving){
+        view.flyIn = null; view._flyInH = 0; view._flyInFog = false;
+      } else {
+        if(f.cx == null){
+          // Pre-compute whole-map center & bird's-eye overview framing from board bounds
+          var b = (view.spaces && view.spaces.bounds) || { minX: -14, maxX: 14, minZ: -14, maxZ: 14 };
+          f.cx = (b.minX + b.maxX) * .5;
+          f.cz = (b.minZ + b.maxZ) * .5;
+          f.rad = Math.max(12, Math.hypot((b.maxX - b.minX) * .5, (b.maxZ - b.minZ) * .5));
+          f.cy = f.rid === 'light' ? 7.5 : 0.4;
+          f.birdH = f.rid === 'light' ? 28.0 : f.rid === 'caves' ? Math.min(34, f.rad * 1.65) : Math.max(36, f.rad * 2.15);
+          f.birdBack = f.rid === 'light' ? 16.0 : Math.max(15, f.rad * .92);
+        }
+        // Hold camera at high bird's-eye vantage while voyage veil / loading cover / first 3 shader-warmup frames run
+        // so the map loads 100% unseen and the full silky cinematic zoom-in starts cleanly once visible!
+        var veiled = !!(window.__reefTx || (document.body && document.body.classList.contains('r3-loading')));
+        if(veiled){ f.warmFrames = 0; f.t0 = null; }
+        else if((f.warmFrames || 0) < 3){ f.warmFrames = (f.warmFrames || 0) + 1; f.t0 = now; }
+        else if(f.t0 == null){ f.t0 = now; }
+        var elapsed = f.t0 == null ? 0 : Math.max(0, now - f.t0), hold = f.hold || 360, total = f.dur || 2150;
+        if(elapsed >= total){
+          if(f.visitKey && typeof R3 !== 'undefined') R3.flownFor = f.visitKey;
+          view.flyIn = null; view._flyInH = 0; view._flyInFog = false;
+        } else {
+          // Gentle slow aerial drift during the initial hold, then a silky cubic-quintic sweeping descent!
+          var u = elapsed <= hold ? 0 : Math.min(1, (elapsed - hold) / Math.max(1, total - hold));
+          var ease = u < .5 ? (4 * u * u * u) : (1 - Math.pow(-2 * u + 2, 3) * .5);
+          var h = 1 - ease; // 1 = full bird's-eye whole-map overview, 0 = settled behind Shelly/Lumi
+          view._flyInH = h;
+          view._flyInFog = h > .02;
+          // Compute bird's-eye vantage with a graceful 32° cinematic orbital sweep around the island center
+          var sweepAng = (1 - ease) * .56 - (elapsed / total) * .12;
+          var bx = f.cx + Math.sin(sweepAng) * f.birdBack;
+          var bz = f.cz + Math.cos(sweepAng) * f.birdBack;
+          var by = f.birdH + (1 - u) * 2.4;
+          var birdPos = (view._flyBirdP || (view._flyBirdP = new THREE.Vector3())).set(bx, by, bz);
+          var birdLook = (view._flyBirdL || (view._flyBirdL = new THREE.Vector3())).set(f.cx, f.cy, f.cz);
+          // Blend smoothly from whole-map bird's-eye vista -> Shelly/Lumi follow camera with a gentle lifted arc
+          var curP = (view._flyCurP || (view._flyCurP = new THREE.Vector3())).lerpVectors(view.camPos, birdPos, h);
+          curP.y += Math.sin(u * Math.PI) * 3.2;
+          var curL = (view._flyCurL || (view._flyCurL = new THREE.Vector3())).lerpVectors(view.camLook, birdLook, Math.pow(h, .82));
+          cam.position.copy(curP);
+          cam.lookAt(curL);
+          // Push fog out cleanly while high above so the entire island is sharp & luminous in bird's-eye view!
+          var fog = view.scene && view.scene.fog;
+          if(fog){
+            if(!view.fog0) view.fog0 = { near: fog.near, far: fog.far, cam: cam.far };
+            var extraF = curP.distanceTo(view.camPos);
+            fog.near = view.fog0.near + extraF * 1.05;
+            fog.far = view.fog0.far + extraF * 1.45;
+            cam.far = Math.max(view.fog0.cam, fog.far + 90);
+            cam.updateProjectionMatrix();
+          }
+          view.touchAt = now;
+          return;
+        }
       }
+    } else {
+      view._flyInH = 0; view._flyInFog = false;
     }
     // the slow breath when nobody is touching: a gentle sway that fades in, and out again at the first touch
     var still = !calm && !view.moving && !(view.dice && !view.dice.rolling) && !view.emote && !view.zoomNow && now - (view.touchAt || 0) > 5000;

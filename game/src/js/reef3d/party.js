@@ -717,30 +717,37 @@
     }
     try { Sound.bubbles(3); } catch(e){}
     if(reefCalm()){ land(); return reef3dZoomTo(view, 0, 1, function(){ view.zoomCenter = null; }); }
-    // The trip: as the map fades, the camera pulls up and away until the reef is a little world far below and she's
-    // too small to see, drifting over toward where she's going. While she's out of sight she moves there, then the
-    // camera dives back down onto her new spot and she lands with a wave.
+    // Cinematic sweeping tile-to-tile camera arc: rises smoothly to a clean architectural vantage (staying inside
+    // indoor vaults/Lighthouse so you never clip outside!), sweeps gracefully across to the destination tile, and swoops down!
     var slow = window.__reefSlowMo || 1;   // tests can film it in slow motion
-    // Behind the closing map the view goes back down to her (the map was already a view from above, so pulling out
-    // from there barely showed), then the whole climb from her up to the little world plays out in front of you.
-    var s = view.spaces[i], to = new THREE.Vector3(s.x, 0, s.z), z0 = 0, TOP = 2.2;
-    var c0 = new THREE.Vector3(view.guide.position.x, 0, view.guide.position.z);
+    var isIndoor = !!(view.region && (view.region.id === 'light' || view.region.id === 'captain' || view.region.id === 'caves'));
+    var s = view.spaces[i], to = new THREE.Vector3(s.x, s.y || 0, s.z), z0 = 0, TOP = isIndoor ? 0.78 : 1.18;
+    var c0 = new THREE.Vector3(view.guide.position.x, view.guide.position.y || 0, view.guide.position.z);
     view.zoomAnim = null; view.zoomGoal = null; view.moving = true; view.emote = null;
-    if(!view.zoomH){ view.zoomCenter = null; view.zoomNow = .01; reef3dZoomFrame(view, performance.now()); }   // (works out how high 'the whole board' is)
+    if(!view.zoomH){ view.zoomCenter = null; view.zoomNow = .01; reef3dZoomFrame(view, performance.now()); }
     view.zoomNow = 0; view.zoomCenter = c0.clone();
     reef3dCamTarget(view, tp, tl); view.camPos.copy(tp); view.camLook.copy(tl);
-    view.fx.push({ t0: performance.now() + 150 * slow, dur: 1500 * slow,
+    view.fx.push({ t0: performance.now() + 120 * slow, dur: 1150 * slow,
       step: function(p){
         if(p <= 0) return;
-        var e = p * p * (3 - 2 * p);   // eases away from her, speeds up, then settles high above
+        // Silky quintic ease-in-out ascent & glide across the board
+        var e = p < .5 ? (4 * p * p * p) : (1 - Math.pow(-2 * p + 2, 3) * .5);
         view.zoomNow = z0 + (TOP - z0) * e;
-        if(view.zoomCenter) view.zoomCenter.lerpVectors(c0, to, e);
+        if(view.zoomCenter){
+          view.zoomCenter.lerpVectors(c0, to, e);
+          view.zoomCenter.y += Math.sin(p * Math.PI) * (isIndoor ? 1.8 : 2.6);
+        }
         view.touchAt = performance.now();
       },
       end: function(){
         land();
         view.zoomCenter = to.clone(); view.zoomNow = TOP;
-        reef3dZoomTo(view, 0, 1600 * slow, function(){ view.zoomCenter = null; reef3dEmote(view, 'hello'); try { Sound.bloop(520, 0, .05); } catch(e){} }, true);
+        reef3dZoomTo(view, 0, 1250 * slow, function(){
+          view.zoomCenter = null;
+          reef3dEmote(view, 'hello');
+          if(typeof reef3dHopLandingFx === 'function') reef3dHopLandingFx(view, s);
+          try { Sound.bloop(520, 0, .05); } catch(e){}
+        }, true);
       } });
   }
   // Keep the 44px targets apart, with a fine grid of possible offsets around each true route position.
@@ -813,17 +820,19 @@
     var mapName = view.region ? view.region.name : 'Coral Cove';
     var atDock = (view.at === 0);
     ov.innerHTML = '<div class="r3-map-card"><div class="r3-map-head"><b>'+esc(mapName)+'</b><button type="button" class="r3-map-close" data-r3-close aria-label="Close the map">'+ccIcon('close')+'</button></div>' +
-      (sea ? '<div class="r3-map-tabs" role="tablist"><button type="button" role="tab" class="r3-map-tab on" aria-selected="true" data-sea-tab="cove">This island</button><button type="button" role="tab" class="r3-map-tab" aria-selected="false" data-sea-tab="sea">⚓ Sail (' + (atDock ? 'At Dock' : '8 islands') + ')</button></div>' : '') +
+      (sea ? '<div class="r3-map-tabs" role="tablist"><button type="button" role="tab" class="r3-map-tab on" aria-selected="true" data-sea-tab="cove">This island</button><button type="button" role="tab" class="r3-map-tab" aria-selected="false" data-sea-tab="sea">' + ccIcon('anchor') + ' Sail (' + (atDock ? 'At Dock' : '8 islands') + ')</button></div>' : '') +
       '<div class="r3-map-cove" role="tabpanel">' +
       '<div class="r3-map-info" aria-live="polite">' +
-        (atDock && sea ? '<b>⚓ At the Harbor Dock!</b><button type="button" class="r3-btn main" data-sea-tab="sea">Sail to another island →</button>'
-          : 'Tap any stop to fast-travel here, or head to <b>⚓ Harbor Dock</b> to sail away.') +
+        (atDock && sea ? '<b>' + ccIcon('anchor') + ' At the Harbor Dock!</b><button type="button" class="r3-btn main" data-sea-tab="sea">Sail to another island →</button>'
+          : 'Tap any stop to fast-travel here, or head to <b>' + ccIcon('anchor') + ' Harbor Dock</b> to sail away.') +
       '</div>' +
       '<div class="r3-map-board" style="height:'+H+'px"><svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true">' +
-        '<defs><radialGradient id="coveMapBg" cx="50%" cy="48%" r="62%"><stop offset="0%" stop-color="#48c6d2"/><stop offset="58%" stop-color="#1d8da8"/><stop offset="100%" stop-color="#135e7c"/></radialGradient></defs>' +
+        '<defs><radialGradient id="coveMapBg" cx="50%" cy="48%" r="68%"><stop offset="0%" stop-color="#48ccd8"/><stop offset="56%" stop-color="#1d8da8"/><stop offset="100%" stop-color="#105374"/></radialGradient></defs>' +
         '<rect width="'+W+'" height="'+H+'" rx="14" fill="url(#coveMapBg)"/>' +
-        '<path d="'+d+'" fill="none" stroke="rgba(255,244,210,.32)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>' +
-        '<path d="'+d+'" fill="none" stroke="#ffe49e" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round"/>' + dots + '</svg>' + spots +
+        '<path d="M18 36 q10-6 20 0 t20 0 M230 62 q8-5 16 0 t16 0 M24 '+(H-38)+' q10-5 20 0 t20 0 M220 '+(H-46)+' q9-5 18 0 t18 0" fill="none" stroke="rgba(220,254,255,.28)" stroke-width="2" stroke-linecap="round"/>' +
+        '<path d="'+d+'" fill="none" stroke="rgba(130,248,244,.34)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<path d="'+d+'" fill="none" stroke="#ebd198" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<path d="'+d+'" fill="none" stroke="#9e6d36" stroke-width="2.4" stroke-dasharray="4 7" stroke-linecap="round"/>' + dots + '</svg>' + spots +
         '<span class="r3-map-me" style="left:'+(px(me) / W * 100).toFixed(1)+'%;top:'+py(me).toFixed(0)+'px" aria-hidden="true">'+reefGuideMini(view.night)+'</span>' +
       '</div></div>' + (sea ? reefSeaHTML(view) : '') + '</div>';
     var cleanupMap = function(){};

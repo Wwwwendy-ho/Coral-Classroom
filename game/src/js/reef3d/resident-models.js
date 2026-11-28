@@ -706,11 +706,11 @@
       regionResidentApplyBoardYaw(state,matchingIntro,null,encounter ? encounter.region : null);
     }
     if(gltf.animations && gltf.animations.length){
-      var idle=gltf.animations.find(function(a){return a.name==='Idle';});
+      var idle=gltf.animations.find(function(a){return /idle/i.test(a.name);}) || gltf.animations[0];
       if(idle){
         state.mixer=new T.AnimationMixer(model); state.action=state.mixer.clipAction(idle); state.action.play();
-        var react=gltf.animations.find(function(a){return a.name==='React';});
-        if(react){ state.react=state.mixer.clipAction(react); state.react.setLoop(T.LoopOnce,1);
+        var react=gltf.animations.find(function(a){return /react/i.test(a.name);});
+        if(react && react!==idle){ state.react=state.mixer.clipAction(react); state.react.setLoop(T.LoopOnce,1);
           state.mixer.addEventListener('finished',function(e){ if(e.action===state.react){state.action.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();state.react.crossFadeTo(state.action,.18,false);} }); }
       }
     }
@@ -825,6 +825,42 @@
       player.mixer.update(dt);
     }
     regionResidentApplyGaze(view,state,player,dt,inEncounter);
+    // Living Animal Procedural Life Layer: gives every GLB resident expressive breathing, buoyant swimming,
+    // jellyfish bell pulsing, weight-shift sway & playful occasional hops so ZERO animals ever stand frozen like statues!
+    if(player.root && !calmNow){
+      var tLife=now*.001, spName=(actor.userData && actor.userData.species) || '', eId=(state.entry && state.entry.id) || '';
+      var phase=(actor.position.x*.7 + actor.position.z*.5) % 6.28;
+      if(player._baseScale==null) player._baseScale=player.root.scale.y || 1;
+      var bs=player._baseScale, amp=inEncounter ? .38 : 1.0;
+      if(spName==='jellyfish' || eId==='keeper-hana'){
+        // Graceful rhythmic jellyfish bell pulsing + buoyant hover
+        var pulse=Math.sin(tLife*2.1+phase);
+        player.root.scale.set(bs*(1-.055*pulse*amp), bs*(1+.068*pulse*amp), bs*(1-.055*pulse*amp));
+        if(player.fitAnchor && typeof player.fitAnchor.baseY==='number'){
+          var baseY=(player.fitAnchor.baseY+(state.appliedYOff||0));
+          player.root.position.y=baseY+Math.sin(tLife*1.5+phase)*.11*amp;
+        }
+      } else if(spName==='beluga' || spName==='sea turtle' || spName==='royal gramma' || spName==='whale' || spName==='ray' || eId==='echo' || eId==='mira' || eId==='pip'){
+        // Living aquatic swimmers: soft breathing + gentle banking roll + buoyant water bob
+        var sw=Math.sin(tLife*2.2+phase), bob=Math.sin(tLife*1.75+phase);
+        player.root.scale.set(bs*(1-.018*sw*amp), bs*(1+.026*sw*amp), bs*(1-.012*sw*amp));
+        if(!inEncounter && player.fitAnchor && typeof player.fitAnchor.baseY==='number'){
+          player.root.position.y=player.fitAnchor.baseY+(state.appliedYOff||0)+bob*.065;
+          player.root.rotation.z=(state.appliedRoll||0)+Math.sin(tLife*1.45+phase)*.055;
+        }
+      } else {
+        // Living land/deck animals (Captain Bay, Jisu, Bok, Harbor Town cast): soft breathing squash-stretch,
+        // cheerful side-to-side weight shift & playful occasional friendly hop!
+        var br=Math.sin(tLife*2.6+phase), sway=Math.sin(tLife*1.35+phase);
+        var hopCyc=(tLife+phase*1.7)%5.4;
+        var hop=(!inEncounter && hopCyc<.42) ? Math.sin((hopCyc/.42)*Math.PI)*.095 : 0;
+        player.root.scale.set(bs*(1-.022*br*amp-.035*hop), bs*(1+.030*br*amp+.055*hop), bs*(1-.022*br*amp-.035*hop));
+        if(!inEncounter && player.fitAnchor && typeof player.fitAnchor.baseY==='number'){
+          player.root.position.y=player.fitAnchor.baseY+(state.appliedYOff||0)+hop;
+          player.root.rotation.z=(state.appliedRoll||0)+sway*.042;
+        }
+      }
+    }
   }
   function regionResidentFindState(target){
     if(!target) return null;

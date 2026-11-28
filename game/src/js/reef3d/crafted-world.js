@@ -466,7 +466,9 @@ var ReefCraftedWorld = (function(){
       return house;
     }
     var house = pavilion(), planted = [];
-    var plants = ['#ff9c91','#b881ef','#59d9ed','#ffc775','#f094c4'];
+    var plants = isNight
+      ? ['#36f4eb', '#b878ff', '#ff5ea8', '#54c4ff', '#ffd666', '#66f4b8']
+      : ['#ff6e62', '#b881ef', '#44d6e8', '#ffad42', '#f06ea8', '#ff8a54'];
     // Sculpted terraced coastal reef-limestone outcrops (SphereGeometry 18x12) with MP8 sunlit rim highlights & base AO.
     var rockShapes = ['#58bcc9','#73a4da','#b091df'].map(function(tone,k){
       var g = new T.SphereGeometry(1, 18, 12), p = g.attributes.position;
@@ -823,23 +825,36 @@ var ReefCraftedWorld = (function(){
       }
       // Lush layered 3D kelp tufts placed strictly on rear framing arcs (-Z) so zero blades slice through foreground corals.
       var kelpSpots = far
-        ? [[-.52, -.38, -2.2], [.50, -.44, .7]]
-        : [[-.32, -.52, -.45], [.42, -.56, .62]];
+        ? [[-.56, -.36, -2.2], [.54, -.42, .7], [0, -.58, .15]]
+        : [[-.44, -.48, -.55], [.48, -.50, .68], [-.06, -.60, .10]];
       kelpSpots.forEach(function(ks, kp){
         var jx = (random(seed + kp * 7 + 20) - .5) * .14;
         var jz = (random(seed + kp * 7 + 25) - .5) * .10;
-        var h = size * (.88 + random(seed + kp + 90) * .52) * (far ? 1.18 : 1);
+        var h = size * (.92 + random(seed + kp + 90) * .56) * (far ? 1.24 : 1.08);
         kelp(cluster, (ks[0] + jx) * size, (ks[1] + jz) * size, h, ks[2] + (random(seed + kp) - .5) * .45, seed * .7 + kp * 1.9);
       });
       if(!far){
         var coralPal = plants[(seed + (seed % 2 ? 0 : 1)) % plants.length];
         var cupPal = plants[(seed + 3) % plants.length];
-        if(seed === 43){ coralPal = '#ff9c91'; cupPal = '#b881ef'; }
-        coral(cluster, .16*size, .36*size, size*(.86+random(seed)*.42), seed, coralPal);
-        var cup = size*(.56+.24*random(seed+13));
+        var fanPal = plants[(seed + 4) % plants.length];
+        var brainPal = plants[(seed + 2) % plants.length];
+        if(seed === 43){ coralPal = '#ff6e62'; cupPal = '#b881ef'; }
+        coral(cluster, .16*size, .36*size, size*(.92+random(seed)*.46), seed, coralPal);
+        coral(cluster, -.18*size, -.24*size, size*(.66+random(seed+9)*.30), seed + 5.1, fanPal);
+        var cup = size*(.62+.26*random(seed+13));
         coralCup(cluster, -.56*size, .22*size, cup, seed, cupPal, .19*size);
+        coralCup(cluster, .46*size, -.26*size, cup * .78, seed + 2.7, brainPal, .16*size);
+        // Sculpted overhanging mini table-coral shelf & lacy sea-fan + anemone for lush multi-species reef variety!
+        var tCol = new T.Color(brainPal), tRim = tCol.clone().lerp(snow, .38);
+        var miniPlate = panelGrid(14, 3, function(u, v){
+          var a = u * TAU, rf = 1 + .14 * Math.sin(a * 5 + seed);
+          var rr = (.12 + .88 * v) * size * .46 * rf;
+          var py = .26 * size + Math.sin(v * Math.PI * .7) * .10 * size;
+          return [-.34*size + Math.cos(a)*rr, py, -.26*size + Math.sin(a)*rr, tCol.clone().lerp(tRim, v * .65)];
+        }, cluster, true, paintedDouble);
+        tagSurface(miniPlate, 'coral', .9, seed + 3);
         // Foreground sandy shelf accent: sculpted tropical starfish + smooth tidepool pebbles.
-        var sfBase = new T.Color(seed % 2 ? '#ff8b70' : '#ffbf5e'), sfTip = sfBase.clone().lerp(snow, .36), sfCol = new T.Color();
+        var sfBase = new T.Color(seed % 2 ? '#ff7c60' : '#ffbf48'), sfTip = sfBase.clone().lerp(snow, .36), sfCol = new T.Color();
         var sfR = .22 * size;
         var sf = panelGrid(15, 3, function(u, v){
           var a = u * TAU, arm = Math.pow(.5 + .5 * Math.cos(5 * a), 1.65);
@@ -858,22 +873,25 @@ var ReefCraftedWorld = (function(){
           pm.rotation.y = seed + pb * 1.4;
           tagSurface(pm, 'stone', .8, seed + pb + 21);
         }
+      } else {
+        // Far beds also sprout bold colorful coral crowns so mid-ground islands never look bare!
+        coral(cluster, .12*size, .18*size, size*(.86+random(seed+3)*.34), seed + 2, plants[seed % plants.length]);
+        coralCup(cluster, -.36*size, .20*size, size*.62, seed + 6, plants[(seed + 2) % plants.length], .18*size);
       }
     }
     [[-4.1,1.9],[5.85,-2.25],[-7.7,7.3]].forEach(function(c,k){
-      bed(start.x-fz*c[0]+fx*c[1],start.z+fx*c[0]+fz*c[1],27+k*6,1.15+k*.12,k===2);
+      bed(start.x-fz*c[0]+fx*c[1],start.z+fx*c[0]+fz*c[1],27+k*6,1.18+k*.14,k===2);
     });
-    [[5.15,1.05,35,1.15],[1.2,10.65,36,1.52],[8.25,-3.75,43,1.35]].forEach(function(c){
+    [[5.15,1.05,35,1.18],[1.2,10.65,36,1.56],[8.25,-3.75,43,1.38],[-6.4,11.2,49,1.42],[9.2,7.8,53,1.36]].forEach(function(c){
       bed(start.x-fz*c[0]+fx*c[1],start.z+fx*c[0]+fz*c[1],c[2],c[3],false);
     });
-    // Leave open sand and water between small gardens. The far planting is
-    // built from the same silhouette at lower contrast and lower resolution.
-    for(var i=1;i<o.mainN;i+=3){
+    // Lush living coral gardens bordering BOTH sides of the reef route every 2 spaces + mid-ground beds!
+    for(var i=1;i<o.mainN;i+=2){
       var s=spaces[i], t=spaces[(i+1)%o.mainN], dx=t.x-s.x, dz=t.z-s.z, d=Math.hypot(dx,dz)||1;
       for(var side=-1;side<=1;side+=2){
-        var width=4.55+random(i+side)*1.7, mag=.91+random(i*7+side)*.62;
+        var width=4.15+random(i+side)*1.6, mag=.96+random(i*7+side)*.60;
         bed(s.x-dz/d*width*side,s.z+dx/d*width*side,i+side+3,mag,false);
-        if(i%2) bed(s.x-dz/d*(width+5.2)*side,s.z+dx/d*(width+5.2)*side,i+side+22,mag*1.7,true);
+        bed(s.x-dz/d*(width+5.0)*side,s.z+dx/d*(width+5.0)*side,i+side+22,mag*1.55,true);
       }
     }
 
@@ -1942,40 +1960,75 @@ var ReefCraftedWorld = (function(){
       });
     })();
 
-    // 2. Dense Inner-Loop Living Coral Reef Carpet (fill the entire center of the circuit with multi-level coral shelves!)
-    for(var ic = 0; ic < 16; ic++){
-      var icAng = ic * (TAU / 16) + random(ic + 301) * .35;
-      var icR = 2.6 + (ic % 4) * 3.8 + random(ic + 319) * 2.2;
+    // 2. Lush Inner-Loop Living Coral Reef Kingdom (fill the entire center of the circuit with multi-level coral gardens, kelp & a central reef arch!)
+    if(clear(cx, cz, 4.2, 3.5)){
+      placed.push([cx, cz, 3.2]);
+      horizonArch({ x: cx, z: cz, y: o.groundY(cx, cz) }, 7.2, 5.4, .45, 777);
+      submergedCoralCluster({ x: cx - 1.8, z: cz + .8, y: o.groundY(cx - 1.8, cz + .8) }, 2.15, 778);
+      submergedCoralCluster({ x: cx + 2.0, z: cz - .9, y: o.groundY(cx + 2.0, cz - .9) }, 1.95, 779);
+    }
+    for(var ic = 0; ic < 28; ic++){
+      var icAng = ic * (TAU / 28) + random(ic + 301) * .28;
+      var icR = 3.2 + (ic % 4) * 3.4 + random(ic + 319) * 2.0;
       var ix = cx + Math.cos(icAng) * icR, iz = cz + Math.sin(icAng) * icR;
-      if(clear(ix, iz, 3.0, 2.5) && outerClear(ix, iz, 2.9, 2.9, 1.85)){
-        placed.push([ix, iz, 1.85]);
-        submergedCoralCluster({ x: ix, z: iz, y: o.groundY(ix, iz) }, 1.55 + random(ic + 331) * .75, 180 + ic * 5);
+      if(clear(ix, iz, 2.75, 2.2) && outerClear(ix, iz, 2.7, 2.5, 1.55)){
+        placed.push([ix, iz, 1.55]);
+        if(ic % 3 === 0) outerCoralTerrace({ x: ix, z: iz, y: o.groundY(ix, iz) }, 1.35 + random(ic + 331) * .55, 180 + ic * 5);
+        else submergedCoralCluster({ x: ix, z: iz, y: o.groundY(ix, iz) }, 1.55 + random(ic + 331) * .85, 180 + ic * 5);
       }
     }
 
-    // 3. Twelve Multi-Level Outer Coral Shelves & Anemone Terraces ringing the entire board!
-    for(var ti = 0; ti < 12; ti++){
-      var tAng = ti * (TAU / 12) + .14;
-      var tSpot = findOuterSpot(tAng, 4.6, 12.2, 2.0, 4.4);
+    // 3. Twenty-Four Multi-Level Outer Coral Shelves, Kelp Groves & Anemone Terraces ringing the entire board!
+    for(var ti = 0; ti < 24; ti++){
+      var tAng = ti * (TAU / 24) + .08;
+      var tSpot = findOuterSpot(tAng, 4.2, 14.5, 1.75, 3.8, 3.4);
       if(tSpot){
-        if(ti % 2 === 0) submergedCoralCluster(tSpot, 1.75 + .55 * random(ti + 40), 50 + ti * 7);
-        else outerCoralTerrace(tSpot, 1.25 + .35 * random(ti + 40), 50 + ti * 3);
+        if(ti % 2 === 0) submergedCoralCluster(tSpot, 1.95 + .65 * random(ti + 40), 50 + ti * 7);
+        else outerCoralTerrace(tSpot, 1.45 + .45 * random(ti + 40), 50 + ti * 3);
       }
     }
 
-    // 4. Towering Submerged Reef Canyon Walls & Coral Arches framing the outer abyssal perimeter (12..24u out)!
-    for(var wi = 0; wi < 14; wi++){
-      var wAng = wi * (TAU / 14) + (random(wi + 90) - .5) * .18;
-      var wSpot = findOuterSpot(wAng, 12.0, 23.0, 3.2, 7.2);
+    // 4. Mid-Ring Submerged Reef Canyon Walls, Coral Spires & Natural Limestone Reef Arches (12..26u beyond the loop)!
+    for(var wi = 0; wi < 22; wi++){
+      var wAng = wi * (TAU / 22) + (random(wi + 90) - .5) * .14;
+      var wSpot = findOuterSpot(wAng, 11.5, 25.5, 2.8, 6.2, 4.8);
       if(!wSpot) continue;
       if(wi % 4 === 1){
-        horizonArch(wSpot, 6.2 + random(wi + 20) * 1.4, 4.4 + random(wi + 24) * 1.1, wAng + Math.PI * .5, 110 + wi);
+        horizonArch(wSpot, 7.6 + random(wi + 20) * 2.2, 5.6 + random(wi + 24) * 1.8, wAng + Math.PI * .5, 110 + wi);
+        submergedCoralCluster({ x: wSpot.x, z: wSpot.z, y: wSpot.y }, 2.1, 140 + wi);
       } else {
-        coralCanyonWall(wSpot, 3.2 + random(wi + 12) * 1.4, 5.2 + random(wi + 16) * 4.4, 90 + wi * 7);
+        coralCanyonWall(wSpot, 3.6 + random(wi + 12) * 1.8, 6.2 + random(wi + 16) * 5.2, 90 + wi * 7);
       }
     }
 
-    // 5. Dense foreground & mid-water coral shoal clusters right alongside the tiles (clear of path, Shelly & Kiko).
+    // 5. Grand Distant Reef Amphitheater Horizon Ring (28..56u beyond the loop — ZERO empty bare ocean horizon in 360°!)
+    for(var hi = 0; hi < 28; hi++){
+      var hAng = hi * (TAU / 28) + (random(hi + 410) - .5) * .12;
+      var hDist = 29.0 + (hi % 3) * 9.5 + random(hi + 421) * 5.5;
+      var hx = cx + Math.cos(hAng) * (rx + hDist), hz = cz + Math.sin(hAng) * (rz + hDist);
+      var hSpot = { x: hx, z: hz, y: o.groundY(hx, hz) };
+      if(hi % 5 === 2){
+        // Soaring distant natural reef arch framing the deep ocean haze!
+        horizonArch(hSpot, 11.5 + random(hi + 431) * 3.5, 8.8 + random(hi + 437) * 3.4, hAng + Math.PI * .5, 500 + hi);
+      } else {
+        // Towering distant coral-encrusted atoll ridge mesa & reef spire!
+        var hGrp = new T.Group(); hGrp.position.set(hx, hSpot.y - .55, hz); outerRoot.add(hGrp);
+        var hRad = 5.4 + random(hi + 443) * 3.2, hHgt = 8.5 + random(hi + 449) * 8.2;
+        var mLo = isNight ? '#071b38' : '#165a8a';
+        var mMid = isNight ? '#123862' : '#32729c';
+        var mHi = isNight ? '#1f648e' : '#7a7288';
+        mesh(sculptStrata(hRad, hHgt * .78, 600 + hi * 3, mHi, mMid, mLo), painted, 0, 0, 0, hGrp);
+        mesh(sculptStrata(hRad * .68, hHgt, 610 + hi * 5, mHi, mMid, mLo), painted, Math.cos(hi) * hRad * .42, 0, Math.sin(hi) * hRad * .42, hGrp);
+        // Bold overhanging table-coral shelf crowns silhouetted along the distant reef ridge!
+        for(var hc = 0; hc < 3; hc++){
+          var hca = hi * 1.3 + hc * 2.09;
+          tableCoralShelf(hGrp, Math.cos(hca) * hRad * .76, hHgt * (.32 + hc * .20), Math.sin(hca) * hRad * .76,
+            2.1 + random(hi + hc * 7) * 1.1, 650 + hi + hc, reefPal[(hi + hc) % reefPal.length]);
+        }
+      }
+    }
+
+    // 6. Dense foreground & mid-water coral shoal clusters right alongside the tiles (clear of path, Shelly & Kiko).
     var shoalPlaced = [];
     var kikoSpot = null;
     (function computeKiko(){
@@ -2000,33 +2053,36 @@ var ReefCraftedWorld = (function(){
       return (lx * lx) / (a * a) + (lz * lz) / (b * b) >= 1;
     }
     function shoalClear(x, z, r){
-      if(!clear(x, z, 2.45, 2.10 + r)) return false;
-      if(Math.hypot(x - start.x, z - start.z) < 3.15) return false;
-      if(kikoSpot && Math.hypot(x - kikoSpot[0], z - kikoSpot[1]) < 3.6) return false;
+      if(!clear(x, z, 2.15, 1.85 + r)) return false;
+      if(Math.hypot(x - start.x, z - start.z) < 2.95) return false;
+      if(kikoSpot && Math.hypot(x - kikoSpot[0], z - kikoSpot[1]) < 3.1) return false;
       if(!clearOfPavilionPlinth(x, z, r)) return false;
-      var pathNeed = 1.30 + r + .36;
+      var pathNeed = 1.24 + r + .26;
       for(var pi = 0; pi < pathSamples.length; pi++){
         if(Math.hypot(x - pathSamples[pi][0], z - pathSamples[pi][1]) < pathNeed) return false;
       }
       for(var qi = 0; qi < placed.length; qi++){
         if(site && qi === 0) continue;
         var q = placed[qi];
-        if(Math.hypot(x - q[0], z - q[1]) < q[2] + r + .20) return false;
+        if(Math.hypot(x - q[0], z - q[1]) < q[2] + r + .15) return false;
       }
       for(var gi = 0; gi < planted.length; gi++){
-        if(Math.hypot(x - planted[gi][0], z - planted[gi][1]) < 1.85 + r) return false;
+        if(Math.hypot(x - planted[gi][0], z - planted[gi][1]) < 1.55 + r) return false;
       }
       for(var si = 0; si < shoalPlaced.length; si++){
         var sh = shoalPlaced[si];
-        if(Math.hypot(x - sh[0], z - sh[1]) < sh[2] + r + .22) return false;
+        if(Math.hypot(x - sh[0], z - sh[1]) < sh[2] + r + .18) return false;
       }
       return true;
     }
-    // Carpet the immediate visual flanks around start with vibrant low-profile table coral & brain coral shelves
+    // Carpet the immediate visual flanks & mid-ground behind the Nautilus Pavilion with vibrant table coral, sea fans & brain coral shelves!
     var fgCoralOffsets = [
-      [-3.1, 2.2, 1.05, 201], [-4.2, 4.4, 1.15, 213], [3.5, 4.1, 1.10, 227],
-      [5.4, 2.6, 1.08, 241], [6.0, 1.0, .95, 257], [-5.2, 1.2, 1.18, 271],
-      [-2.8, -2.6, .92, 283], [3.2, -2.8, .96, 297]
+      [-3.1, 2.2, 1.15, 201], [-4.2, 4.4, 1.25, 213], [3.5, 4.1, 1.20, 227],
+      [5.4, 2.6, 1.18, 241], [6.0, 1.0, 1.08, 257], [-5.2, 1.2, 1.25, 271],
+      [-2.8, -2.6, 1.05, 283], [3.2, -2.8, 1.08, 297],
+      [8.6, 8.8, 1.48, 311], [10.4, 4.6, 1.52, 323], [7.2, 12.6, 1.56, 337],
+      [2.8, 14.2, 1.44, 349], [-2.4, 13.8, 1.52, 361], [-7.8, 12.2, 1.58, 373],
+      [-9.6, 5.4, 1.45, 389], [11.8, 11.4, 1.68, 401]
     ];
     fgCoralOffsets.forEach(function(cfg){
       var x = start.x - fz * cfg[0] + fx * cfg[1], z = start.z + fx * cfg[0] + fz * cfg[1];

@@ -23,16 +23,78 @@
     { id:'light', say:'The Lighthouse, for culture and real life.', name:'The Lighthouse', teaches:'Culture and real life', x:210, y:340, open:true, go:'openLight', icon:'lighthouse', openAs:'the Lighthouse',
       about:'Real menus, signs and tickets, and the manners that go with them.' }
   ];
-  // Each island's picture, drawn around (0, 0) in map ink and soft colour
+  // Hand-illustrated 2.5D game-cartography mini-islands & bespoke coastline silhouettes (Wind Waker / Mario Party style — ZERO identical ovals!)
+  var SEA_ISLE_COAST = {
+    cove:   'M-34 8 C-36-4 -20-12 0-12 C22-12 37-3 34 9 C31 20 14 23 -2 22 C-20 22 -32 18 -34 8 Z',
+    deck:   'M-30 13 C-16 6 16 6 30 13 C22 20 -22 20 -30 13 Z',
+    lagoon: 'M-34 10 C-32-3 -16-11 2-9 C19-7 34 1 32 12 C28 21 10 23 -6 19 C-18 16 -24 22 -34 10 Z',
+    caves:  'M-31 12 C-34 1 -22-9 -4-12 C16-14 33-2 32 11 C30 21 14 22 -4 21 C-19 20 -28 19 -31 12 Z',
+    town:   'M-36 12 C-34-1 -19-8 4-9 C22-9 36 0 34 12 C32 21 14 22 -4 22 C-24 22 -37 19 -36 12 Z',
+    reef:   'M-32 11 C-28 0 -10-8 10-7 C26-6 36 3 34 13 C31 21 10 22 -8 21 C-24 20 -35 18 -32 11 Z',
+    beach:  'M-34 12 C-26 2 22 2 34 12 C26 22 -24 22 -34 12 Z',
+    light:  'M-29 12 C-28-2 -14-10 2-11 C19-11 31-1 30 12 C28 21 12 22 -3 21 C-19 21 -30 19 -29 12 Z'
+  };
   var SEA_ART = {
-    cove: '<path d="M-14 6c-2-8 1-14 4-18M-14 6c-6-5-9-9-9-15M-14 6c5-4 9-10 9-17M4 6c0-9 3-13 7-17M4 6c-5-6-6-11-5-17M14 6c3-6 7-8 10-11" stroke="#e8604e" stroke-width="3.2" stroke-linecap="round" fill="none"/><circle cx="-23" cy="-9" r="2.4" fill="#e8604e"/><circle cx="11" cy="-11" r="2.4" fill="#e8604e"/><circle cx="24" cy="-5" r="2.4" fill="#e8604e"/>',
-    deck: '<circle r="13" fill="none" stroke="#7a4f22" stroke-width="3"/><circle r="4" fill="#7a4f22"/><path d="M0-21V21M-21 0H21M-15-15 15 15M15-15-15 15" stroke="#7a4f22" stroke-width="2.4" stroke-linecap="round"/>',
-    lagoon: '<path d="M-16-2h14v14h-14zM2-2h14v14H2z" fill="#fff8e6" stroke="#7a4f22" stroke-width="2" stroke-linejoin="round"/><path d="M-13 3h8M-13 7h8M5 3h8M5 7h8" stroke="#2f8f95" stroke-width="1.6" stroke-linecap="round"/><path d="M-2-2c0-4 4-6 4-6" stroke="#7a4f22" stroke-width="1.6" fill="none"/>',
-    caves: '<path d="M-20 10c0-16 8-26 20-26S20-6 20 10z" fill="#6f6a5c" stroke="#4a3115" stroke-width="2"/><path d="M-9 10c0-9 4-14 9-14s9 5 9 14z" fill="#2b2a26"/><path d="M24-12c3 3 3 7 0 10M28-16c5 5 5 13 0 18" stroke="#2f8f95" stroke-width="2" fill="none" stroke-linecap="round"/>',
-    town: '<path d="M-20 10V-4l8-7 8 7v14zM-2 10V-8l9-8 9 8v18z" fill="#fff8e6" stroke="#7a4f22" stroke-width="2" stroke-linejoin="round"/><path d="M-21-3l9-9 9 9M-3-7l10-10 10 10" fill="none" stroke="#c2553e" stroke-width="3" stroke-linejoin="round"/><path d="M-14 10V3h4v7M5 10V2h4v8" fill="#2f8f95"/><path d="M18 10h12M22 10v5M28 10v5" stroke="#7a4f22" stroke-width="2"/>',
-    reef: '<rect x="-17" y="-2" width="11" height="11" rx="2" fill="#2f8f95"/><rect x="-5" y="-2" width="11" height="11" rx="2" fill="#e8a33d"/><rect x="7" y="-2" width="11" height="11" rx="2" fill="#2f8f95"/><rect x="-11" y="-14" width="11" height="11" rx="2" fill="#e8604e"/><rect x="1" y="-14" width="11" height="11" rx="2" fill="#7a4fc2"/>',
-    beach: '<g transform="rotate(-28)"><rect x="-6" y="-12" width="12" height="20" rx="5" fill="#8fd3a8" stroke="#2f6b4f" stroke-width="2"/><rect x="-3" y="-18" width="6" height="7" rx="1.5" fill="#8fd3a8" stroke="#2f6b4f" stroke-width="2"/><rect x="-3" y="-21" width="6" height="4" rx="1" fill="#a8814f"/><path d="M-3-4h6M-3 0h6" stroke="#fff8e6" stroke-width="1.6"/></g>',
-    light: '<path d="M-7 12l3-26h8l3 26z" fill="#fff8e6" stroke="#7a4f22" stroke-width="2" stroke-linejoin="round"/><path d="M-6 4h12M-5-4h10" stroke="#c2553e" stroke-width="4"/><rect x="-6" y="-21" width="12" height="7" rx="1.5" fill="#ffd36b" stroke="#7a4f22" stroke-width="2"/><path d="M-4-23l4-5 4 5" fill="#c2553e"/><path d="M8-18l18-7M8-17l18 4" stroke="#ffd36b" stroke-width="2.4" stroke-linecap="round" opacity=".9"/>'
+    // Coral Cove: crescent reef lagoon + spiral pearl pavilion + vivid branching corals
+    cove: '<ellipse cx="0" cy="8" rx="18" ry="6" fill="#46d4df" opacity=".82"/>' +
+          '<path d="M-19 9c-2-9 1-14 4-18M-19 9c-6-4-9-8-8-14M-19 9c5-3 8-8 8-15" stroke="#eb5a4d" stroke-width="3" stroke-linecap="round" fill="none"/>' +
+          '<path d="M-4 9c0-11 7-17 14-17s14 6 14 17z" fill="#b79bf2" stroke="#5a3c8a" stroke-width="1.6"/>' +
+          '<path d="M10-8v17M1-2h18" stroke="#e4fffd" stroke-width="1.2" opacity=".85"/>' +
+          '<circle cx="17" cy="2" r="5" fill="#f3d6ff" stroke="#7d58b4" stroke-width="1.3"/>' +
+          '<circle cx="-27" cy="-5" r="2.2" fill="#ff8e66"/><circle cx="-11" cy="-6" r="2.2" fill="#ffcf5c"/>',
+    // Captain's Deck: full wooden galleon flagship riding foamy waves!
+    deck: '<path d="M-24 6 L-18 16 L18 16 L26 4 L14 6 L-14 6 Z" fill="#8b552a" stroke="#4a2b12" stroke-width="1.8" stroke-linejoin="round"/>' +
+          '<path d="M-16 11 H16" stroke="#f2c45a" stroke-width="2"/>' +
+          '<path d="M-4 6 V-22 M8 6 V-16" stroke="#5c3518" stroke-width="2.4" stroke-linecap="round"/>' +
+          '<path d="M-4-20 C10-16 12-4 -4-1 Z" fill="#fff7e2" stroke="#9e7a46" stroke-width="1.4"/>' +
+          '<path d="M8-15 C18-12 20-2 8 1 Z" fill="#ffe8c2" stroke="#9e7a46" stroke-width="1.3"/>' +
+          '<path d="M-4-22 L-13-19 L-4-16 Z" fill="#e6534b"/>' +
+          '<path d="M-24 17 q6-3 12 0 t12 0 t12 0 t12 0" fill="none" stroke="#e8ffff" stroke-width="2" stroke-linecap="round"/>',
+    // Story Lagoon: emerald jungle cliff + cascading turquoise waterfall + storybook pavilion
+    lagoon: '<path d="M-26 11 C-26-8 -16-18 -4-16 C4-15 8-6 10 11 Z" fill="#2d7a4f" stroke="#18472e" stroke-width="1.6"/>' +
+            '<path d="M-13-13 C-10-4 -10 4 -12 12" stroke="#9efcf8" stroke-width="4.5" stroke-linecap="round"/>' +
+            '<ellipse cx="-12" cy="13" rx="8" ry="2.8" fill="#d8ffff" opacity=".9"/>' +
+            '<path d="M4 11 V0 L14-7 L24 0 V11 Z" fill="#fff4d6" stroke="#7a4f22" stroke-width="1.5"/>' +
+            '<path d="M2 0 L14-9 L26 0 Z" fill="#e6644c" stroke="#7a341e" stroke-width="1.4"/>' +
+            '<circle cx="-22" cy="-10" r="6" fill="#4cb866"/><circle cx="-14" cy="-16" r="5" fill="#6cd478"/>',
+    // Echo Caves: jagged slate sea-cavern peak + glowing cyan & amethyst crystal spires!
+    caves: '<path d="M-24 12 L-16-14 L-2-22 L14-12 L24 12 Z" fill="#465678" stroke="#232c44" stroke-width="1.8" stroke-linejoin="round"/>' +
+           '<path d="M-10 12 C-10 1 -5-5 0-5 C5-5 10 1 10 12 Z" fill="#17223a"/>' +
+           '<path d="M-19 10 L-23-4 L-15-2 Z" fill="#5cf6ff" stroke="#196b82" stroke-width="1.1"/>' +
+           '<path d="M16 10 L21-7 L12-3 Z" fill="#c68cff" stroke="#5b3494" stroke-width="1.1"/>' +
+           '<path d="M-2-14 L2-25 L6-14 Z" fill="#82fff8"/>' +
+           '<circle cx="0" cy="6" r="4" fill="none" stroke="#64f4ff" stroke-width="1.5" opacity=".85"/>',
+    // Harbor Town: pastel coastal cottages + red terracotta roofs + clocktower & pier
+    town: '<path d="M-24 12 V-4 L-15-12 L-6-4 V12 Z" fill="#fff4db" stroke="#7a4f22" stroke-width="1.5"/>' +
+          '<path d="M-26-3 L-15-13 L-4-3 Z" fill="#d95c48"/>' +
+          '<path d="M-6 12 V-11 L4-19 L14-11 V12 Z" fill="#c7eee6" stroke="#426b6e" stroke-width="1.5"/>' +
+          '<path d="M-8-10 L4-20 L16-10 Z" fill="#2d5f78"/>' +
+          '<path d="M12 12 V-2 L20-8 L28-2 V12 Z" fill="#ffd9b4" stroke="#8a5232" stroke-width="1.5"/>' +
+          '<path d="M10-1 L20-9 L30-1 Z" fill="#e26e4e"/>' +
+          '<rect x="-18" y="2" width="5" height="6" rx="1" fill="#ffd470"/><rect x="1" y="-5" width="6" height="6" rx="1" fill="#ffd470"/><rect x="17" y="3" width="5" height="5" rx="1" fill="#ffd470"/>',
+    // Pattern Pier: timber boardwalk jetty + colorful striped seaside awning & carnival flags!
+    reef: '<path d="M-26 11 H26 V16 H-26 Z" fill="#b87e48" stroke="#5e3a1c" stroke-width="1.5"/>' +
+          '<path d="M-20 16 V21 M-6 16 V21 M8 16 V21 M20 16 V21" stroke="#5e3a1c" stroke-width="2.6" stroke-linecap="round"/>' +
+          '<path d="M-16 11 V-4 M6 11 V-4" stroke="#6e4422" stroke-width="2.2"/>' +
+          '<path d="M-20-3 H10 L7-12 H-17 Z" fill="#fff7e2" stroke="#7a4f22" stroke-width="1.4"/>' +
+          '<path d="M-16-12 H-10 L-11-3 H-18 Z M-4-12 H2 L1-3 H-5 Z M4-12 H8 L10-3 H5 Z" fill="#e85a5a"/>' +
+          '<path d="M12-10 Q19-4 26-9" fill="none" stroke="#4a3115" stroke-width="1.2"/>' +
+          '<polygon points="14,-9 18,-8 16,-3" fill="#ffd166"/><polygon points="20,-8 24,-9 22,-3" fill="#2ec4b6"/>',
+    // Bottle Beach: literally a giant translucent emerald sea-glass bottle with a BIG CORK floating on waves!
+    beach: '<g transform="rotate(-12)">' +
+           '<rect x="-24" y="-8" width="34" height="20" rx="9" fill="#6ee8dc" fill-opacity=".75" stroke="#1c6e72" stroke-width="2"/>' +
+           '<path d="M-18 6 C-12 0 0 0 6 6 Z" fill="#f6dfa0"/>' +
+           '<path d="M-8 3 V-4 M-8-4 C-13-6 -14-3 -10-2 M-8-4 C-3-6 -2-3 -6-2" stroke="#2d8a4e" stroke-width="1.6" stroke-linecap="round" fill="none"/>' +
+           '<rect x="9" y="-3" width="10" height="10" rx="2.5" fill="#7cf2e6" fill-opacity=".82" stroke="#1c6e72" stroke-width="1.8"/>' +
+           '<rect x="17" y="-4" width="9" height="12" rx="2" fill="#c98b4e" stroke="#6b411c" stroke-width="1.6"/>' +
+           '<path d="M-18-3 H4" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".75"/>' +
+           '</g>',
+    // The Lighthouse: rocky headland + red-and-white lighthouse tower + sweeping golden searchlight beam!
+    light: '<path d="M6-18 L34-26 L34-10 Z" fill="#ffe070" opacity=".48"/>' +
+           '<path d="M-8 12 L-5-16 H5 L8 12 Z" fill="#fff7e6" stroke="#6b4420" stroke-width="1.8" stroke-linejoin="round"/>' +
+           '<path d="M-7 4 H7 M-6-4 H6" stroke="#d95440" stroke-width="4.2"/>' +
+           '<rect x="-6" y="-22" width="12" height="7" rx="1.5" fill="#ffe27a" stroke="#6b4420" stroke-width="1.6"/>' +
+           '<path d="M-7-22 L0-29 L7-22 Z" fill="#d95440" stroke="#6b4420" stroke-width="1.4"/>'
   };
   var SEA_SKILLS = [
     { id:'hear', label:'Hear', icon:'👂' },
@@ -60,44 +122,77 @@
     var W = 320, H = 410, c = REEF_REGIONS[0];
     var sx = function(x){ return x * (W / 300); }, sy = function(y){ return y * (H / 390); };
     var here = view.region ? ({ patterns:'reef', captain:'deck' }[view.region.id] || view.region.id) : 'cove';
+    var hereReg = REEF_REGIONS.find(function(x){ return x.id === here; }) || c;
     var focus = reefSeaFocus(), recReg = focus && focus.recommended ? ({ patterns:'reef' }[focus.recommended] || focus.recommended) : null;
     var defs = '<defs>' +
-      '<radialGradient id="seaOcean" cx="50%" cy="46%" r="65%"><stop offset="0%" stop-color="#3bc0cf"/><stop offset="52%" stop-color="#1b8ea8"/><stop offset="100%" stop-color="#115d7a"/></radialGradient>' +
-      '<radialGradient id="seaShoal" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#8ff3eb" stop-opacity=".72"/><stop offset="62%" stop-color="#58d7dc" stop-opacity=".35"/><stop offset="100%" stop-color="#58d7dc" stop-opacity="0"/></radialGradient>' +
-      '<linearGradient id="seaSand" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#fff4d2"/><stop offset="100%" stop-color="#e4c283"/></linearGradient>' +
+      '<radialGradient id="seaOcean" cx="50%" cy="44%" r="72%"><stop offset="0%" stop-color="#3bc4d6"/><stop offset="48%" stop-color="#1e8fb2"/><stop offset="82%" stop-color="#146389"/><stop offset="100%" stop-color="#0d486a"/></radialGradient>' +
+      '<radialGradient id="seaAtollGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#9cfbf0" stop-opacity=".76"/><stop offset="56%" stop-color="#52d6de" stop-opacity=".34"/><stop offset="100%" stop-color="#52d6de" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="seaLand" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#fff3cb"/><stop offset="68%" stop-color="#e7c47d"/><stop offset="100%" stop-color="#c49552"/></linearGradient>' +
+      '<linearGradient id="seaGrass" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#8ae07a"/><stop offset="100%" stop-color="#48a862"/></linearGradient>' +
       '</defs>';
-    // Illustrated ocean canvas + subtle nautical rhumb lines & bathymetry rings
+    // Layered bathymetric nautical chart ocean (organic depth shelves, subtle compass watermark, hand-drawn wave crests & tiny sailing ship!)
     var ocean = '<rect width="' + W + '" height="' + H + '" fill="url(#seaOcean)"/>' +
-      '<circle cx="' + sx(c.x).toFixed(1) + '" cy="' + sy(c.y).toFixed(1) + '" r="88" fill="none" stroke="rgba(255,255,255,.11)" stroke-width="1"/>' +
-      '<circle cx="' + sx(c.x).toFixed(1) + '" cy="' + sy(c.y).toFixed(1) + '" r="148" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="1" stroke-dasharray="4 6"/>' +
-      '<path d="M0 ' + sy(c.y).toFixed(0) + 'H' + W + 'M' + sx(c.x).toFixed(0) + ' 0V' + H + '" stroke="rgba(255,255,255,.08)" stroke-width="1"/>';
-    var routes = REEF_REGIONS.slice(1).map(function(r){
-      var cx0 = sx(c.x), cy0 = sy(c.y), rx = sx(r.x), ry = sy(r.y);
-      var mx = (cx0 + rx) / 2 + (ry - cy0) * .16, my = (cy0 + ry) / 2 - (rx - cx0) * .16;
-      return '<path d="M' + cx0.toFixed(1) + ' ' + cy0.toFixed(1) + 'Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + rx.toFixed(1) + ' ' + ry.toFixed(1) + '" fill="none" stroke="rgba(255,244,210,.55)" stroke-width="2.2" stroke-dasharray="2 7" stroke-linecap="round"/>';
+      // Organic outer archipelago bathymetry depth rings (hand-drawn feel, not rigid circles)
+      '<path d="M22 92 C48 28 124 14 198 22 C272 30 308 86 302 186 C296 292 276 382 178 394 C78 404 16 346 14 236 C12 162 8 128 22 92 Z" fill="rgba(78,214,224,.12)" stroke="rgba(182,248,252,.18)" stroke-width="1.4" stroke-dasharray="6 5"/>' +
+      '<path d="M62 128 C98 72 214 70 254 128 C286 176 282 282 224 334 C166 382 86 352 54 276 C32 224 38 164 62 128 Z" fill="rgba(118,236,240,.10)" stroke="rgba(255,244,210,.14)" stroke-width="1"/>' +
+      // Subtle parchment-style nautical rhumb compass watermark behind Coral Cove
+      '<g opacity=".12" stroke="#fff6d6" stroke-width=".9" fill="none">' +
+        '<path d="M0 208 H320 M160 0 V410 M24 72 L296 344 M296 72 L24 344"/>' +
+        '<circle cx="160" cy="208" r="118"/>' +
+      '</g>';
+    // Organic curving archipelago voyage sea-lanes connecting neighboring islands (like Wind Waker / Mario World!)
+    var pairs = [['cove','deck'],['cove','lagoon'],['cove','caves'],['cove','town'],['cove','reef'],['lagoon','deck'],['deck','caves'],['lagoon','town'],['town','beach'],['beach','light'],['light','reef'],['reef','caves']];
+    var byId = {}; REEF_REGIONS.forEach(function(r){ byId[r.id] = r; });
+    var routes = pairs.map(function(pr, idx){
+      var a = byId[pr[0]], b = byId[pr[1]]; if(!a || !b) return '';
+      var ax = sx(a.x), ay = sy(a.y), bx = sx(b.x), by = sy(b.y);
+      var bend = (idx % 2 ? 1 : -1) * .13;
+      var mx = (ax + bx) / 2 + (by - ay) * bend, my = (ay + by) / 2 - (bx - ax) * bend;
+      var mainLane = pr[0] === 'cove';
+      return '<path d="M' + ax.toFixed(1) + ' ' + ay.toFixed(1) + 'Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + bx.toFixed(1) + ' ' + by.toFixed(1) + '" fill="none" stroke="' + (mainLane ? 'rgba(255,238,184,.68)' : 'rgba(222,250,255,.32)') + '" stroke-width="' + (mainLane ? '2.4' : '1.6') + '" stroke-dasharray="' + (mainLane ? '3 7' : '2 6') + '" stroke-linecap="round"/>';
     }).join('');
+    // Hand-drawn nautical sea details: wave crests, jumping whale tail & tiny sailing ship on the trade route!
+    var seaDecor =
+      [[30,44],[274,48],[118,144],[202,152],[26,204],[288,196],[154,328],[28,358]].map(function(p){
+        return '<path d="M' + p[0] + ' ' + p[1] + 'q5-3.5 10 0t10 0" fill="none" stroke="rgba(224,254,255,.42)" stroke-width="1.6" stroke-linecap="round"/>';
+      }).join('') +
+      // Cute tiny wooden sailboat cruising between Harbor Town & Bottle Beach
+      '<g transform="translate(132 292) scale(.82)" opacity=".92"><path d="M-9 2 L-6 7 L6 7 L9 2 Z" fill="#c45c44" stroke="#5c2818" stroke-width="1"/><path d="M0 2 V-8 L7 1 Z" fill="#fff8e4"/></g>' +
+      // Whimsical whale fluke splashing gently in upper-left deep water
+      '<g transform="translate(36 86) scale(.75)" opacity=".55"><path d="M0 4 C-3-2 -9-4 -11-1 C-7 1 -4 4 -2 6 L2 6 C4 4 7 1 11-1 C9-4 3-2 0 4 Z" fill="#0d405c"/><path d="M-12 7 q6-2 12 0 t12 0" fill="none" stroke="#c8f8ff" stroke-width="1.6" stroke-linecap="round"/></g>';
     var isles = REEF_REGIONS.map(function(r){
-      var rx = sx(r.x), ry = sy(r.y) - 4;
+      var rx = sx(r.x), ry = sy(r.y) - 5;
       var isHere = r.id === here;
+      var coast = SEA_ISLE_COAST[r.id] || SEA_ISLE_COAST.cove;
+      var hasTurf = r.id === 'lagoon' || r.id === 'light' || r.id === 'town';
       return '<g transform="translate(' + rx.toFixed(1) + ' ' + ry.toFixed(1) + ')">' +
-        '<ellipse cx="0" cy="12" rx="46" ry="22" fill="url(#seaShoal)"/>' +
-        (isHere ? '<ellipse cx="0" cy="12" rx="39" ry="17" fill="none" stroke="#ffe17d" stroke-width="2.4" stroke-dasharray="4 3"/>' : '') +
-        '<ellipse cx="0" cy="13" rx="31" ry="12" fill="url(#seaSand)" stroke="#b38448" stroke-width="1.4"/>' +
+        '<ellipse cx="0" cy="11" rx="48" ry="23" fill="url(#seaAtollGlow)"/>' +
+        (isHere ? '<ellipse cx="0" cy="8" rx="38" ry="15" fill="none" stroke="#ffe168" stroke-width="2.4" stroke-dasharray="5 3"/>' : '') +
+        (r.id !== 'deck' && r.id !== 'beach'
+          ? '<path d="' + coast + '" fill="none" stroke="rgba(235,255,255,.68)" stroke-width="4.2"/>' +
+            '<path d="' + coast + '" fill="url(#seaLand)" stroke="#9a6b34" stroke-width="1.5"/>' +
+            (hasTurf ? '<ellipse cx="0" cy="7" rx="22" ry="8" fill="url(#seaGrass)" opacity=".75"/>' : '')
+          : '') +
         '<g transform="scale(.92)">' + SEA_ART[r.id] + '</g></g>';
     }).join('');
-    var waves = [[28, 36], [282, 42], [116, 306], [212, 286], [26, 204], [286, 198], [158, 392]].map(function(p){
-      return '<path d="M' + p[0] + ' ' + p[1] + 'q6-4 12 0t12 0" fill="none" stroke="rgba(218,252,255,.35)" stroke-width="1.6" stroke-linecap="round"/>'; }).join('');
-    var compass = '<g transform="translate(288 370)" opacity=".88"><circle r="16" fill="rgba(14,72,96,.45)" stroke="rgba(255,236,184,.72)" stroke-width="1.3"/><path d="M0-14L3.5 0 0 14-3.5 0z" fill="#ffdf7a"/><path d="M-14 0L0 3 14 0 0-3z" fill="rgba(255,250,235,.75)"/><text y="-18" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff4d2">N</text></g>';
+    // Handcrafted brass & gold cartographer's compass rose tucked cleanly in open upper-right ocean (100% clear of all labels!)
+    var compass = '<g transform="translate(282 44) scale(.92)">' +
+      '<circle r="20" fill="#124e6c" stroke="#e8bd62" stroke-width="2.2"/>' +
+      '<circle r="15" fill="none" stroke="rgba(255,238,184,.5)" stroke-width="1" stroke-dasharray="2 2"/>' +
+      '<path d="M0-16 L4 0 L0 16 L-4 0 Z" fill="#ffd966" stroke="#7a4f16" stroke-width=".8"/>' +
+      '<path d="M-16 0 L0 3.5 L16 0 L0-3.5 Z" fill="#fff5d8" stroke="#7a4f16" stroke-width=".8"/>' +
+      '<circle r="3" fill="#e6534b"/>' +
+      '<text y="-22" text-anchor="middle" font-size="9" font-weight="900" fill="#fff4cf" stroke="#124e6c" stroke-width="2" paint-order="stroke">N</text></g>';
     var shortNames = { cove:'Coral Cove', deck:'Captain’s Deck', lagoon:'Story Lagoon', caves:'Echo Caves', town:'Harbor Town', reef:'Pattern Pier', beach:'Bottle Beach', light:'Lighthouse' };
     var labels = REEF_REGIONS.map(function(r){
       var isRec = recReg === r.id && r.id !== here;
       var isHere = r.id === here;
       return '<button type="button" class="r3-sea-isle' + (r.open ? ' open' : '') + (isRec ? ' rec' : '') + (isHere ? ' here' : '') + '" data-sea="' + r.id + '" style="left:' + (r.x / 300 * 100).toFixed(1) + '%;top:' + (r.y / 390 * 100).toFixed(1) + '%" aria-label="' + esc(r.name) + ': ' + esc(r.teaches) + (isRec ? ', recommended next' : '') + (isHere ? ', you are here' : '') + '" aria-pressed="false">' +
-        '<span class="r3-sea-tag">' + esc(shortNames[r.id] || r.name) + '</span></button>';
+        '<span class="r3-sea-tag">' + (isHere ? '★ ' : '') + esc(shortNames[r.id] || r.name) + '</span></button>';
     }).join('');
     var hasDue = !!(focus && focus.byChannel && Object.keys(focus.byChannel).some(function(k){ return focus.byChannel[k] > 0; }));
-    return '<div class="r3-sea" role="tabpanel" aria-label="The sea"><div class="r3-sea-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + defs + ocean + waves + routes + compass + isles +
-      '</svg>' + labels + '<span class="r3-sea-me" style="left:' + (c.x / 300 * 100).toFixed(1) + '%;top:' + ((c.y - 26) / 390 * 100).toFixed(1) + '%" aria-hidden="true">' + reefGuideMini(view.night) + '</span></div>' +
+    return '<div class="r3-sea" role="tabpanel" aria-label="The sea"><div class="r3-sea-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + defs + ocean + seaDecor + routes + compass + isles +
+      '</svg>' + labels + '<span class="r3-sea-me" style="left:' + (hereReg.x / 300 * 100).toFixed(1) + '%;top:' + ((hereReg.y - 28) / 390 * 100).toFixed(1) + '%" aria-hidden="true">' + reefGuideMini(view.night) + '</span></div>' +
       '<div class="r3-sea-side"><div class="r3-sea-info" aria-live="polite"></div>' + (hasDue ? reefSeaSkillsHTML(focus) : '') + '</div></div>';
   }
   function reefSeaInfo(ov, id, focusAction){

@@ -3,7 +3,7 @@
   function regionTravelPlace(id){
     var key = { reef:'patterns', deck:'captain', home:'cove' }[id] || id;
     var names = { cove:'Coral Cove', lagoon:'Story Lagoon', town:'Harbor Town', caves:'Echo Caves',
-      patterns:'Pattern Reef', beach:'Bottle Beach', light:'The Lighthouse', captain:"Captain's Deck" };
+      patterns:'Pattern Pier', beach:'Bottle Beach', light:'The Lighthouse', captain:"Captain's Deck" };
     return names[key] ? { id:key, name:names[key] } : null;
   }
   function regionTravelFrom(){
@@ -86,8 +86,10 @@
       document.addEventListener('visibilitychange', onVisibility);
       token.observer = new MutationObserver(function(){ if(!ov.isConnected) cleanup(); });
       token.observer.observe(document.body, { childList:true });
-      token.timer = setTimeout(swap, calm ? 80 : 720);
-      token.finishTimer = setTimeout(cleanup, calm ? 260 : 1480);
+      // Seamless cinematic voyage handoff: swap the new board completely under cover while it warms up in bird's-eye view,
+      // then fade the ocean veil away right as the cinematic bird's-eye zoom-in swoops down onto the island!
+      token.timer = setTimeout(swap, calm ? 80 : 640);
+      token.finishTimer = setTimeout(cleanup, calm ? 260 : 1380);
       return true;
     } catch(e){
       cleanup();
