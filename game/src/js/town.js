@@ -334,7 +334,7 @@
     var pats = (D.pat || []).map(patById).filter(Boolean).slice(0, 2);
     if(!pats.length) return '';
     return '<div class="tw-pat">' + pats.map(function(p){
-      return '<button type="button" class="btn btn-ghost" data-tw-pat="' + p.id + '">' + ccIcon('sentence') + '<span>Repair this in Pattern Reef<small>' + esc(p.en) + ' <span lang="ko">' + esc(p.ko) + '</span></small></span></button>';
+      return '<button type="button" class="btn btn-ghost" data-tw-pat="' + p.id + '">' + ccIcon('sentence') + '<span>Repair this in Pattern Pier<small>' + esc(p.en) + ' <span lang="ko">' + esc(p.ko) + '</span></small></span></button>';
     }).join('') + '</div>';
   }
   function townTapWord(f, T, li, wi){

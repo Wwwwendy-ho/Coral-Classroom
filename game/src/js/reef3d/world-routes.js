@@ -201,7 +201,7 @@ window.reef3dWorldRoute = function(spaces, id){
     var p=shape(k*Math.PI*2/count); dense.push(p);
     if(k){ total+=Math.hypot(p[0]-dense[k-1][0],p[1]-dense[k-1][1]); lengths.push(total); }
   }
-  var stepSpacing=(type==='town'||type==='lagoon'||type==='caves'||type==='patterns'||type==='beach') ? 3.90 : 3.35;
+  var stepSpacing=(type==='cove'||type==='town'||type==='lagoon'||type==='caves'||type==='patterns'||type==='beach') ? 3.90 : 3.35;
   var scale=n*stepSpacing/total, cursor=0, points=[];
   for(var i=0;i<n;i++){
     var target=total*i/n;
@@ -210,7 +210,9 @@ window.reef3dWorldRoute = function(spaces, id){
     points.push([(dense[cursor][0]*(1-f)+dense[cursor+1][0]*f)*scale,(dense[cursor][1]*(1-f)+dense[cursor+1][1]*f)*scale]);
   }
   // Put the start at the origin, preserving the camera's initial reference point.
-  var elevPeak={ town:1.5, lagoon:2.1, caves:2.6, patterns:1.9, beach:1.6 }[type] || 0;
+  // Keep loop boards flush with their flat ground plane (deckY) so zero tiles or characters ever float
+  // when the camera rotates; The Lighthouse handles its own true 3D spiral staircase above.
+  var elevPeak = 0;
   var ox=points[0][0], oz=points[0][1];
   for(i=0;i<n;i++){
     spaces[i].x=points[i][0]-ox; spaces[i].z=oz-points[i][1];
@@ -229,7 +231,7 @@ window.reef3dWorldRoute = function(spaces, id){
     var branch=groups[key], fork=spaces[branch[0].jn], j=fork.i,
         prev=spaces[(j+n-1)%n], next=spaces[(j+1)%n], dx=next.x-prev.x,dz=next.z-prev.z,
         base=Math.atan2(dx,-dz), best=-Infinity, bestAngle=base;
-    var bStep=(type==='town'||type==='lagoon'||type==='caves'||type==='patterns'||type==='beach') ? 3.2 : 2.8;
+    var bStep=(type==='cove'||type==='town'||type==='lagoon'||type==='caves'||type==='patterns'||type==='beach') ? 3.2 : 2.8;
     for(var a=0;a<32;a++){
       var angle=base+a*Math.PI*2/32, ux=Math.cos(angle), uz=Math.sin(angle), score=Infinity;
       branch.forEach(function(s,k){

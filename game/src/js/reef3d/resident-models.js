@@ -752,13 +752,14 @@
       var ra=ranks.get(a), rb=ranks.get(b);
       return (ra.vis-rb.vis) || (ra.d2-rb.d2) || (ra.pri-rb.pri);
     });
+    var isMobileLoad = typeof innerWidth === 'number' && innerWidth < 768;
     var deferMode=regionResidentCanDefer(view);
     var frameN=view && typeof view.frameN==='number' ? view.frameN : 0;
     var hasCachedBytes=states.some(function(st){ return !st.root && !st.requested && st.entry && REGION_RESIDENT_BYTES[st.entry.url]; });
     var tickBudget={
       defer:deferMode && !hasCachedBytes,
-      attachesLeft:(deferMode && !hasCachedBytes) ? 1 : 4,
-      canRequestBoard:(!deferMode || hasCachedBytes) || (frameN>=1 &&
+      attachesLeft:(deferMode && !hasCachedBytes) ? 1 : (isMobileLoad ? 2 : 4),
+      canRequestBoard:(!deferMode || hasCachedBytes) || (frameN>=(isMobileLoad ? 4 : 2) &&
         (view._residentNextReqFrame==null || frameN>=view._residentNextReqFrame) &&
         (view._residentNextReqAt==null || now>=view._residentNextReqAt))
     };

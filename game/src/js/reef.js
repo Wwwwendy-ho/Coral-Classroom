@@ -316,7 +316,7 @@
           planNextHTML() +
           (S.planRun ? '' : '<div class="reef-sum-actions">' +
             '<button class="btn btn-primary" data-act="play-again">🔁 Play Again</button>' +
-            '<button class="btn btn-ghost" data-act="back-home">'+(reefNight() ? '⚓ Back to the wreck' : '🪸 Back to the reef')+'</button>' +
+            '<button class="btn btn-ghost" data-act="back-home">'+(reefNight() ? '🌙 Back to the midnight reef' : '🪸 Back to the reef')+'</button>' +
             '<button class="btn btn-ghost" data-act="reef-treasure">🐠 My Aquarium</button>' +
           '</div>') +
         '</div>' +
@@ -481,33 +481,25 @@
   afterRender('music', reefMusicUpdate);
 
   /* ---------- The board's menu ----------
-     On the full-screen board only the everyday buttons stay out (Library, the treasure map, Ask, the dice).
-     Everything else (settings, progress, edit mode, sound, music, day/night, the minigame corner, switching
-     profile, ending the session, Done) folds into one menu button. The original buttons stay in the page,
-     hidden, so each menu row just presses its original and every existing behaviour is kept. */
+     Clean, grouped, zero-redundancy menu: quick toggles (Music, Sound, Day/Night) at the top,
+     followed by concise Learn/Explore, Extras, and Account sections. Duplicate map/travel/shop
+     buttons that already live in the top bar or Map are omitted so the menu stays calm & scannable. */
   var BOARD_MENU = [
-    ['[data-rb-home]', 'map', function(b){ return 'Return to ' + b.getAttribute('aria-label'); }],
-    ['[data-rb-list]', 'cards', 'Activities'],
-    ['.rb-guide > summary', 'compass', 'Travel to another region'],
-    ['[data-r3-map]', 'map', 'Treasure map'],
-    ['.r3-person-guide', 'bag', 'Visit Bok’s shop'],
-    ['[data-r3-voy]', 'anchor', 'Today’s voyage'],
-    ['[data-act="open-settings"]', 'settings', 'Settings'],
-    ['[data-act="open-stats"]', 'progress', 'Progress'],
-    ['[data-act="toggle-edit-mode"]', 'edit', 'Edit decks'],
-    ['[data-r3-games]', 'games', 'Minigame corner'],
-    ['[data-jmb-shop]', 'bag', 'Bok\'s item shop'],
-    ['[data-jmb-showtime]', 'games', 'Showtime minigame'],
-    ['[data-jmb-special]', 'compass', 'Region special'],
-    ['[data-jmb-cam]', 'sparkle', 'Shell camera'],
-    ['[data-jmb-theme]', 'settings', function(b){ return b.getAttribute('data-jmb-theme-mode') === 'culture' ? 'Theme: Cultural Accents' : 'Theme: Oceanic Classic'; }],
-    ['.r3 [data-music-toggle]', null, function(b){ return b.getAttribute('aria-pressed') === 'true' ? 'Music: on' : 'Music: off'; }],
-    ['[data-r3-theme]', null, function(){ return R3.view && R3.view.region ? (reefNight() ? 'Day view' : 'Night view') : reefNight() ? 'Sunlit reef' : 'Midnight wreck'; }],
-    ['[data-act="toggle-sound"]', null, function(b){ return /off/.test(b.getAttribute('aria-label') || '') ? 'Sounds: on' : 'Sounds: off'; }],
-    ['[data-act="switch-profile"]', 'profiles', 'Switch profile'],
-    ['[data-act="end-session"]', 'flag', 'End session'],
-    ['[data-whats-new]', 'sparkle', 'What\'s new'],
-    ['.done-btn[data-act="exit-manager"]', 'check', 'Done']
+    ['.r3 [data-music-toggle]', null, function(b){ return b.getAttribute('aria-pressed') === 'true' ? 'Music: on' : 'Music: off'; }, 'quick'],
+    ['[data-act="toggle-sound"]', null, function(b){ return /off/.test(b.getAttribute('aria-label') || '') ? 'Sounds: on' : 'Sounds: off'; }, 'quick'],
+    ['[data-r3-theme]', null, function(){ return R3.view && R3.view.region ? (reefNight() ? 'Day view' : 'Night view') : reefNight() ? 'Sunlit reef' : 'Midnight reef'; }, 'quick'],
+    ['[data-rb-home]', 'map', function(b){ return 'Back to ' + b.getAttribute('aria-label'); }, 'learn'],
+    ['[data-rb-list]', 'cards', 'Island lessons', 'learn'],
+    ['[data-act="open-library"]', 'library', 'All decks', 'learn'],
+    ['[data-act="open-stats"]', 'progress', 'Progress', 'learn'],
+    ['[data-act="toggle-edit-mode"]', 'edit', 'Edit decks', 'learn'],
+    ['[data-jmb-shop]', 'bag', 'Item shop', 'play'],
+    ['[data-r3-games]', 'games', 'Minigames', 'play'],
+    ['[data-jmb-cam]', 'sparkle', 'Shell camera', 'play'],
+    ['#askBtn', 'ask', function(b){ return b.getAttribute('aria-label') || 'Ask Shelly'; }, 'play'],
+    ['[data-act="open-settings"]', 'settings', 'Settings', 'util'],
+    ['[data-act="switch-profile"]', 'profiles', 'Switch profile', 'util'],
+    ['.done-btn[data-act="exit-manager"]', 'check', 'Done editing', 'util']
   ];
   function reefBoardMenuClose(){
     var m = document.querySelector('.r3-menu'); if(!m) return;
@@ -519,18 +511,51 @@
   function reefBoardMenuOpen(btn){
     if(document.querySelector('.r3-menu')) return reefBoardMenuClose();
     var m = document.createElement('div'); m.className = 'r3-menu' + (reefNight() ? ' night' : ''); m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Menu');
+    var buckets = { quick: [], learn: [], play: [], util: [] };
+    var seen = {};
     BOARD_MENU.forEach(function(it){
+      if(seen[it[0]]) return;
       var orig = document.querySelector(it[0]); if(!orig) return;
       if(orig.hasAttribute('data-r3-voy') && orig.hidden) return;
-      var label = typeof it[2] === 'function' ? it[2](orig) : it[2], svg = it[1] ? ccIcon(it[1]) : (orig.querySelector('svg') ? orig.querySelector('svg').outerHTML : '');
-      var row = document.createElement('button'); row.type = 'button'; row.className = 'r3-menu-row'; row.setAttribute('role', 'menuitem');
-      row.innerHTML = svg + '<span>' + esc(label) + '</span>';
-      row.addEventListener('click', function(){
-        reefBoardMenuClose(); orig.click();
-        if(orig.tagName === 'SUMMARY' && orig.parentElement.open) orig.focus({preventScroll:true});
-      });
-      m.appendChild(row);
+      if(orig.hasAttribute('data-r3-mode') && orig.hidden) return;
+      seen[it[0]] = true;
+      var sec = it[3] || (it[0] === '#askBtn' ? 'play' : 'learn');
+      var label = typeof it[2] === 'function' ? it[2](orig) : it[2];
+      var svg = it[1] ? ccIcon(it[1]) : (orig.querySelector('svg') ? orig.querySelector('svg').outerHTML : '');
+      var isOn = (it[0].indexOf('music-toggle') >= 0 && orig.getAttribute('aria-pressed') === 'true') ||
+                 (it[0].indexOf('toggle-sound') >= 0 && /off/.test(orig.getAttribute('aria-label') || '')) ||
+                 (it[0] === '[data-r3-theme]' && reefNight());
+      buckets[sec].push({ orig: orig, label: label, svg: svg, isOn: isOn, sec: sec });
     });
+    function addRow(parent, entry, cls){
+      var row = document.createElement('button'); row.type = 'button';
+      row.className = 'r3-menu-row' + (cls ? ' ' + cls : '') + (entry.isOn ? ' on' : '');
+      row.setAttribute('role', 'menuitem');
+      row.innerHTML = entry.svg + '<span>' + esc(entry.label) + '</span>';
+      row.addEventListener('click', function(){
+        reefBoardMenuClose(); entry.orig.click();
+        if(entry.orig.tagName === 'SUMMARY' && entry.orig.parentElement.open) entry.orig.focus({preventScroll:true});
+      });
+      parent.appendChild(row);
+    }
+    if(buckets.quick.length){
+      var qBar = document.createElement('div'); qBar.className = 'r3-menu-quick';
+      buckets.quick.forEach(function(e){ addRow(qBar, e, 'r3-menu-pill'); });
+      m.appendChild(qBar);
+    }
+    [['learn', 'Learn & navigate'], ['play', 'Play & tools']].forEach(function(pair){
+      var list = buckets[pair[0]]; if(!list.length) return;
+      var hd = document.createElement('div'); hd.className = 'r3-menu-hd'; hd.textContent = pair[1];
+      m.appendChild(hd);
+      var grid = document.createElement('div'); grid.className = 'r3-menu-grid';
+      list.forEach(function(e){ addRow(grid, e, ''); });
+      m.appendChild(grid);
+    });
+    if(buckets.util.length){
+      var foot = document.createElement('div'); foot.className = 'r3-menu-foot';
+      buckets.util.forEach(function(e){ addRow(foot, e, 'r3-menu-sub'); });
+      m.appendChild(foot);
+    }
     var r = btn.getBoundingClientRect();
     m.style.top = Math.round(r.bottom + 8) + 'px'; m.style.right = Math.max(10, Math.round(innerWidth - r.right)) + 'px';
     document.body.appendChild(m); btn.setAttribute('aria-expanded', 'true');

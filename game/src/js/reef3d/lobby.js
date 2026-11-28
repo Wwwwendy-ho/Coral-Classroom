@@ -520,7 +520,7 @@
     wrap.className = 'rl ' + (night ? 'night' : 'day');
     wrap.innerHTML = '<canvas class="rl-canvas" aria-hidden="true"></canvas>' + reefMusicButtonHTML('rl-musicbtn') +
       '<div class="r3-bubble rl-note" role="status" hidden></div>' +
-      '<button type="button" class="rl-themebtn" data-rl-theme aria-label="' + (night ? 'Switch to the sunlit reef (light mode)' : 'Switch to the midnight wreck (dark mode)') + '">' + (night ? '☀️' : '🌙') + '</button>';
+      '<button type="button" class="rl-themebtn" data-rl-theme aria-label="' + (night ? 'Switch to the sunlit reef (light mode)' : 'Switch to the midnight reef (dark mode)') + '">' + (night ? '☀️' : '🌙') + '</button>';
     var renderer = new THREE.WebGLRenderer({ canvas: wrap.querySelector('canvas'), antialias: true, alpha: true, powerPreference: 'low-power' });
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
     var scene = new THREE.Scene(); scene.fog = new THREE.Fog(night ? '#123844' : '#94dfe5', 15, 40);

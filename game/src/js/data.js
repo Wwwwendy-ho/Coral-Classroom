@@ -533,11 +533,9 @@
   // deck grid. A deck can also carry a custom subject (any typed text) instead of one of these ids --
   // subjectMeta() below resolves either kind to a display icon+label.
   var SUBJECTS = [
-    { id:'reading', icon:'📖', label:'Reading' },
-    { id:'math', icon:'➗', label:'Math' },
     { id:'korean', icon:'🇰🇷', label:'Korean' },
-    { id:'science', icon:'🔬', label:'Science' },
-    { id:'life', icon:'🌱', label:'Life Skills' },
+    { id:'reading', icon:'📖', label:'Reading' },
+    { id:'life', icon:'🌱', label:'Everyday' },
     { id:'other', icon:'✨', label:'Other' }
   ];
   function subjectMeta(subject){

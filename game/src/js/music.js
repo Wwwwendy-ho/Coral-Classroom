@@ -63,8 +63,12 @@
     try {
       var lp = ctx.createBiquadFilter();
       lp.type = 'lowpass'; lp.frequency.value = RM.speechDuck ? 2400 : 18000; lp.Q.value = 0.5;
-      lp.connect(ctx.destination);
-      RM.bus = lp; RM.busCtx = ctx; RM._busFocus = !!RM.speechDuck;
+      // Warm melodic presence boost (+1.8 dB @ 2.6 kHz) so the orchestral regional melodies sparkle clearly on laptop & mobile speakers.
+      var eq = ctx.createBiquadFilter();
+      eq.type = 'peaking'; eq.frequency.value = 2600; eq.Q.value = 0.85; eq.gain.value = 1.8;
+      lp.connect(eq);
+      eq.connect(ctx.destination);
+      RM.bus = lp; RM.busEq = eq; RM.busCtx = ctx; RM._busFocus = !!RM.speechDuck;
       return lp;
     } catch(e){ return null; }
   }
@@ -178,8 +182,8 @@
     var seek = function(){ try { if(Math.abs(m.a.currentTime - at(m.a.duration)) > .06) m.a.currentTime = at(m.a.duration); } catch(e){} };
     if(!m.a.paused) seek(); else m.a.addEventListener('playing', seek, { once: true });
   }
-  var RM_LISTEN = .28, RM_DECK = .48, RM_GAME = .7;   // the deck song is mastered at about -21 LUFS, the game song -18, the reef songs -15 to -17
-  var RM_BASE = .5;   // the songs' overall level under Coral Cove's own sounds and voice
+  var RM_LISTEN = .28, RM_DECK = .48, RM_GAME = .72;   // the deck song is mastered at about -21 LUFS, the game song -18, the reef songs -15 to -17
+  var RM_BASE = .62;   // fuller, livelier musical presence while still sitting cleanly under speech & SFX
   function reefMusicUpdate(){
     var muted = !reefMusicOn() || !reefSoundOn();
     if(muted){

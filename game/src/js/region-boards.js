@@ -3,7 +3,7 @@
     lagoon: { name:'Story Lagoon', icon:'story', lead:'Visit the story keeper among the reed islands.', near:['town','caves','captain'], theme:'lagoon' },
     town: { name:'Harbor Town', icon:'talk', lead:'Meet the townsfolk along the harbor streets.', near:['lagoon','patterns','captain'], theme:'town' },
     caves: { name:'Echo Caves', icon:'sound', lead:'Meet Echo in the crystal caverns.', near:['town','patterns','captain'], theme:'caves' },
-    patterns: { name:'Pattern Reef', icon:'sentence', lead:'Build sentences with Pip in the coral gardens.', near:['caves','beach','captain'], theme:'patterns' },
+    patterns: { name:'Pattern Pier', icon:'sentence', lead:'Build sentences with Pip along the painted boardwalk pier.', near:['caves','beach','captain'], theme:'patterns' },
     beach: { name:'Bottle Beach', icon:'bottle', lead:'Find Jisu and write back from the shore.', near:['patterns','light','captain'], theme:'beach' },
     light: { name:'The Lighthouse', icon:'lighthouse', lead:'Visit Keeper Hana on the lighthouse cliffs.', near:['beach','lagoon','captain'], theme:'light' },
     captain: { name:"Captain's Deck", icon:'anchor', lead:"Come aboard and plan your next voyage.", near:['lagoon','town','light'], theme:'captain' }

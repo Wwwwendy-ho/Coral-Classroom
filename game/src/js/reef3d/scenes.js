@@ -280,8 +280,9 @@
     function hop(){
       var a = view.spaces[i ? route[i - 1] : from], b = view.spaces[route[i]], t0 = performance.now();
       var distance = Math.hypot(b.x - a.x, b.z - a.z);
-      var dur = Math.max(590, Math.min(850, 540 + distance * 65));
-      var hgt = shelly ? .62 : .76;
+      var dur = Math.max(590, Math.min(860, 540 + distance * 66));
+      // Buoyant Lighthouse-inspired leaping arc so flat-board hops feel lively & sweeping instead of stiff!
+      var hgt = shelly ? Math.max(.88, Math.min(1.18, .78 + distance * .055)) : .92;
       var ship = view.spaces.ship;
       if(ship && (Math.abs(a.x) < ship.half) !== (Math.abs(b.x) < ship.half)){
         // At the crossing, horizontal progress is u, so the arc must clear
@@ -292,31 +293,43 @@
         hgt = Math.max(hgt, (railTop - baseY) / Math.sin(u * Math.PI)); dur += 180;
       }
       dur *= REEF3D_HOP_TIME_SCALE;
-      var ry0 = g.rotation.y, ry1 = ry0 + angTo(ry0, Math.atan2(b.x - a.x, b.z - a.z));
+      var ry0 = g.rotation.y, turnDelta = angTo(ry0, Math.atan2(b.x - a.x, b.z - a.z)), ry1 = ry0 + turnDelta;
       try { Sound.bloop(400 + Math.min(i, 8) * 45, 0, .035); } catch(e){}
       (function step(now){
         // A removed or replaced board cannot receive another landing callback.
         if(R3.view !== view || (view.wrap && !view.wrap.isConnected)){ view.moving = false; return; }
         var p = Math.max(0, Math.min(1, (now - t0) / dur));
-        var c = .14, l = .86;
+        var c = .15, l = .84;
         var air = p < c ? 0 : p < l ? (p - c) / (l - c) : 1;
-        var travel = air * air * (3 - 2 * air), arc = Math.sin(Math.PI * travel);
+        // Snappy horizontal launch with smooth cushioned arrival
+        var travel = air * air * (3 - 2 * air);
+        var arc = Math.pow(Math.sin(Math.PI * air), .86);
         g.position.set(a.x + (b.x - a.x) * travel, .3 + (a.y || 0) + ((b.y || 0) - (a.y || 0)) * travel, a.z + (b.z - a.z) * travel);
-        g.rotation.y = ry0 + (ry1 - ry0) * reef3dEase(Math.min(1, p / .55));
+        g.rotation.y = ry0 + turnDelta * reef3dEase(Math.min(1, p / .48));
         body.position.y = hgt * arc;
-        // Rubric v4.5: Tactile Mario-Party squash-and-stretch anticipation, mid-air lift & cushioned landing bounce
-        var anticipation = Math.sin(Math.PI * Math.min(1, p / c));
-        var landing = p > l ? Math.sin(Math.PI * (p - l) / (1 - l)) : 0;
+        // Full-body Nintendo-style 4-phase choreography: eager crouch -> nose-up swim-leap & turn bank -> graceful dive-in -> springy cushioned landing!
+        var anticipation = p < c ? Math.sin(Math.PI * (p / c)) : 0;
+        var landP = p > l ? (p - l) / (1 - l) : 0;
+        var landing = landP > 0 ? Math.sin(Math.PI * landP) : 0;
+        var landRebound = landP > 0 ? Math.sin(Math.PI * 2 * landP) * (1 - landP) : 0;
         var airPulse = Math.sin(Math.PI * air);
-        body.rotation.x = .085 * anticipation - .115 * airPulse + .06 * landing;
-        body.rotation.z = -.048 * angTo(ry0, ry1) * Math.sin(Math.PI * p);
-        var sqY = -0.10 * anticipation + 0.08 * airPulse - 0.12 * landing;
-        var sqXZ = 1 - sqY * 0.52;
+        var pitchArc = p >= c && p <= l ? (-0.28 * Math.cos(Math.PI * air)) : 0;
+        body.rotation.x = 0.16 * anticipation + pitchArc + 0.12 * landing;
+        var bankTurn = Math.max(-0.28, Math.min(0.28, -0.24 * turnDelta)) * airPulse;
+        var swimSway = (p >= c && p <= l) ? (0.09 * Math.sin(air * Math.PI * 2)) : 0;
+        body.rotation.z = bankTurn + swimSway;
+        var sqY = -0.14 * anticipation + 0.11 * airPulse - 0.15 * landing + 0.045 * landRebound;
+        var sqXZ = 1 - sqY * 0.54;
         body.scale.set(sqXZ, 1 + sqY, sqXZ);
+        var headBone = view.guide.userData.parts && view.guide.userData.parts.neck;
+        if(headBone && shelly){
+          headBone.rotation.x = -0.18 * anticipation - 0.12 * airPulse + 0.14 * landing;
+        }
         if(p < 1) return requestAnimationFrame(step);
         body.position.y = 0; body.rotation.x = 0; body.rotation.z = 0; body.scale.set(1, 1, 1); g.rotation.y = ry1;
         i++; view.at = route[i - 1];
-        if(!shelly) reef3dPuff(view, b);
+        if(typeof reef3dHopLandingFx === 'function') reef3dHopLandingFx(view, b);
+        else if(!shelly) reef3dPuff(view, b);
         if(onHop) try { onHop(steps - i); } catch(e){}
         // A landing callback can itself remove the board.
         if(R3.view !== view || (view.wrap && !view.wrap.isConnected)){ view.moving = false; return; }

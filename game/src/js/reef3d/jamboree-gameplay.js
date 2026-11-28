@@ -497,20 +497,37 @@
   }
 
   /* ---- 4. 20-Second Showtime 3D Micro-Minigames & Giant-Clam Shell Game ---- */
+  function jpNormalizeSticker(s){
+    if(!s) return '🐚 Coral Cove';
+    if(typeof s === 'string') return s;
+    var ic = s.icon || s.emoji || '';
+    var lb = s.label || s.name || s.id || '';
+    return (ic ? ic + ' ' : '') + lb;
+  }
+
   function jpGetShowtimeData(gameId){
+    var def = JP_DEFAULT_SHOWTIME[gameId] || JP_DEFAULT_SHOWTIME.bistro;
     if(window.CulturePacks && typeof window.CulturePacks.getShowtimePrompts === 'function'){
       try {
         var res = window.CulturePacks.getShowtimePrompts(gameId);
-        if(Array.isArray(res) && res.length) return res;
+        // Only adopt pack prompts that actually carry choices/labels for this Showtime format
+        if(Array.isArray(res) && res.length && (Array.isArray(res[0].choices) || Array.isArray(res[0].labels))){
+          return res;
+        }
       } catch(e){}
     }
-    return JP_DEFAULT_SHOWTIME[gameId] || JP_DEFAULT_SHOWTIME.bistro;
+    return def;
   }
 
   function jpStartShowtime(view, gameId){
     if(!view) return;
     var gid = (gameId === 'echo' || gameId === 'tide') ? gameId : 'bistro';
     var titles = { bistro: '🍜 Bistro Rush', echo: '🎶 Echo Pipe Choir', tide: '🌊 Tide Scoop' };
+    var instructions = {
+      bistro: 'Tap the Korean dish that matches each customer\'s order before time runs out!',
+      echo: 'Tap the Korean note matching the highlighted pitch!',
+      tide: 'Catch the matching Korean word before the tide rolls out!'
+    };
     var prompts = jpGetShowtimeData(gid);
     var round = 0, score = 0, timeLeft = 20.0, done = false;
     var ctx = jpEnsureCtx(view);
@@ -531,8 +548,10 @@
 
     var modal = jpShowModal(view,
       '<div class="jp-head"><h3>' + titles[gid] + '</h3><span class="jp-pill" data-st-score>Score: 0</span></div>' +
+      '<p style="margin:0;font-size:12px;color:#41637a;text-align:center">' + jpEsc(instructions[gid]) + '</p>' +
       '<div class="jp-bar"><i data-st-bar style="width:100%"></i></div>' +
-      '<div data-st-body style="text-align:center;font-weight:700;font-size:15px;padding:4px 0"></div>' +
+      '<div data-st-body style="text-align:center;font-weight:800;font-size:16px;padding:6px 4px;color:#12344d"></div>' +
+      '<div data-st-fb style="text-align:center;font-size:12px;min-height:16px;font-weight:700;color:#1b8a7a"></div>' +
       '<div class="jp-grid3" data-st-opts></div>' +
       '<div class="jp-row"><small data-st-time>20.0s left</small><button type="button" class="jp-btn" data-st-quit>Finish</button></div>'
     );
@@ -555,13 +574,20 @@
       var body = modal.querySelector('[data-st-body]');
       var opts = modal.querySelector('[data-st-opts]');
       if(!body || !opts) return;
-      body.textContent = item.prompt || 'Match!';
-      var labels = item.choices || item.labels || ['A', 'B', 'C'];
+      var promptText = item.prompt || 'Match!';
+      if(gid === 'bistro'){
+        var m = promptText.match(/\(([^)]+)\)/);
+        body.textContent = m ? ('Order: ' + m[1]) : ('Order: ' + promptText);
+      } else {
+        body.textContent = promptText;
+      }
+      var labels = item.choices || item.labels || ['비빔밥', '김밥', '떡볶이'];
       var target = typeof item.answer === 'number' ? item.answer : (item.seq ? item.seq[0] : 0);
       opts.innerHTML = labels.map(function(lb, idx){
-        return '<button type="button" class="jp-btn main" data-st-pick="' + idx + '">' + jpEsc(lb) + '</button>';
+        return '<button type="button" class="jp-btn main" style="padding:10px 6px;font-size:14px" data-st-pick="' + idx + '">' + jpEsc(lb) + '</button>';
       }).join('');
       opts.dataset.target = String(target);
+      opts.dataset.correctLabel = String(labels[target] || '');
     }
 
     renderRound();
@@ -581,13 +607,17 @@
     modal.addEventListener('click', function(e){
       var pick = e.target.closest('[data-st-pick]');
       if(pick){
-        var target = parseInt(modal.querySelector('[data-st-opts]').dataset.target, 10);
+        var optsEl = modal.querySelector('[data-st-opts]');
+        var fbEl = modal.querySelector('[data-st-fb]');
+        var target = parseInt(optsEl.dataset.target, 10);
         if(parseInt(pick.dataset.stPick, 10) === target){
           score++;
           jpSound(function(){ Sound.bloop(1040, 0, 0.06); });
           modal.querySelector('[data-st-score]').textContent = 'Score: ' + score;
+          if(fbEl){ fbEl.style.color = '#1b8a7a'; fbEl.textContent = '✓ ' + optsEl.dataset.correctLabel + '!'; }
         } else {
           jpSound(function(){ Sound.bloop(320, 0, 0.05); });
+          if(fbEl){ fbEl.style.color = '#c85a32'; fbEl.textContent = 'That was ' + optsEl.dataset.correctLabel; }
         }
         round++;
         renderRound();
@@ -882,30 +912,57 @@
     }
   }
 
+  function jpCaptureBoardSnapshot(view){
+    try {
+      if(!view || !view.renderer || !view.renderer.domElement) return '';
+      // WebGL clears its drawing buffer after compositing; render one fresh frame right before reading pixels!
+      if(view.scene && view.cam) view.renderer.render(view.scene, view.cam);
+      var src = view.renderer.domElement;
+      if(!src.width || !src.height) return '';
+      var outW = Math.min(540, src.width), outH = Math.max(120, Math.round(outW * src.height / src.width));
+      var c = document.createElement('canvas'); c.width = outW; c.height = outH;
+      var g = c.getContext('2d');
+      if(g){ g.drawImage(src, 0, 0, outW, outH); return c.toDataURL('image/jpeg', 0.86); }
+      return src.toDataURL('image/png');
+    } catch(e){ return ''; }
+  }
+
   function jpOpenShellCamera(view){
     if(!view) return;
     var jp = jpState();
-    var stickers = (window.CulturePacks && typeof window.CulturePacks.getCameraStickers === 'function')
+    var rawStickers = (window.CulturePacks && typeof window.CulturePacks.getCameraStickers === 'function')
       ? window.CulturePacks.getCameraStickers()
       : JP_DEFAULT_STICKERS;
-    if(!Array.isArray(stickers) || !stickers.length) stickers = JP_DEFAULT_STICKERS;
+    var stickers = (Array.isArray(rawStickers) && rawStickers.length ? rawStickers : JP_DEFAULT_STICKERS).map(jpNormalizeSticker);
+    if(!stickers.length) stickers = JP_DEFAULT_STICKERS.slice();
     var activeSticker = stickers[0];
-    var snapUrl = '';
-    try {
-      if(view.renderer && view.renderer.domElement) snapUrl = view.renderer.domElement.toDataURL('image/png');
-    } catch(e){}
+    var snapUrl = jpCaptureBoardSnapshot(view);
+
+    function renderAlbum(){
+      if(!jp.photos.length) return '';
+      return '<div style="display:flex;gap:6px;overflow-x:auto;padding:2px 0">' + jp.photos.slice(0, 6).map(function(ph, idx){
+        var st = jpNormalizeSticker(ph.sticker);
+        return '<div style="flex:0 0 74px;border-radius:8px;overflow:hidden;border:1.5px solid #cfe6ef;background:#0e3147;position:relative" title="' + jpEsc(st) + '">' +
+          (ph.thumb ? '<img src="' + ph.thumb + '" alt="" style="width:74px;height:46px;object-fit:cover;display:block">' : '<div style="height:46px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px">📸</div>') +
+          '<div style="font-size:9px;padding:2px 3px;background:#fff;color:#173247;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center">' + jpEsc(st) + '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
 
     var modal = jpShowModal(view,
-      '<div class="jp-head"><h3>📸 Shell Camera</h3><span class="jp-pill">' + jp.photos.length + '/12 saved</span></div>' +
+      '<div class="jp-head"><h3>📸 Shell Camera</h3><span class="jp-pill" data-cam-count>' + jp.photos.length + '/12 saved</span></div>' +
+      '<p style="margin:0;font-size:12px;color:#41637a">Pick a sticker to stamp on your 3D island postcard, then snap to save it!</p>' +
       '<div class="jp-cam-frame">' +
-        (snapUrl ? '<img src="' + snapUrl + '" alt="Board snapshot">' : '<span style="color:#fff">3D Reef View</span>') +
+        (snapUrl ? '<img data-cam-img src="' + snapUrl + '" alt="Board snapshot">' : '<span style="color:#fff">3D Reef View</span>') +
         '<span class="jp-cam-sticker" data-cam-st>' + jpEsc(activeSticker) + '</span>' +
       '</div>' +
       '<div class="jp-grid3">' + stickers.slice(0, 6).map(function(s, i){
-        return '<button type="button" class="jp-btn" data-st-i="' + i + '">' + jpEsc(s) + '</button>';
+        return '<button type="button" class="jp-btn' + (i === 0 ? ' good' : '') + '" data-st-i="' + i + '">' + jpEsc(s) + '</button>';
       }).join('') + '</div>' +
+      '<div data-cam-album>' + renderAlbum() + '</div>' +
       '<div class="jp-row">' +
         '<button type="button" class="jp-btn main" data-cam-snap>Snap Photo</button>' +
+        (snapUrl ? '<a class="jp-btn" data-cam-dl href="' + snapUrl + '" download="coral-cove-postcard.jpg" style="text-decoration:none">Download</a>' : '') +
         '<button type="button" class="jp-btn" data-cam-close>Close</button>' +
       '</div>'
     );
@@ -915,13 +972,29 @@
       if(sb){
         activeSticker = stickers[parseInt(sb.dataset.stI, 10)] || stickers[0];
         modal.querySelector('[data-cam-st]').textContent = activeSticker;
+        modal.querySelectorAll('[data-st-i]').forEach(function(b){ b.classList.toggle('good', b === sb); });
       } else if(e.target.closest('[data-cam-snap]')){
-        jp.photos.unshift({ sticker: activeSticker, at: Date.now(), region: (view.region && view.region.id) || 'coral-cove' });
+        // Keep tiny 180px thumbnail so localStorage stays lean across 12 saved photos
+        var thumb = '';
+        try {
+          if(snapUrl){
+            var im = modal.querySelector('[data-cam-img]');
+            if(im && im.naturalWidth){
+              var tc = document.createElement('canvas'); tc.width = 180; tc.height = Math.round(180 * im.naturalHeight / im.naturalWidth);
+              var tg = tc.getContext('2d'); tg.drawImage(im, 0, 0, tc.width, tc.height);
+              thumb = tc.toDataURL('image/jpeg', 0.65);
+            }
+          }
+        } catch(err){}
+        jp.photos.unshift({ sticker: activeSticker, thumb: thumb, at: Date.now(), region: (view.region && view.region.id) || 'coral-cove' });
         if(jp.photos.length > 12) jp.photos.length = 12;
         jpSave();
         jpSound(function(){ Sound.tap(); });
-        jpCloseModal(view);
-        jpShowBanner(view, '📸 Photo saved with ' + activeSticker + '!');
+        var cnt = modal.querySelector('[data-cam-count]');
+        if(cnt) cnt.textContent = jp.photos.length + '/12 saved';
+        var alb = modal.querySelector('[data-cam-album]');
+        if(alb) alb.innerHTML = renderAlbum();
+        jpShowBanner(view, '📸 Postcard saved with ' + activeSticker + '!');
       } else if(e.target.closest('[data-cam-close]')){
         jpCloseModal(view);
       }

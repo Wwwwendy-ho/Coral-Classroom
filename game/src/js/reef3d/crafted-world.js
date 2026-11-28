@@ -1,7 +1,7 @@
 /* The crafted Cove shares the board's route, hit targets, and static light bake. */
 var ReefCraftedWorld = (function(){
   'use strict';
-  var TAU = Math.PI * 2, CELL = 128, SIZE = 1024, FOG = '#dff0e6';
+  var TAU = Math.PI * 2, CELL = 128, SIZE = 1024, FOG = '#2298cc', FOG_NIGHT = '#061830';
   var glass = {
     jade: ['#53e2e5', '#3ca9df', '#af8de9', '#62eed2'],
     lilac: ['#80d2fb', '#9d87e6', '#d698e9', '#56dce3'],
@@ -13,7 +13,7 @@ var ReefCraftedWorld = (function(){
   };
   function enabled(region, night){
     var search = (window.location && window.location.search) || '';
-    return !region && !night && new URLSearchParams(search).get('art') !== 'classic';
+    return !region && new URLSearchParams(search).get('art') !== 'classic';
   }
   function random(n){
     var x = Math.sin(n * 621.127 + 7.17) * 31214.823;
@@ -232,57 +232,58 @@ var ReefCraftedWorld = (function(){
     return { tile:tile };
   }
 
-  function paintFloor(T, geometry, floorX, floorZ, distance){
+  function paintFloor(T, geometry, floorX, floorZ, distance, night){
     var p = geometry.attributes.position, rgb = new Float32Array(p.count * 3);
-    var deep = new T.Color('#106b96'), channel = new T.Color('#198fb8'), bank = new T.Color('#3cc7cd');
-    var light = new T.Color('#8be6d5'), sandbar = new T.Color('#e6dfb8'), color = new T.Color();
-    var fog = new T.Color(FOG), halfW = geometry.parameters.width/2, halfL = geometry.parameters.height/2;
+    // Deep Submerged Coral Wall seabed: rich living coral-encrusted reef substrate by day,
+    // glowing bioluminescent abyssal coral carpet by night!
+    var deep = new T.Color(night ? '#041226' : '#0f659c');
+    var channel = new T.Color(night ? '#092240' : '#1888bc');
+    var reefCrust = new T.Color(night ? '#142a4e' : '#8e384e');
+    var coralWarm = new T.Color(night ? '#8e2d74' : '#e0523c');
+    var coralGold = new T.Color(night ? '#17c9c6' : '#f29e38');
+    var light = new T.Color(night ? '#3cf2ec' : '#8ef4ff');
+    var color = new T.Color();
+    var fog = new T.Color(night ? FOG_NIGHT : FOG);
+    var halfW = geometry.parameters.width/2, halfL = geometry.parameters.height/2;
     var fadeWidth = Math.min(halfW, halfL)*.28;
     for(var i = 0; i < p.count; i++){
       var localX = p.getX(i), localY = p.getY(i), x = localX + floorX, z = floorZ - localY;
       var shore = 1 - distance(x,z);
       var wash = .5 + .5 * Math.sin(x*.37 + z*.24 + .7*Math.sin(z*.36 - x*.14));
-      var caustic = Math.pow(wash,5) * (.55 + .45 * Math.cos(z*.39 - x*.23));
-      var pool = .5 + .5 * Math.cos(x*.13 - z*.18 + Math.sin(x*.17)*.76);
-      // Current-sculpted seabed sand-ripple crests + shallow reef-limestone strata contours (01-coral-cove terrain detail).
-      var ripPhase = x * .92 + z * .68 + Math.sin(x * .22 - z * .28) * 1.35;
-      var sandRipple = Math.pow(.5 + .5 * Math.sin(ripPhase), 1.8) - .42;
-      var strataContour = Math.sin(Math.hypot(x * .42, z * .42) * 3.1 + Math.sin(x * .16 + z * .19) * 1.1);
-      var strataBand = Math.max(0, strataContour) * .55;
-      // Warm shallow turquoise sandbar rings in the mid-ground & deeper outer-channel contrast.
+      var caustic = Math.pow(wash, 4.2) * (.55 + .45 * Math.cos(z*.39 - x*.23));
+      var reefPatchA = .5 + .5 * Math.sin(x*.21 + z*.19 + Math.cos(x*.13 - z*.24)*1.3);
+      var reefPatchB = .5 + .5 * Math.cos(x*.27 - z*.23 + Math.sin(z*.17)*.9);
+      var polypTex = Math.pow(.5 + .5 * Math.sin(x*1.15 + z*.88 + Math.sin(x*.35 - z*.31)*1.4), 1.6);
       var radial = Math.hypot(localX / Math.max(1, halfW), localY / Math.max(1, halfL));
-      var ringWave = Math.sin(radial * 11.5 + Math.sin(x * .09 - z * .08) * 1.4);
-      var sandRing = Math.max(0, ringWave) * Math.max(0, 1 - Math.abs(radial - .56) * 2.8) * (1 - shore);
-      var outerDeep = Math.max(0, Math.min(1, (radial - .42) / .48)) * (1 - shore);
-      color.copy(channel).lerp(deep, .58 * outerDeep * (1 - .45 * pool));
-      color.lerp(bank, .22 + .42 * shore + .28 * pool * (1 - .35 * outerDeep) + .06 * strataBand * (1 - outerDeep * .5));
-      color.lerp(sandbar, .34 * sandRing + .14 * shore * pool + Math.max(0, sandRipple) * (.13 * shore + .09 * sandRing));
-      color.lerp(light, .22 * caustic + .08 * wash + Math.max(0, sandRipple) * .055);
-      if(sandRipple < 0) color.lerp(deep, -sandRipple * (.14 * shore + .08));
-      // Blend both the outer rectangle rim and far radial horizon smoothly into the sunlit horizon haze (zero tilted sea corner!).
-      var edge = Math.min(halfW-Math.abs(localX),halfL-Math.abs(localY));
-      var k = Math.max(0,Math.min(1,edge/fadeWidth));
-      var radFade = Math.max(0,Math.min(1,(radial-.68)/.28));
+      var outerDeep = Math.max(0, Math.min(1, (radial - .46) / .44));
+      color.copy(channel).lerp(deep, .55 * outerDeep + .25 * (1 - reefPatchA));
+      color.lerp(reefCrust, (.38 + .32 * reefPatchA) * (1 - .45 * outerDeep));
+      color.lerp(coralWarm, Math.max(0, reefPatchB - .38) * .68 * (1 - .40 * outerDeep));
+      color.lerp(coralGold, Math.max(0, polypTex - .48) * (.44 * reefPatchA + .28 * shore));
+      color.lerp(light, (night ? .34 : .26) * caustic + (night ? .10 : .08) * wash);
+      var edge = Math.min(halfW-Math.abs(localX), halfL-Math.abs(localY));
+      var k = Math.max(0, Math.min(1, edge/fadeWidth));
+      var radFade = Math.max(0, Math.min(1, (radial-.68)/.28));
       var fogMix = Math.max(1-k*k*(3-2*k), radFade*radFade*(3-2*radFade));
-      color.lerp(fog,fogMix);
+      color.lerp(fog, fogMix);
       var b = i * 3; rgb[b] = color.r; rgb[b+1] = color.g; rgb[b+2] = color.b;
     }
-    geometry.setAttribute('color',new T.BufferAttribute(rgb,3));
+    geometry.setAttribute('color', new T.BufferAttribute(rgb, 3));
   }
 
   function garden(o){
-    var T = o.THREE, spaces = o.spaces, start = spaces[0], next = spaces[1];
+    var T = o.THREE, spaces = o.spaces, start = spaces[0], next = spaces[1], isNight = !!o.night;
     if(!next) return;
     var root = new T.Group();
     root.name = 'Crafted Cove stone gardens';
     o.statics.add(root);
     var painted = new T.MeshBasicMaterial({ vertexColors:true });
     var paintedDouble = new T.MeshBasicMaterial({ vertexColors:true, side:T.DoubleSide });
-    var foamMat = new T.MeshBasicMaterial({ vertexColors:true, transparent:true, opacity:.66, side:T.DoubleSide, depthWrite:false });
+    var foamMat = new T.MeshBasicMaterial({ vertexColors:true, transparent:true, opacity:isNight ? .48 : .56, side:T.DoubleSide, depthWrite:false });
     var sun = new T.Vector3(-.42,.79,.45).normalize();
-    var sky = new T.Color('#d7f4ff'), snow = new T.Color('#fff9e8');
-    var recess = new T.Color('#776bc2'), reflectedSea = new T.Color('#62becf');
-    var coldGlass = new T.Color('#276ac4'), lilacGlass = new T.Color('#bc91f5'), lilacEdge = new T.Color('#7159bb');
+    var sky = new T.Color(isNight ? '#38e8f2' : '#7ae4f6'), snow = new T.Color(isNight ? '#8efdf6' : '#ffeec8');
+    var recess = new T.Color(isNight ? '#0a1638' : '#263878'), reflectedSea = new T.Color(isNight ? '#166898' : '#1b8ec0');
+    var coldGlass = new T.Color(isNight ? '#154488' : '#276ac4'), lilacGlass = new T.Color(isNight ? '#8e62f4' : '#bc91f5'), lilacEdge = new T.Color('#7159bb');
     function mesh(g, mat, x, y, z, parent){
       var m = new T.Mesh(g, mat); m.position.set(x,y,z); parent.add(m); return m;
     }
@@ -1774,37 +1775,100 @@ var ReefCraftedWorld = (function(){
       }
     }
 
-    // 0. Hero Landmarks anchored directly relative to start inside the default 14x18 camera band.
-    if(heroIsletSpot) atollIslet(heroIsletSpot, 2.1, .86, 77, {
-      palmH1: 2.08, palmH2: 1.56, lean: .34,
-      awayDir: Math.atan2(start.z - heroIsletSpot.z, start.x - heroIsletSpot.x) + 0.45
-    });
-    if(heroShrineSpot) pearlShrine(heroShrineSpot, Math.atan2(start.x - heroShrineSpot.x, start.z - heroShrineSpot.z), 17);
-    if(heroBoatSpot) mooredSailboat(heroBoatSpot, Math.atan2(start.x - heroBoatSpot.x, start.z - heroBoatSpot.z) + 1.15);
+    // === DEEP SUBMERGED CORAL WALL (Day: vibrant crimson/tangerine/magenta table & brain coral reef; Night: bioluminescent midnight reef) ===
+    var wallDayPal = ['#ff3c54', '#ff7b30', '#ec44a4', '#ffbd38', '#ff5872', '#44d6e0', '#b45ce0'];
+    var wallNightPal = ['#26f0e4', '#9e5eff', '#ff4c98', '#38b6ff', '#ffc848', '#5af6b8', '#e066ff'];
+    var reefPal = isNight ? wallNightPal : wallDayPal;
 
-    // 1. Mid-ground Cove Jetty + Moored Sailboat right in the visible camera band (dist = 8..13).
-    for(var ja = 0; ja < 8; ja++){
-      var jAng = .55 + ja * (TAU / 8);
-      var jettySpot = findOuterSpot(jAng, 8.0, 11.8, 3.3, 6.2);
-      if(jettySpot){
-        coveJetty(jettySpot, Math.atan2(cx - jettySpot.x, cz - jettySpot.z) + Math.PI);
-        var bx = jettySpot.x + Math.cos(jAng + .24) * 3.7, bz = jettySpot.z + Math.sin(jAng + .24) * 3.7;
-        if(outerClear(bx, bz, 6.0, 4.4, 2.2)){
-          placed.push([bx, bz, 2.2]);
-          mooredSailboat({ x:bx, z:bz, y:o.groundY(bx, bz) }, jAng + 1.3);
+    // Layered scalloped Acropora table coral plate (stacked overhanging reef shelves)
+    function tableCoralShelf(parent, x, y, z, rad, seed, pigment){
+      var baseC = new T.Color(pigment);
+      var rimC = isNight ? baseC.clone().lerp(new T.Color('#e8ffff'), .48) : baseC.clone().lerp(new T.Color('#ffe8c4'), .34);
+      var underC = baseC.clone().lerp(recess, isNight ? .72 : .58);
+      // Short sturdy reef stem
+      lathe(parent, [[0,0],[rad*.34,0],[rad*.22,.22*rad],[rad*.28,.38*rad],[0,.38*rad]], underC.getStyle(), x, y, z, 1, 1, 10);
+      var plate = panelGrid(20, 5, function(u, v){
+        var a = u * TAU;
+        var ruff = 1 + .14 * Math.sin(a * 5 + seed) + .09 * Math.cos(a * 9 - seed * 1.3);
+        var r = (.10 + .90 * v) * rad * ruff;
+        var cup = .36 * rad + Math.sin(v * Math.PI * .72) * .16 * rad + .05 * rad * Math.sin(a * 7 + seed) * v;
+        var col = v > .78 ? baseC.clone().lerp(rimC, (v - .78) / .22) : underC.clone().lerp(baseC, .35 + .65 * v);
+        return [x + Math.cos(a) * r, y + cup, z + Math.sin(a) * r, col];
+      }, parent, true, paintedDouble);
+      tagSurface(plate, 'coral', .9, seed);
+    }
+
+    // Rich multi-level submerged coral mound carpeted with table plates, brain domes, sea fans & anemones
+    function submergedCoralCluster(spot, radius, seed){
+      var grp = new T.Group();
+      grp.position.set(spot.x, Math.max(spot.y - .10, -.16), spot.z);
+      outerRoot.add(grp);
+      var rockBase = isNight ? '#14264a' : '#4a3f5c';
+      var rockMid = isNight ? '#1b4a6e' : '#7b4858';
+      var rockTop = isNight ? '#2886a6' : '#a86452';
+      var mound = mesh(sculptStrata(radius * 1.15, radius * .55, seed, rockTop, rockMid, rockBase), painted, 0, -.06, 0, grp);
+      mound.userData.reefGround = true;
+      // 2-3 tiered overlapping Acropora table coral plates
+      for(var tp = 0; tp < 3; tp++){
+        var pa = seed * 1.7 + tp * 2.12;
+        var pr = radius * (.48 - tp * .08);
+        var px = Math.cos(pa) * radius * (.34 + tp * .06);
+        var pz = Math.sin(pa) * radius * (.34 + tp * .06);
+        var py = .18 * radius + tp * .24 * radius;
+        tableCoralShelf(grp, px, py, pz, pr, seed + tp * 3.1, reefPal[(Math.floor(seed) + tp) % reefPal.length]);
+      }
+      // Sculpted grooved brain coral dome + lacy gorgonian sea fan + glowing sea anemone + staghorn sprouts
+      brainCoral(grp, -.36 * radius, .22 * radius, .30 * radius, .40 * radius, reefPal[(Math.floor(seed) + 3) % reefPal.length]);
+      seaFanLace(grp, .34 * radius, .24 * radius, -.26 * radius, .85 * radius, seed + .8, .12, reefPal[(Math.floor(seed) + 4) % reefPal.length], seed);
+      coralSprout(grp, -.10 * radius, .36 * radius, -.18 * radius, .72 * radius, seed + 2.2, reefPal[(Math.floor(seed) + 1) % reefPal.length]);
+      seaAnemone(grp, .12 * radius, .26 * radius, .38 * radius, .28 * radius, seed + 1.4,
+        isNight ? '#3a2288' : '#b83c72', isNight ? '#58fff4' : '#ffcf6e');
+    }
+
+    // Towering multi-tiered underwater Reef Canyon Wall densely encrusted with overhanging colorful table & brain corals!
+    function coralCanyonWall(spot, rad, height, seed){
+      var grp = new T.Group();
+      grp.position.set(spot.x, spot.y - .35, spot.z);
+      outerRoot.add(grp);
+      var wallLo = isNight ? '#0a2042' : '#1b5f8e';
+      var wallMid = isNight ? '#164270' : '#4a627e';
+      var wallHi = isNight ? '#2474a2' : '#96626a';
+      var bRad = rad * 1.18, bH = height * .76;
+      mesh(sculptStrata(bRad, bH * .68, seed, wallHi, wallMid, wallLo), painted, 0, 0, 0, grp);
+      mesh(sculptStrata(bRad * .76, bH * .54, seed + 5, wallHi, wallMid, wallLo), painted, Math.cos(seed) * bRad * .28, bH * .40, Math.sin(seed) * bRad * .28, grp);
+      // Prominent overhanging crimson/tangerine/magenta table coral shelves & brain coral domes clinging to the outer canyon face!
+      for(var lv = 0; lv < 7; lv++){
+        var la = seed * 1.1 + lv * .92;
+        var ly = bH * (.14 + (lv % 4) * .20);
+        var lr = bRad * (1.02 - (lv % 4) * .12);
+        var col = reefPal[(Math.floor(seed) + lv) % reefPal.length];
+        tableCoralShelf(grp, Math.cos(la) * lr, ly, Math.sin(la) * lr, 1.05 + random(seed + lv) * .68, seed + lv * 4, col);
+        if(lv % 2 === 0){
+          brainCoral(grp, Math.cos(la + .52) * lr * .98, ly + .14, Math.sin(la + .52) * lr * .98, .75 + random(seed + lv + 9) * .38, reefPal[(Math.floor(seed) + lv + 2) % reefPal.length]);
+        } else {
+          coralSprout(grp, Math.cos(la - .48) * lr * .96, ly + .18, Math.sin(la - .48) * lr * .96, 1.18 + random(seed + lv + 5) * .45, seed + lv, reefPal[(Math.floor(seed) + lv + 4) % reefPal.length]);
         }
-        break;
+      }
+      // Crown of vibrant table corals & kelp along the sunlit/moonlit upper ridge
+      tableCoralShelf(grp, 0, bH * .82, 0, bRad * .52, seed + 17, reefPal[Math.floor(seed) % reefPal.length]);
+      for(var ck = 0; ck < 3; ck++){
+        var ca = seed + ck * 2.1;
+        kelp(grp, Math.cos(ca) * bRad * .42, Math.sin(ca) * bRad * .42, 2.0 + random(seed + ck) * 1.2, ca, seed + ck);
       }
     }
 
-    // 2. Two Ornate Fluted Coral-and-Shellstone Pearl Shrines (visible perimeter).
-    [2.35, 5.35].forEach(function(ang, idx){
-      var rSpot = findOuterSpot(ang, 7.6, 12.6, 2.6, 6.2);
+    // 0. Hero Underwater Landmarks anchored near start inside the opening camera band (ZERO dry palms/sailboats!).
+    if(heroIsletSpot) submergedCoralCluster(heroIsletSpot, 2.15, 77);
+    if(heroShrineSpot) pearlShrine(heroShrineSpot, Math.atan2(start.x - heroShrineSpot.x, start.z - heroShrineSpot.z), 17);
+    if(heroBoatSpot) submergedCoralCluster(heroBoatSpot, 1.85, 43);
+
+    // 1. Two Sunken Fluted Coral-and-Shellstone Pearl Shrines around the reef perimeter.
+    [1.45, 3.65, 5.25].forEach(function(ang, idx){
+      var rSpot = findOuterSpot(ang, 7.6, 13.5, 2.5, 5.8);
       if(rSpot) pearlShrine(rSpot, Math.atan2(cx - rSpot.x, cz - rSpot.z), 11 + idx * 7);
     });
 
-    // Subtle warm sandy/shellstone path border under the Coral Cove tile circuit
-    // (echoing MP8's unified path framing, merged into statics with zero extra draw calls).
+    // Underwater reef-limestone path border under the Coral Cove circuit (warm coralline stone by day, bioluminescent cyan-rimmed by night).
     var pathSamples = [];
     (function pathBorder(){
       var pathRoot = new T.Group();
@@ -1817,8 +1881,11 @@ var ReefCraftedWorld = (function(){
         if(!cur || cur.name !== sp.branch){ cur = { name: sp.branch, pts: [spaces[sp.jn]] }; rawLines.push(cur.pts); }
         cur.pts.push(sp);
       }
-      var cFeather = new T.Color('#c9dcc4'), cCurbBase = new T.Color('#ddd0b8');
-      var cCurbTop = new T.Color('#f6ebd4'), cBedA = new T.Color('#edd9b6'), cBedB = new T.Color('#e4cca2');
+      var cFeather = new T.Color(isNight ? '#0e345c' : '#2a7898');
+      var cCurbBase = new T.Color(isNight ? '#1a5a84' : '#7f5e6e');
+      var cCurbTop = new T.Color(isNight ? '#44efe8' : '#e4b8a4');
+      var cBedA = new T.Color(isNight ? '#132a4e' : '#b89482');
+      var cBedB = new T.Color(isNight ? '#1d3c66' : '#9c746c');
       var profile = [
         [-1.32, -.142, cFeather],
         [-1.14, -.102, cCurbBase],
@@ -1837,11 +1904,9 @@ var ReefCraftedWorld = (function(){
           var spt = curve.getPointAt(si / sampleCount);
           pathSamples.push([spt.x, spt.z]);
         }
-        var segs = Math.max(32, ln.length * 10);
+        var segs = Math.max(36, ln.length * 10);
         var blockCount = Math.max(8, Math.round(ln.length * 2.2));
         var cols = profile.length - 1;
-        // Gently widen the sunlit sandy path shoulder beneath Kiko's Coral Cove resting spot beside start
-        // so the curved beach bay flows seamlessly under Kiko with zero abrupt edge or water gap.
         var kBayX = start.x + fx * .45, kBayZ = start.z + fz * .45;
         var m = panelGrid(cols, segs, function(u, v){
           var idx = Math.round(u * cols), row = profile[idx];
@@ -1877,51 +1942,40 @@ var ReefCraftedWorld = (function(){
       });
     })();
 
-    // 3. Four Curved-Frond Palm-Crowned Turquoise Sandbar Islets in the visible corners (dist = 6.2..9.5).
-    [1.15, 2.95, 4.15, 5.85].forEach(function(ang, idx){
-      var iSpot = null, offsets = [0, .24, -.24];
-      for(var oi = 0; oi < offsets.length && !iSpot; oi++){
-        iSpot = findOuterSpot(ang + offsets[oi], 6.2, 9.5, 2.65, 5.4, 4.8);
+    // 2. Dense Inner-Loop Living Coral Reef Carpet (fill the entire center of the circuit with multi-level coral shelves!)
+    for(var ic = 0; ic < 16; ic++){
+      var icAng = ic * (TAU / 16) + random(ic + 301) * .35;
+      var icR = 2.6 + (ic % 4) * 3.8 + random(ic + 319) * 2.2;
+      var ix = cx + Math.cos(icAng) * icR, iz = cz + Math.sin(icAng) * icR;
+      if(clear(ix, iz, 3.0, 2.5) && outerClear(ix, iz, 2.9, 2.9, 1.85)){
+        placed.push([ix, iz, 1.85]);
+        submergedCoralCluster({ x: ix, z: iz, y: o.groundY(ix, iz) }, 1.55 + random(ic + 331) * .75, 180 + ic * 5);
       }
-      if(iSpot) atollIslet(iSpot, 2.0 + random(idx + 5) * .45, .82 + random(idx + 9) * .32, 70 + idx * 3);
-    });
-
-    // 4. Eight Tiered Pastel Coral Ledges & Glowing Sea-Anemone Shelves framing the outer edges.
-    for(var ti = 0; ti < 8; ti++){
-      var tAng = ti * (TAU / 8) + .22;
-      var tSpot = findOuterSpot(tAng, 5.2, 13.0, 2.1, 5.0);
-      if(tSpot) outerCoralTerrace(tSpot, 1.08 + .28 * random(ti + 40), 50 + ti * 3);
     }
 
-    // 5. Outer Horizon Framing (13.5..21 units outside the circuit): Reef Cliffs, Horizon Arches & Sea Stacks.
-    function clearOfPavilionSilhouette(spot){
-      if(!site) return true;
-      var svx = site.x - start.x, svz = site.z - start.z, sLen = Math.hypot(svx, svz) || 1;
-      var sdx = svx / sLen, sdz = svz / sLen;
-      var rxv = spot.x - start.x, rzv = spot.z - start.z;
-      var along = rxv * sdx + rzv * sdz;
-      var perp = Math.abs(-rxv * sdz + rzv * sdx);
-      return !(along > sLen * .75 && perp < 6.4);
-    }
-    var rimTypes = ['cliff', 'arch', 'stack', 'cliff', 'arch', 'stack', 'cliff', 'arch', 'stack'];
-    rimTypes.forEach(function(kind, idx){
-      var ang = idx * (TAU / rimTypes.length) + (random(idx + 90) - .5) * .22;
-      var rad = kind === 'arch' ? 3.2 : 2.6;
-      var spot = null, nudges = kind === 'stack' ? [0, .34, -.34, .62, -.62] : [0];
-      for(var ni = 0; ni < nudges.length && !spot; ni++){
-        var cand = findOuterSpot(ang + nudges[ni], 13.5, 21.0, rad, 8.2);
-        if(!cand) continue;
-        if(kind === 'stack' && !clearOfPavilionSilhouette(cand)){ placed.pop(); continue; }
-        spot = cand;
+    // 3. Twelve Multi-Level Outer Coral Shelves & Anemone Terraces ringing the entire board!
+    for(var ti = 0; ti < 12; ti++){
+      var tAng = ti * (TAU / 12) + .14;
+      var tSpot = findOuterSpot(tAng, 4.6, 12.2, 2.0, 4.4);
+      if(tSpot){
+        if(ti % 2 === 0) submergedCoralCluster(tSpot, 1.75 + .55 * random(ti + 40), 50 + ti * 7);
+        else outerCoralTerrace(tSpot, 1.25 + .35 * random(ti + 40), 50 + ti * 3);
       }
-      if(!spot) return;
-      if(kind === 'cliff') reefCliff(spot, 2.2 + random(idx + 12) * .8, 2.0 + random(idx + 16) * 1.2, 90 + idx * 5);
-      else if(kind === 'arch') horizonArch(spot, 5.2 + random(idx + 20) * 1.2, 3.5 + random(idx + 24) * .8, ang + Math.PI * .5, 110 + idx);
-      else seaStack(spot, 1.3 + random(idx + 30) * .45, 2.6 + random(idx + 34) * 1.1, 130 + idx * 2);
-    });
+    }
 
-    // 6. m5: Low-profile MP8 mid-water reef shoal accents framing open-water bands
-    // (250-400, 280-400) & (560-850, 300-420), strictly clear of tiles, path, Shelly, Kiko & landmarks.
+    // 4. Towering Submerged Reef Canyon Walls & Coral Arches framing the outer abyssal perimeter (12..24u out)!
+    for(var wi = 0; wi < 14; wi++){
+      var wAng = wi * (TAU / 14) + (random(wi + 90) - .5) * .18;
+      var wSpot = findOuterSpot(wAng, 12.0, 23.0, 3.2, 7.2);
+      if(!wSpot) continue;
+      if(wi % 4 === 1){
+        horizonArch(wSpot, 6.2 + random(wi + 20) * 1.4, 4.4 + random(wi + 24) * 1.1, wAng + Math.PI * .5, 110 + wi);
+      } else {
+        coralCanyonWall(wSpot, 3.2 + random(wi + 12) * 1.4, 5.2 + random(wi + 16) * 4.4, 90 + wi * 7);
+      }
+    }
+
+    // 5. Dense foreground & mid-water coral shoal clusters right alongside the tiles (clear of path, Shelly & Kiko).
     var shoalPlaced = [];
     var kikoSpot = null;
     (function computeKiko(){
@@ -1946,51 +2000,42 @@ var ReefCraftedWorld = (function(){
       return (lx * lx) / (a * a) + (lz * lz) / (b * b) >= 1;
     }
     function shoalClear(x, z, r){
-      if(!clear(x, z, 2.55, 2.25 + r)) return false;
-      if(Math.hypot(x - start.x, z - start.z) < 3.25) return false;
-      if(kikoSpot && Math.hypot(x - kikoSpot[0], z - kikoSpot[1]) < 4.0) return false;
+      if(!clear(x, z, 2.45, 2.10 + r)) return false;
+      if(Math.hypot(x - start.x, z - start.z) < 3.15) return false;
+      if(kikoSpot && Math.hypot(x - kikoSpot[0], z - kikoSpot[1]) < 3.6) return false;
       if(!clearOfPavilionPlinth(x, z, r)) return false;
-      var pathNeed = 1.32 + r + .42;
+      var pathNeed = 1.30 + r + .36;
       for(var pi = 0; pi < pathSamples.length; pi++){
         if(Math.hypot(x - pathSamples[pi][0], z - pathSamples[pi][1]) < pathNeed) return false;
       }
       for(var qi = 0; qi < placed.length; qi++){
         if(site && qi === 0) continue;
         var q = placed[qi];
-        var qRad = (heroShrineSpot && Math.abs(q[0] - heroShrineSpot.x) < .05 && Math.abs(q[1] - heroShrineSpot.z) < .05) ? 1.80 : q[2];
-        if(Math.hypot(x - q[0], z - q[1]) < qRad + r + .25) return false;
+        if(Math.hypot(x - q[0], z - q[1]) < q[2] + r + .20) return false;
       }
       for(var gi = 0; gi < planted.length; gi++){
-        if(Math.hypot(x - planted[gi][0], z - planted[gi][1]) < 2.00 + r) return false;
+        if(Math.hypot(x - planted[gi][0], z - planted[gi][1]) < 1.85 + r) return false;
       }
       for(var si = 0; si < shoalPlaced.length; si++){
         var sh = shoalPlaced[si];
-        if(Math.hypot(x - sh[0], z - sh[1]) < sh[2] + r + .28) return false;
+        if(Math.hypot(x - sh[0], z - sh[1]) < sh[2] + r + .22) return false;
       }
       return true;
     }
-    var midWaterShoals = [
-      // Band A (250-400, 280-400): inner-curve bay left of path.
-      { r: .82, style: 0, seed: 201, tries: [[-2.85, 2.35], [-2.95, 2.60], [-2.70, 2.15], [-3.10, 2.85]] },
-      { r: .74, style: 1, seed: 213, tries: [[-3.85, 4.20], [-3.65, 4.40], [-4.00, 4.00], [-3.50, 4.55]] },
-      // Band B (560-850, 300-420): open turquoise corridor between path, Pavilion, Shrine & foreground garden.
-      { r: .76, style: 1, seed: 227, tries: [[3.65, 4.15], [3.85, 4.00], [3.50, 4.30], [4.05, 3.85]] },
-      { r: .74, style: 2, seed: 241, tries: [[5.45, 2.75], [5.30, 2.60], [5.60, 2.90], [5.15, 2.50]] },
-      { r: .66, style: 3, seed: 257, tries: [[5.95, 1.15], [6.05, 1.35], [5.85, 1.00], [6.15, 1.65]] },
-      { r: .56, style: 0, seed: 271, tries: [[7.15, 3.45], [7.00, 3.30], [7.30, 3.60], [6.80, 3.15]] }
+    // Carpet the immediate visual flanks around start with vibrant low-profile table coral & brain coral shelves
+    var fgCoralOffsets = [
+      [-3.1, 2.2, 1.05, 201], [-4.2, 4.4, 1.15, 213], [3.5, 4.1, 1.10, 227],
+      [5.4, 2.6, 1.08, 241], [6.0, 1.0, .95, 257], [-5.2, 1.2, 1.18, 271],
+      [-2.8, -2.6, .92, 283], [3.2, -2.8, .96, 297]
     ];
-    midWaterShoals.forEach(function(cfg){
-      for(var ti = 0; ti < cfg.tries.length; ti++){
-        var p = cfg.tries[ti];
-        var x = start.x - fz * p[0] + fx * p[1], z = start.z + fx * p[0] + fz * p[1];
-        if(!shoalClear(x, z, cfg.r)) continue;
-        shoalPlaced.push([x, z, cfg.r]);
-        reefShoal({ x: x, z: z, y: o.groundY(x, z) }, cfg.r, cfg.seed, cfg.style);
-        break;
-      }
+    fgCoralOffsets.forEach(function(cfg){
+      var x = start.x - fz * cfg[0] + fx * cfg[1], z = start.z + fx * cfg[0] + fz * cfg[1];
+      if(!shoalClear(x, z, cfg[2])) return;
+      shoalPlaced.push([x, z, cfg[2]]);
+      submergedCoralCluster({ x: x, z: z, y: o.groundY(x, z) }, cfg[2], cfg[3]);
     });
 
     return house ? house.position.clone() : null;
   }
-  return { enabled:enabled, createContext:createContext, garden:garden, paintFloor:paintFloor, fogColor:FOG };
+  return { enabled:enabled, createContext:createContext, garden:garden, paintFloor:paintFloor, fogColor:FOG, fogColorNight:FOG_NIGHT };
 })();

@@ -785,7 +785,6 @@
           '<button type="button" class="subject-chip'+(!feedOn && !storyOn && !equationOn && !langOn && !readAlongOn && !flashOn && !miniOn?' active':'')+'" data-deck-type="regular">📚 Regular study deck</button>' +
           '<button type="button" class="subject-chip'+(feedOn?' active':'')+'" data-deck-type="feed">🎬 Word Feed</button>' +
           '<button type="button" class="subject-chip'+(storyOn?' active':'')+'" data-deck-type="story">📜 Story Mode</button>' +
-          '<button type="button" class="subject-chip'+(equationOn?' active':'')+'" data-deck-type="equation">🧮 Equation Feed</button>' +
           '<button type="button" class="subject-chip'+(langOn?' active':'')+'" data-deck-type="lang">🌐 Language Feed</button>' +
           '<button type="button" class="subject-chip'+(readAlongOn?' active':'')+'" data-deck-type="readalong">🔤 Read-Along</button>' +
           '<button type="button" class="subject-chip'+(flashOn?' active':'')+'" data-deck-type="flash">🃏 Flash Feed</button>' +
@@ -816,7 +815,7 @@
           '<button type="button" class="subject-chip'+(speechOn?' active':'')+'" data-mute-speech="off">🔊 On</button>' +
           '<button type="button" class="subject-chip'+(!speechOn?' active':'')+'" data-mute-speech="on">🔇 Off for this deck</button>' +
         '</div>' +
-        '<p class="subject-picker-hint">Turn this off for decks a speaking voice can\'t read well, like math formulas. Sound effects still play.</p>' +
+        '<p class="subject-picker-hint">Turn this off for decks you prefer to read silently. Sound effects still play.</p>' +
       '</div>';
 
     app.innerHTML = '' +
@@ -834,7 +833,7 @@
         '<label class="subject-picker-label">Subject</label>' +
         '<div class="subject-chip-row">'+subjectChipsHTML+'</div>' +
         '<input id="customSubjectInput" class="subject-custom-input" type="text" maxlength="24" placeholder="Or type your own, e.g. Spanish" value="'+(subjectIsCustom?esc(currentSubject):'')+'">' +
-        '<p class="subject-picker-hint">Groups this deck under a tab on the deck screen, like Reading or Math.</p>' +
+        '<p class="subject-picker-hint">Groups this deck under a tab on the deck screen, like Korean or Reading.</p>' +
       '</div>' +
       deckTypeHTML +
       muteHTML +

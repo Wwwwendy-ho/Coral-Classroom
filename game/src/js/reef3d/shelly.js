@@ -235,19 +235,29 @@
     } else {
       var heroBody = view.guide.userData.body;
       var emote = view.emote && view.emote.name;
-      var face = emote === 'bonk' || emote === 'dive' || (view.encounter && view.encounter.interior) ? 0 : Math.max(.82, pose && pose.face || 0);
-      var angle = reef3dShellyCameraYaw(view) * face;
-      var ease = Math.min(1, dt * 7), yawOff = Math.atan2(Math.sin(angle - heroBody.rotation.y), Math.cos(angle - heroBody.rotation.y));
+      var tSec = now * .001;
+      var inInt = !!(view.encounter && view.encounter.interior);
+      var face = emote === 'bonk' || emote === 'dive' || inInt ? 0 : Math.max(.82, pose && pose.face || 0);
+      var angle = reef3dShellyCameraYaw(view) * face + (pose && pose.ry ? pose.ry : 0);
+      var ease = Math.min(1, dt * 8), yawOff = Math.atan2(Math.sin(angle - heroBody.rotation.y), Math.cos(angle - heroBody.rotation.y));
       heroBody.rotation.y += yawOff * ease;
-      var lift = emote === 'bonk' || emote === 'dive' ? pose && pose.y || 0 : 0;
-      if(emote === 'bonk') lift *= .72; // the taller baby head reaches the same dice block
-      var pitch = emote === 'dive' || emote === 'bonk' ? pose && pose.rx || 0 : 0;
-      heroBody.position.y += (lift - heroBody.position.y) * ease;
+      // Full expressive emote lift, pitch, cheerful wiggle roll, and volume-preserving squash-and-stretch + soft idle breathing!
+      var idleBreath = !emote ? Math.sin(tSec * 2.1) * .022 : 0;
+      var idleSway = !emote ? Math.sin(tSec * 1.15) * .032 : 0;
+      var lift = pose && pose.y ? pose.y * (emote === 'bonk' ? .72 : .65) : 0;
+      var pitch = pose && pose.rx ? pose.rx * .75 : (!emote ? Math.sin(tSec * 1.6) * .025 : 0);
+      var roll = (pose && pose.rz ? pose.rz * .85 : 0) + idleSway;
+      var syWant = (pose && pose.sy ? (1 + (pose.sy - 1) * .72) : 1) + (!emote ? Math.sin(tSec * 2.1 + .4) * .018 : 0);
+      var sxzWant = 1 / Math.sqrt(Math.max(.72, syWant));
+      heroBody.position.y += (lift + idleBreath - heroBody.position.y) * ease;
       heroBody.rotation.x += (pitch - heroBody.rotation.x) * ease;
-      heroBody.rotation.z += (0 - heroBody.rotation.z) * ease;
+      heroBody.rotation.z += (roll - heroBody.rotation.z) * ease;
+      heroBody.scale.x += (sxzWant - heroBody.scale.x) * ease;
+      heroBody.scale.y += (syWant - heroBody.scale.y) * ease;
+      heroBody.scale.z += (sxzWant - heroBody.scale.z) * ease;
       if(!view.emote){
-        if(!state.idleAt) state.idleAt = now + 6000 + Math.random() * 5000;
-        else if(now > state.idleAt){ state.idleAt = 0; reef3dEmote(view, 'look'); }
+        if(!state.idleAt) state.idleAt = now + 4500 + Math.random() * 4000;
+        else if(now > state.idleAt){ state.idleAt = 0; reef3dEmote(view, Math.random() < .28 ? 'giggle' : 'look'); }
       } else state.idleAt = 0;
     }
     var pos = view.guide.position, dx = pos.x - state.lastX, dz = pos.z - state.lastZ;

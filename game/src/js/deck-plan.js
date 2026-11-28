@@ -6,7 +6,7 @@
   // Each region as a leg shows it: its name and its drawn icon (the same as the sea chart's, seamap.js)
   var DECK_REGION = {
     cove: ['Coral Cove', 'map'], lagoon: ['Story Lagoon', 'story'], town: ['Harbor Town', 'talk'], caves: ['Echo Caves', 'mic'],
-    reef: ['Pattern Reef', 'sentence'], beach: ['Bottle Beach', 'bottle'], light: ['The Lighthouse', 'lighthouse']
+    reef: ['Pattern Pier', 'sentence'], beach: ['Bottle Beach', 'bottle'], light: ['The Lighthouse', 'lighthouse']
   };
   var DECK_MAX_LEGS = 4;
 

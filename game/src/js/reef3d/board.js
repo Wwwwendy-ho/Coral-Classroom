@@ -234,10 +234,20 @@
         });
       });
       list.push({ kind: 'plain' }, { kind: 'surprise' }, { kind: 'plain' });
+      // Keep Coral Cove the same grand Mario-Party board size (~34 spaces) as all other regions!
+      var minCoveSpaces = 34;
+      if(list.length < minCoveSpaces){
+        var need = minCoveSpaces - list.length;
+        var baseLen = list.length;
+        for(var pad = need - 1; pad >= 0; pad--){
+          var at = Math.max(1, Math.min(list.length, Math.round(((pad + 1) * baseLen) / (need + 1))));
+          list.splice(at, 0, { kind: (pad % 3 === 1) ? 'surprise' : 'plain' });
+        }
+      }
     }
-    // Night: halfway along, the path winds down a broken spiral staircase into the ship's hold (see reef3dWreckDeck).
-    // Three stair spaces go in after a deck near the middle; everything after them is on the lower deck.
-    var night = reefNight() && !region, REEF3D_HOLD = 6, k0 = -1;
+    // Night Coral Cove now renders the bioluminescent midnight version of the new Deep Submerged Coral Wall
+    // (old sunken shipwreck layout retired so day & night share the same grand reef route).
+    var night = false, REEF3D_HOLD = 6, k0 = -1;
     if(night && list.length > 10){
       for(var q = Math.round(list.length * .5); q < list.length - 4; q++) if(list[q].kind === 'deck'){ k0 = q; break; }
       if(k0 > 0) list.splice(k0 + 1, 0, { kind: 'plain', stair: 1 }, { kind: 'plain', stair: 2 }, { kind: 'plain', stair: 3 });
@@ -601,26 +611,81 @@
         var tail = mesh(new THREE.ConeGeometry(.1, .32, 12), M('#8fd18e'), 0, .24, -R * OV - .08); tail.rotation.x = -Math.PI / 2 - .2; body.add(tail);
         parts.neck = neck;
       } else {
-        var fish = mesh(new THREE.SphereGeometry(.68, 28, 20), M('#3d6f9a'), 0, .95, 0); fish.scale.set(.9, .85, 1.1); body.add(fish);
-        body.add(mesh(new THREE.SphereGeometry(.62, 24, 12, 0, Math.PI * 2, Math.PI * .55, Math.PI * .45), M('#9cc6e0'), 0, .93, .05));
-        // A friendly face like Shelly's: round eyes sitting on the surface (not sunk in, which made them slits), a
-        // thin smile in a soft navy, two little rounded teeth and pink cheeks (it was a thick dark jaw with fangs).
-        var smile2 = mesh(new THREE.TorusGeometry(.16, .021, 8, 20, Math.PI * .8), M('#3f6f99'), 0, .82, .72); smile2.rotation.z = Math.PI * 1.1; smile2.rotation.x = -.28; body.add(smile2);
-        [-1, 1].forEach(function(sd){ var tooth = mesh(new THREE.SphereGeometry(.035, 8, 6), M('#ffffff'), sd * .055, .675, .742); tooth.scale.set(1, 1.25, .6); body.add(tooth); });
-        [-1, 1].forEach(function(sd){ var ck = mesh(new THREE.SphereGeometry(.09, 12, 8), M('#f7a3c0', { transparent: true, opacity: .7 }), sd * .33, .93, .62); ck.scale.set(1, .6, .35); ck.rotation.y = sd * .5; body.add(ck); });
-        parts.mouth = new THREE.Object3D(); parts.mouth.position.set(0, .74, .74); body.add(parts.mouth);
-        var eL2 = eye(.25, 1.17, .6, .16), eR2 = eye(-.25, 1.17, .6, .16); body.add(eL2, eR2); parts.eyes = [eL2, eR2];
-        parts.hat = new THREE.Group(); parts.hat.position.set(0, 1.47, -.18); parts.hat.userData.size = .42; body.add(parts.hat);
-        var tailP = new THREE.Group(); tailP.position.set(0, .95, -.75); body.add(tailP);
-        var tail2 = mesh(new THREE.ConeGeometry(.42, .55, 4), M('#2e5878'), 0, 0, -.25); tail2.rotation.x = -Math.PI / 2; tail2.scale.set(.25, 1, 1); tailP.add(tail2);
+        // Upgraded Plush Lumi: sculpted pearlescent bioluminescent angler-spirit matching Shelly's polish!
+        var lumiBody = mesh(new THREE.SphereGeometry(.68, 32, 24), M('#265e94'), 0, .96, 0);
+        lumiBody.scale.set(.92, .86, 1.14); body.add(lumiBody);
+        // Smooth pearlescent pale-aqua belly + luminous turquoise throat crest
+        var belly = mesh(new THREE.SphereGeometry(.63, 24, 14, 0, Math.PI * 2, Math.PI * .52, Math.PI * .48), M('#9fe8f2'), 0, .93, .06);
+        belly.scale.set(.90, .86, 1.10); body.add(belly);
+        var backGlow = mesh(new THREE.SphereGeometry(.56, 20, 12, 0, Math.PI * 2, 0, Math.PI * .46), M('#3c8cc8'), 0, 1.04, -.04);
+        backGlow.scale.set(.82, .76, 1.06); body.add(backGlow);
+        // Glowing bioluminescent constellation freckles & luminous pearlescent back chevrons along Lumi's flanks, brow & back (rich detail from behind!)
+        var freckMat = new THREE.MeshBasicMaterial({ color: '#9cfef6' });
+        var chevMat = new THREE.MeshBasicMaterial({ color: '#64f6f0', transparent: true, opacity: .85 });
+        [[-.46, 1.12, .22, .036], [.46, 1.12, .22, .036], [-.52, .98, -.06, .032], [.52, .98, -.06, .032],
+         [-.42, 1.18, -.22, .032], [.42, 1.18, -.22, .032], [-.20, 1.44, .34, .026], [.20, 1.44, .34, .026],
+         [-.26, 1.24, -.48, .048], [.26, 1.24, -.48, .048], [-.38, 1.06, -.50, .044], [.38, 1.06, -.50, .044],
+         [0, 1.32, -.56, .052], [-.20, .90, -.64, .040], [.20, .90, -.64, .040],
+         [-.46, .92, -.34, .038], [.46, .92, -.34, .038]].forEach(function(fr){
+          var dot = new THREE.Mesh(new THREE.SphereGeometry(fr[3], 8, 6), freckMat);
+          dot.position.set(fr[0], fr[1], fr[2]); dot.userData.noOutline = true; body.add(dot);
+        });
+        // Luminous pearlescent chevron bands hugging Lumi's back silhouette (iconic from player follow-cam!)
+        [[-.34, 1.14, -.44, .38], [.34, 1.14, -.44, -.38], [-.28, .98, -.58, .32], [.28, .98, -.58, -.32]].forEach(function(cv){
+          var rib = new THREE.Mesh(new THREE.SphereGeometry(.10, 10, 8), chevMat);
+          rib.scale.set(1.55, .36, .45); rib.position.set(cv[0], cv[1], cv[2]); rib.rotation.z = cv[3]; rib.userData.noOutline = true; body.add(rib);
+        });
+        // Delicate scalloped translucent-iridescent dorsal crest fins
+        for(var df = 0; df < 3; df++){
+          var dFin = mesh(new THREE.SphereGeometry(.18 - df * .03, 12, 8), M(df % 2 ? '#58e2e8' : '#7ac8f8', { transparent: true, opacity: .82 }), 0, 1.48 - df * .08, -.20 - df * .24);
+          dFin.scale.set(.26, 1.15, 1.10); dFin.rotation.x = -.32; body.add(dFin);
+        }
+        // Expressive friendly smile, pearly dimple cheeks & large sparkling eyes
+        var smile2 = mesh(new THREE.TorusGeometry(.16, .022, 8, 20, Math.PI * .82), M('#183a5c'), 0, .83, .74);
+        smile2.rotation.z = Math.PI * 1.09; smile2.rotation.x = -.26; body.add(smile2);
+        [-1, 1].forEach(function(sd){
+          var tooth = mesh(new THREE.SphereGeometry(.032, 8, 6), M('#ffffff'), sd * .058, .695, .755);
+          tooth.scale.set(1, 1.15, .55); body.add(tooth);
+          var ck = mesh(new THREE.SphereGeometry(.105, 12, 8), M('#ff9bc4', { transparent: true, opacity: .76 }), sd * .35, .94, .63);
+          ck.scale.set(1.08, .58, .32); ck.rotation.y = sd * .52; body.add(ck);
+        });
+        parts.mouth = new THREE.Object3D(); parts.mouth.position.set(0, .75, .76); body.add(parts.mouth);
+        var eL2 = eye(.25, 1.16, .62, .185), eR2 = eye(-.25, 1.16, .62, .185);
+        body.add(eL2, eR2); parts.eyes = [eL2, eR2];
+        parts.hat = new THREE.Group(); parts.hat.position.set(0, 1.50, -.14); parts.hat.userData.size = .42; body.add(parts.hat);
+        // Flowing twin-lobed translucent-tipped caudal tail fin
+        var tailP = new THREE.Group(); tailP.position.set(0, .96, -.74); body.add(tailP);
+        [1, -1].forEach(function(sd){
+          var lobe = mesh(new THREE.SphereGeometry(.32, 14, 10), M(sd > 0 ? '#46b6dc' : '#3594c4', { transparent: true, opacity: .88 }), 0, sd * .17, -.26);
+          lobe.scale.set(.18, .92, 1.38); lobe.rotation.x = sd * .38; tailP.add(lobe);
+          var tip = new THREE.Mesh(new THREE.SphereGeometry(.14, 10, 8), new THREE.MeshBasicMaterial({ color: '#8efcf4', transparent: true, opacity: .75 }));
+          tip.position.set(0, sd * .30, -.44); tip.scale.set(.18, .75, 1.2); tip.userData.noOutline = true; tailP.add(tip);
+        });
         parts.tail = tailP; parts.flippers = [];
-        [1, -1].forEach(function(s){ var fp = new THREE.Group(); fp.position.set(s * .58, .85, .05); body.add(fp);
-          var fin = mesh(new THREE.ConeGeometry(.2, .45, 4), M('#2e5878'), s * .15, 0, 0); fin.rotation.z = s * -Math.PI / 2; fin.scale.set(.3, 1, 1); fp.add(fin); fp.userData.side = s; parts.flippers.push(fp); });
-        var stalk = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 1.5, .1), new THREE.Vector3(0, 1.95, .35), new THREE.Vector3(0, 1.75, .78)]), 12, .035, 6), M('#2e5878'));
+        // Sweeping scalloped iridescent pectoral fins
+        [1, -1].forEach(function(s){
+          var fp = new THREE.Group(); fp.position.set(s * .58, .86, .10); body.add(fp);
+          var fin = mesh(new THREE.SphereGeometry(.26, 14, 10), M('#4ac4e4', { transparent: true, opacity: .88 }), s * .18, 0, -.04);
+          fin.scale.set(1.25, .24, .78); fin.rotation.y = -s * .28; fp.add(fin);
+          var fTip = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), new THREE.MeshBasicMaterial({ color: '#9cfef6', transparent: true, opacity: .76 }));
+          fTip.position.set(s * .36, 0, -.08); fTip.scale.set(1.1, .22, .62); fTip.userData.noOutline = true; fp.add(fTip);
+          fp.userData.side = s; parts.flippers.push(fp);
+        });
+        // Graceful luminous lure stalk + faceted crystal starlight lantern teardrop + radiant sprite halo!
+        var stalk = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 1.48, .12), new THREE.Vector3(0, 1.98, .30),
+          new THREE.Vector3(0, 1.96, .66), new THREE.Vector3(0, 1.72, .84)
+        ]), 16, .032, 8), M('#3b88b8'));
         stalk.userData.noOutline = true; body.add(stalk);
-        var bulb = new THREE.Mesh(new THREE.SphereGeometry(.15, 14, 10), new THREE.MeshBasicMaterial({ color: '#b8fff2' })); bulb.position.set(0, 1.68, .82); body.add(bulb);
-        var glow = new THREE.PointLight('#8ffff0', 1.4, 7, 2); glow.position.copy(bulb.position); body.add(glow);
-        parts.bulb = bulb; parts.glow = glow;
+        var bulb = new THREE.Mesh(new THREE.OctahedronGeometry(.16, 1), new THREE.MeshBasicMaterial({ color: '#d8fff8' }));
+        bulb.scale.set(.88, 1.24, .88); bulb.position.set(0, 1.64, .86); bulb.userData.noOutline = true; body.add(bulb);
+        var bulbHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: R3haloTex || (R3haloTex = reef3dBlobTex(true)),
+          color: '#7efcf2', transparent: true, opacity: .78, depthWrite: false, blending: THREE.AdditiveBlending
+        }));
+        bulbHalo.position.copy(bulb.position); bulbHalo.scale.setScalar(1.35); bulbHalo.userData.noOutline = true; body.add(bulbHalo);
+        var glow = new THREE.PointLight('#8ffff0', 1.8, 10, 1.8); glow.position.copy(bulb.position); body.add(glow);
+        parts.bulb = bulb; parts.glow = glow; parts.bulbHalo = bulbHalo;
       }
       g.userData.body = body; g.userData.parts = parts; return g;
     };
@@ -1348,16 +1413,13 @@
           cols.push(tmp.r, tmp.g, tmp.b);
         }
       }
-    } else if(isCoveDay){
-      // Sunlit Coral Cove coastal sky dome: warm golden-apricot horizon glow lifting cleanly from the water line
-      // (-7.5 deg) into luminous pastel sky-aqua & bright coastal cerulean across the visible upper sky band (MIN-15).
-      var cMistC  = cFog.clone().lerp(new THREE.Color('#bcebf2'), .35);
-      var cWarmH  = new THREE.Color('#ffefc6');
-      var cPastel = new THREE.Color('#9ce0f8');
-      var cMidSky = new THREE.Color('#4dbaf0');
-      var cUpSky  = new THREE.Color('#2794e2');
-      var cZenC   = new THREE.Color('#1672cf');
-      var cSunBl  = new THREE.Color('#ffe8b2');
+    } else if(!region){
+      // Deep Submerged Coral Wall underwater canopy: luminous sunlit cerulean ocean overhead by day,
+      // deep abyssal indigo ocean with moonlit surface shimmer by night!
+      var cDeepU  = new THREE.Color(night ? '#030d1e' : '#0b5280');
+      var cMidU   = new THREE.Color(night ? '#071c3a' : '#167bb0');
+      var cSurfU  = new THREE.Color(night ? '#123e68' : '#35b4dc');
+      var cCaustU = new THREE.Color(night ? '#288cb8' : '#8aeff8');
       for(var liC = 0; liC < nLat; liC++){
         var phiC = latDegs[liC] * Math.PI / 180, cyC = Math.sin(phiC), crC = Math.cos(phiC);
         for(var loC = 0; loC <= segLon; loC++){
@@ -1365,52 +1427,58 @@
           pos.push(vxC * domeR, cyC * domeR, vzC * domeR);
           v.set(vxC, cyC, vzC);
           var elC = cyC;
-          if(elC <= -.135){
-            tmp.copy(cMistC);
-          } else if(elC < -.072){
-            var t0 = (elC + .135) / .063;
-            tmp.copy(cMistC).lerp(cWarmH, t0 * t0 * (3 - 2 * t0));
-          } else if(elC < -.008){
-            var t1 = (elC + .072) / .064;
-            tmp.copy(cWarmH).lerp(cPastel, t1 * t1 * (3 - 2 * t1));
-          } else if(elC < .068){
-            var t2 = (elC + .008) / .076;
-            tmp.copy(cPastel).lerp(cMidSky, t2 * t2 * (3 - 2 * t2));
-          } else if(elC < .240){
-            var t3 = (elC - .068) / .172;
-            tmp.copy(cMidSky).lerp(cUpSky, t3 * t3 * (3 - 2 * t3));
+          if(elC <= -.06){
+            tmp.copy(cDeepU);
+          } else if(elC < .14){
+            var t0 = (elC + .06) / .20;
+            tmp.copy(cDeepU).lerp(cMidU, t0 * t0 * (3 - 2 * t0));
+          } else if(elC < .42){
+            var t1 = (elC - .14) / .28;
+            tmp.copy(cMidU).lerp(cSurfU, t1 * t1 * (3 - 2 * t1));
           } else {
-            var t4 = Math.min(1, (elC - .240) / .55);
-            tmp.copy(cUpSky).lerp(cZenC, Math.pow(t4, .85));
+            var t2 = Math.min(1, (elC - .42) / .48);
+            tmp.copy(cSurfU).lerp(cCaustU, Math.pow(t2, .85) * (night ? .52 : .72));
           }
-          // Warm coastal sun-kissed horizon glow across the lower sky band (no blank pale hazy strip)
-          var sDotC = Math.max(0, v.dot(sunDir));
-          var hBandC = Math.exp(-Math.pow((elC + .068) / .062, 2));
-          var sBloom = Math.pow(sDotC, 2.8) * (.22 + .78 * hBandC) * Math.max(0, Math.min(1, (elC + .14) / .07));
-          tmp.lerp(cSunBl, Math.min(.42, sBloom * .34 + hBandC * .12));
+          // Subtle underwater surface ripple shimmer overhead
+          if(elC > .04){
+            var rip = Math.pow(.5 + .5 * Math.sin(thC * 7 + elC * 22), 3) * Math.min(1, (elC - .04) / .35);
+            tmp.lerp(cCaustU, rip * (night ? .14 : .22));
+          }
           cols.push(tmp.r, tmp.g, tmp.b);
         }
       }
     } else {
-      // Warm luminous Super Mario Party Jamboree sunlit coastal horizon haze melting smoothly into
-      // airy pastel sky-cerulean overhead (zero hard saturated blue edge right at the horizon).
-      var warmSun = !night && (isOutdoor || !region);
-      var cHoriz = night ? new THREE.Color('#1a3b56')
+      // Distinct per-region sky palettes: warm sunlit coastal skies by day, deep starry midnight indigo
+      // (or brooding stormy thunderhead sky on Night Lighthouse!) by night.
+      var isStormLight = night && rid === 'light';
+      var warmSun = !night && isOutdoor;
+      var cHoriz = isStormLight ? new THREE.Color('#0c1726')
+        : night ? new THREE.Color('#0f2342')
+        : rid === 'light' ? new THREE.Color('#c2dce8')
+        : rid === 'lagoon' ? new THREE.Color('#c6ece0')
         : isOutdoor ? cFog.clone().lerp(new THREE.Color(rid === 'town' || rid === 'beach' ? '#fff3d2' : '#f7f4dc'), .22)
         : cFog.clone().lerp(new THREE.Color('#f7f4de'), .26);
-      var cHazeMid = night ? new THREE.Color('#183654')
-        : isOutdoor ? new THREE.Color(rid === 'town' ? '#e2eedf' : rid === 'beach' ? '#e5f0e2' : rid === 'lagoon' ? '#d8efe4' : rid === 'patterns' ? '#dcefe6' : '#d8edf4')
+      var cHazeMid = isStormLight ? new THREE.Color('#0a1322')
+        : night ? new THREE.Color('#0c1c3a')
+        : rid === 'light' ? new THREE.Color('#9ac4de')
+        : isOutdoor ? new THREE.Color(rid === 'town' ? '#e2eedf' : rid === 'beach' ? '#e5f0e2' : rid === 'lagoon' ? '#b8e8d8' : rid === 'patterns' ? '#dcefe6' : '#d8edf4')
         : new THREE.Color('#d2f0eb');
-      var cLow = night ? new THREE.Color('#132f52')
-        : isOutdoor ? new THREE.Color(rid === 'beach' ? '#6cccf6' : rid === 'captain' ? '#62c2f2' : rid === 'lagoon' ? '#68caf4' : '#6ecaf6')
+      var cLow = isStormLight ? new THREE.Color('#08101e')
+        : night ? new THREE.Color('#081430')
+        : rid === 'light' ? new THREE.Color('#5a98c6')
+        : isOutdoor ? new THREE.Color(rid === 'beach' ? '#6cccf6' : rid === 'captain' ? '#62c2f2' : rid === 'lagoon' ? '#58c4d8' : '#6ecaf6')
         : new THREE.Color('#74d4ee');
-      var cUpper = night ? new THREE.Color('#0c2142')
-        : isOutdoor ? new THREE.Color(rid === 'beach' ? '#2e9ee8' : rid === 'captain' ? '#2894e2' : rid === 'lagoon' ? '#2e9ee6' : '#30a0e8')
+      var cUpper = isStormLight ? new THREE.Color('#050b16')
+        : night ? new THREE.Color('#050d22')
+        : rid === 'light' ? new THREE.Color('#306ca4')
+        : isOutdoor ? new THREE.Color(rid === 'beach' ? '#2e9ee8' : rid === 'captain' ? '#2894e2' : rid === 'lagoon' ? '#248ec2' : '#30a0e8')
         : new THREE.Color('#44b2e2');
-      var cZen = night ? new THREE.Color('#07142e')
+      var cZen = isStormLight ? new THREE.Color('#030710')
+        : night ? new THREE.Color('#020714')
+        : rid === 'light' ? new THREE.Color('#1d528a')
         : isOutdoor ? new THREE.Color('#1674d0')
         : new THREE.Color('#2a92d4');
-      var cGlow = new THREE.Color(night ? '#224f6e' : '#fff2c8');
+      var cGlow = new THREE.Color(isStormLight ? '#182b44' : night ? '#1b4068' : rid === 'light' ? '#dceeff' : '#fff2c8');
       for(var li2 = 0; li2 < nLat; li2++){
         var phi2 = latDegs[li2] * Math.PI / 180, cy2 = Math.sin(phi2), cr2 = Math.cos(phi2);
         for(var lo2 = 0; lo2 <= segLon; lo2++){
@@ -1419,7 +1487,7 @@
           v.set(vx2, cy2, vz2);
           var el2 = cy2;
           if(el2 <= .004){
-            tmp.copy(cFog).lerp(cHoriz, warmSun ? Math.max(0, (el2 + .030) / .034) : .55);
+            tmp.copy(cFog).lerp(cHoriz, warmSun ? Math.max(0, (el2 + .030) / .034) : .65);
           } else if(el2 < .072){
             var s0 = (el2 - .004) / .068;
             tmp.copy(cHoriz).lerp(cHazeMid, s0 * s0 * (3 - 2 * s0));
@@ -1437,7 +1505,7 @@
             var sunDot = Math.max(0, v.dot(sunDir));
             var horizBand = Math.exp(-Math.pow((el2 - .032) / .085, 2));
             var sunAmt = Math.pow(sunDot, 3.6) * (.22 + .78 * horizBand) * Math.min(1, (el2 + .015) / .06);
-            var warmVeil = horizBand * (isOutdoor ? .12 : .10);
+            var warmVeil = horizBand * (isOutdoor ? .12 : .08);
             tmp.lerp(cGlow, Math.min(.38, sunAmt * .30 + warmVeil));
           }
           cols.push(tmp.r, tmp.g, tmp.b);
@@ -1457,81 +1525,46 @@
     geo.setIndex(idx);
     var mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: isCaves });
     var dome = new THREE.Mesh(geo, mat);
-    dome.name = isCaves ? 'Subterranean cavern vault dome' : 'Sunlit sky dome';
+    dome.name = isCaves ? 'Subterranean cavern vault dome' : !region ? 'Underwater ocean canopy dome' : (night ? 'Starry midnight sky dome' : 'Sunlit sky dome');
     dome.userData.isCavesVault = isCaves;
     dome.renderOrder = isCaves ? 0 : -10;
     dome.frustumCulled = false;
     dome.raycast = function(){};
-    // Soft sculpted sunlit coastal cumulus cloud ring on Coral Cove Day (2 InstancedMeshes, fog: false, depthWrite: false,
-    // renderOrder: -8 -> always cleanly behind whale, arch, sailboat & pavilion, and hidden on overhead Map zoom).
-    if(isCoveDay && THREE.InstancedMesh){
-      var cloudGrp = new THREE.Group();
-      cloudGrp.name = 'Coral Cove coastal cumulus clouds';
-      cloudGrp.userData.hideOnZoom = true;
-      var baseSph = new THREE.SphereGeometry(1, 10, 7);
-      var bp = baseSph.attributes.position, bi = baseSph.index;
-      var cTop = new THREE.Color('#fffef9'), cMid = new THREE.Color('#fff7ea'), cBot = new THREE.Color('#a6cee8'), cTmp = new THREE.Color();
-      var lobes = [
-        [ 0.00,  0.56,  0.00, 2.65, 1.72, 1.85],
-        [-2.25,  0.20,  0.22, 2.10, 1.32, 1.55],
-        [ 2.35,  0.26, -0.18, 2.20, 1.38, 1.62],
-        [-3.95, -0.14, -0.08, 1.55, 0.90, 1.24],
-        [ 4.05, -0.12,  0.12, 1.58, 0.94, 1.26],
-        [ 0.88,  0.92, -0.40, 1.80, 1.28, 1.42],
-        [-0.98,  0.80,  0.34, 1.64, 1.18, 1.36],
-        [ 0.12, -0.22,  0.48, 2.85, 0.72, 1.50]
-      ];
-      var mPos = [], mCol = [], mIdx = [];
-      for(var ci = 0; ci < lobes.length; ci++){
-        var lb = lobes[ci], vBase = mPos.length / 3;
-        for(var vi = 0; vi < bp.count; vi++){
-          var sx = bp.getX(vi), sy = bp.getY(vi), sz = bp.getZ(vi);
-          mPos.push(lb[0] + sx * lb[3], lb[1] + sy * lb[4], lb[2] + sz * lb[5]);
-          if(sy >= 0) cTmp.copy(cMid).lerp(cTop, Math.pow(sy, .72));
-          else cTmp.copy(cMid).lerp(cBot, Math.pow(-sy, .82));
-          mCol.push(cTmp.r, cTmp.g, cTmp.b);
-        }
-        if(bi){ for(var ii = 0; ii < bi.count; ii++) mIdx.push(vBase + bi.getX(ii)); }
+    // Starry midnight sky dome (twinkling 3D stars + luminous golden crescent moon) for all outdoor Night regions!
+    if(night && region && !isCaves && rid !== 'light'){
+      var starCount = 240, stPos = new Float32Array(starCount * 3), stCol = new Float32Array(starCount * 3);
+      var stRnd = typeof reefRand === 'function' ? reefRand(917 + rid.charCodeAt(0) * 19) : Math.random;
+      var stTones = [new THREE.Color('#fff9e6'), new THREE.Color('#cfe8ff'), new THREE.Color('#ffe0a8'), new THREE.Color('#a6f2ff')];
+      for(var si = 0; si < starCount; si++){
+        var sAz = stRnd() * Math.PI * 2, sEl = .05 + Math.pow(stRnd(), .72) * .74;
+        var sR = domeR * .92;
+        stPos[si * 3] = Math.cos(sEl) * Math.cos(sAz) * sR;
+        stPos[si * 3 + 1] = Math.sin(sEl) * sR;
+        stPos[si * 3 + 2] = Math.cos(sEl) * Math.sin(sAz) * sR;
+        var tc = stTones[si % stTones.length];
+        stCol[si * 3] = tc.r; stCol[si * 3 + 1] = tc.g; stCol[si * 3 + 2] = tc.b;
       }
-      baseSph.dispose();
-      var cGeo = new THREE.BufferGeometry();
-      cGeo.setAttribute('position', new THREE.Float32BufferAttribute(mPos, 3));
-      cGeo.setAttribute('color', new THREE.Float32BufferAttribute(mCol, 3));
-      if(mIdx.length) cGeo.setIndex(mIdx);
-      cGeo.computeBoundingSphere();
-      var matNear = new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, fog: false, depthWrite: false });
-      var matFar  = new THREE.MeshBasicMaterial({ color: '#f7fbff', vertexColors: true, fog: false, depthWrite: false });
-      var nearMats = [], farMats = [], dummy = new THREE.Object3D();
-      var cloudCount = 26;
-      for(var k = 0; k < cloudCount; k++){
-        var farL = (k % 2 === 1);
-        var ang = (k + .22 + ((k * 7) % 3 - 1) * .07) * Math.PI * 2 / cloudCount;
-        var rad = farL ? (164 + ((k * 5) % 5) * 1.8) : (148 + ((k * 3) % 5) * 1.8);
-        var hPat = [.14, .68, .34, .82, .48, .92, .22][k % 7];
-        // Span Coral Cove's visible follow-camera sky band (-0.036 .. +0.052 -> py ~ 20..108 across the upper sky!)
-        var elCl = farL ? (-.036 + hPat * .058) : (-.010 + hPat * .060);
-        var sc = (farL ? 3.55 : 2.75) * (.86 + .28 * ((k * 11) % 5) / 4);
-        dummy.position.set(Math.cos(ang) * rad, Math.sin(elCl) * rad, Math.sin(ang) * rad);
-        dummy.rotation.set(0, -ang + Math.PI * .5, 0);
-        dummy.scale.set(sc * 1.12, sc * .78, sc * .85);
-        dummy.updateMatrix();
-        (farL ? farMats : nearMats).push(dummy.matrix.clone());
-      }
-      if(nearMats.length){
-        var imN = new THREE.InstancedMesh(cGeo, matNear, nearMats.length);
-        for(var ni = 0; ni < nearMats.length; ni++) imN.setMatrixAt(ni, nearMats[ni]);
-        imN.instanceMatrix.needsUpdate = true;
-        imN.renderOrder = -8; imN.frustumCulled = false; imN.raycast = function(){};
-        cloudGrp.add(imN);
-      }
-      if(farMats.length){
-        var imF = new THREE.InstancedMesh(cGeo, matFar, farMats.length);
-        for(var fi = 0; fi < farMats.length; fi++) imF.setMatrixAt(fi, farMats[fi]);
-        imF.instanceMatrix.needsUpdate = true;
-        imF.renderOrder = -9; imF.frustumCulled = false; imF.raycast = function(){};
-        cloudGrp.add(imF);
-      }
-      dome.add(cloudGrp);
+      var stGeo = new THREE.BufferGeometry();
+      stGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
+      stGeo.setAttribute('color', new THREE.BufferAttribute(stCol, 3));
+      var stars = new THREE.Points(stGeo, new THREE.PointsMaterial({
+        size: 1.85, vertexColors: true, transparent: true, opacity: .88, fog: false, depthWrite: false, sizeAttenuation: true
+      }));
+      stars.renderOrder = -9; stars.frustumCulled = false; stars.raycast = function(){};
+      dome.add(stars);
+      // Glowing luminous golden-ivory full/crescent moon high in the midnight sky
+      var moonGrp = new THREE.Group();
+      var mR = domeR * .86, mEl = .26, mAz = -2.25;
+      moonGrp.position.set(Math.cos(mEl) * Math.cos(mAz) * mR, Math.sin(mEl) * mR, Math.cos(mEl) * Math.sin(mAz) * mR);
+      var moonDisc = new THREE.Mesh(new THREE.SphereGeometry(7.2, 18, 14), new THREE.MeshBasicMaterial({ color: '#fff6d4', fog: false }));
+      moonDisc.renderOrder = -8; moonGrp.add(moonDisc);
+      var moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: R3haloTex || (R3haloTex = reef3dBlobTex(true)),
+        color: '#ffeaa8', transparent: true, opacity: .45, fog: false, depthWrite: false, blending: THREE.AdditiveBlending
+      }));
+      moonHalo.scale.setScalar(34); moonHalo.renderOrder = -9; moonGrp.add(moonHalo);
+      moonGrp.raycast = function(){};
+      dome.add(moonGrp);
     }
     return dome;
   }
@@ -1765,11 +1798,11 @@
     wrap.className = 'r3 ' + (night ? 'night' : 'day');
     if(crafted) wrap.dataset.art = 'crafted';
     var hudIcon = region ? ((typeof REGION_BOARD_META === 'object' && REGION_BOARD_META[region.id] && REGION_BOARD_META[region.id].icon) || 'island') : (night ? 'moon' : 'island');
-    var hudName = region ? region.name : (night ? 'Midnight Wreck' : 'Coral Cove');
+    var hudName = region ? region.name : (night ? 'Midnight Reef' : 'Coral Cove');
     wrap.innerHTML = '<canvas class="r3-canvas" aria-hidden="true"></canvas><div class="r3-labels"></div>' +
       '<button type="button" class="r3-mapbtn" data-r3-map>'+ccIcon('map')+'<span>Treasure map</span></button>' +
       reefMusicButtonHTML('r3-musicbtn') +
-      '<button type="button" class="r3-themebtn" data-r3-theme aria-label="'+(night ? 'Switch to the sunlit reef (light mode)' : 'Switch to the midnight wreck (dark mode)')+'">'+ccIcon(night ? 'sun' : 'moon')+'</button>' +
+      '<button type="button" class="r3-themebtn" data-r3-theme aria-label="'+(night ? 'Switch to the sunlit reef (light mode)' : 'Switch to the midnight reef (dark mode)')+'">'+ccIcon(night ? 'sun' : 'moon')+'</button>' +
       '<div class="r3-bubble" aria-live="polite" hidden></div>' +
       '<div class="r3-hud" aria-live="polite"><span class="r3-hud-place">' + ccIcon(hudIcon) + '<b>' + esc(hudName) + '</b></span><span class="r3-hud-shells" title="Shells">🐚 <b>0</b></span><span class="r3-hud-pearls" title="Golden pearls">🫧 <b>0</b></span></div>' +
       '<button type="button" class="r3-modebtn" data-r3-mode hidden></button>' +
@@ -1780,19 +1813,19 @@
     var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; // redrawn only when things move (see reef3dFrame)
     var scene = new THREE.Scene();
-    var regionGround = region && { town:'#dfc9a9', lagoon:'#97d3ae', caves:'#8385ae', patterns:'#b6c8df', beach:'#f3dfb5', light:'#c2d0b5', captain:'#c69b76' }[region.id];
-    var regionSky = region && { town:'#f3e7cf', lagoon:'#e7f0de', caves:'#94bddb', patterns:'#ebeede', beach:'#f6ebd4', light:'#eef2e4', captain:'#edf0e4' }[region.id];
-    var regionNightSky = region && { town:'#a9e2ed', lagoon:'#a1e3d3', caves:'#94bddb', patterns:'#b1d7ef', beach:'#b0e9ef', light:'#b2e2ed', captain:'#a8d9eb' }[region.id];
-    var fogCol = regionSky ? (night ? reef3dShade(regionNightSky, -.5) : regionSky) : (night ? '#0c2a30' : '#dff0e6');
-    if(crafted && !night) fogCol = '#dff0e6';
+    var regionGround = region && { town:'#dfc9a9', lagoon:'#1b6b64', caves:'#202446', patterns:'#407ca6', beach:'#f3dfb5', light:'#a0b2bc', captain:'#c69b76' }[region.id];
+    var regionSky = region && { town:'#f3e7cf', lagoon:'#bfe6da', caves:'#171f42', patterns:'#ddeef6', beach:'#f2e8d0', light:'#8cb6ce', captain:'#e4eff8' }[region.id];
+    var regionNightSky = region && { town:'#102848', lagoon:'#092434', caves:'#090e26', patterns:'#0e2444', beach:'#0b2238', light:'#08111e', captain:'#081832' }[region.id];
+    var fogCol = regionSky ? (night ? regionNightSky : regionSky) : (night ? '#061830' : '#1d82b4');
+    if(crafted) fogCol = night ? (ReefCraftedWorld.fogColorNight || '#061830') : (ReefCraftedWorld.fogColor || '#1d82b4');
     var ridFog = region && region.id;
     var isCaves = ridFog === 'caves', isLight = ridFog === 'light', isCaptain = ridFog === 'captain';
-    var fogNear = night ? (region ? 48 : 26)
-      : isLight ? 64 : isCaves ? 52 : isCaptain ? 52
-      : ridFog === 'town' ? 50 : region ? 54 : crafted ? 36 : 34;
-    var fogFar = night ? (region ? 165 : 92)
-      : isLight ? 220 : isCaves ? 185 : isCaptain ? 175
-      : ridFog === 'town' ? 150 : ridFog === 'lagoon' ? 148 : ridFog === 'patterns' ? 150 : ridFog === 'beach' ? 145 : crafted ? 96 : 112;
+    var fogNear = night ? (isLight ? 36 : isCaves ? 26 : region ? 42 : 28)
+      : isLight ? 52 : isCaves ? 32 : isCaptain ? 52
+      : ridFog === 'town' ? 50 : region ? 52 : crafted ? 30 : 30;
+    var fogFar = night ? (isLight ? 128 : isCaves ? 112 : region ? 150 : 108)
+      : isLight ? 185 : isCaves ? 126 : isCaptain ? 175
+      : ridFog === 'town' ? 150 : ridFog === 'lagoon' ? 140 : ridFog === 'patterns' ? 152 : ridFog === 'beach' ? 145 : crafted ? 112 : 112;
     scene.fog = new THREE.Fog(fogCol, fogNear, fogFar);
     scene.background = new THREE.Color(fogCol);
     var skyDome = reef3dSkyDome(THREE, region, night, fogCol);
@@ -1803,11 +1836,65 @@
     var mainN = spaces.mainN || spaces.length;
     var r = reefRand(mainN * 131 + (night ? 5 : 1));
 
-    scene.add(new THREE.HemisphereLight(night ? '#86c9c0' : '#f8fff7', night ? '#24434b' : '#73b8bd', night ? .78 : .56));
-    var sun = new THREE.DirectionalLight(night ? '#b5f0e6' : '#fff8ee', night ? .78 : .70);
-    sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+    // Distinct per-region cinematic Day & Night lighting rigs (darker Echo Caves, cooler indoor Lighthouse,
+    // warm cozy Night Lighthouse interior vs stormy ocean outside, deep cerulean underwater Coral Cove!).
+    var lightCfg = (function(){
+      if(!region){
+        return night
+          ? { hTop:'#266898', hBot:'#071832', hInt:.66, sCol:'#66f0ec', sInt:.56 }
+          : { hTop:'#78e6fa', hBot:'#0d4c7a', hInt:.82, sCol:'#c0f4ff', sInt:.88 };
+      }
+      if(ridFog === 'caves'){
+        return night
+          ? { hTop:'#284286', hBot:'#08091e', hInt:.34, sCol:'#5ce8ff', sInt:.38 }
+          : { hTop:'#4662a8', hBot:'#10122c', hInt:.42, sCol:'#88d4ff', sInt:.48 };
+      }
+      if(ridFog === 'light'){
+        return night
+          ? { hTop:'#4a3c32', hBot:'#101828', hInt:.48, sCol:'#ffcf88', sInt:.52 }
+          : { hTop:'#bcd8f0', hBot:'#385068', hInt:.54, sCol:'#cce2ff', sInt:.64 };
+      }
+      if(ridFog === 'lagoon'){
+        return night
+          ? { hTop:'#224a5e', hBot:'#06141e', hInt:.38, sCol:'#66c8c4', sInt:.38 }
+          : { hTop:'#d8fae2', hBot:'#18584c', hInt:.64, sCol:'#f4f6cf', sInt:.78 };
+      }
+      if(ridFog === 'town'){
+        return night
+          ? { hTop:'#203862', hBot:'#091022', hInt:.34, sCol:'#7da6e2', sInt:.36 }
+          : { hTop:'#fff6de', hBot:'#74b4c4', hInt:.62, sCol:'#ffe4b4', sInt:.86 };
+      }
+      if(ridFog === 'patterns'){
+        return night
+          ? { hTop:'#243e68', hBot:'#091426', hInt:.38, sCol:'#8ab4e6', sInt:.40 }
+          : { hTop:'#fff8ee', hBot:'#2a84be', hInt:.66, sCol:'#fff0cc', sInt:.84 };
+      }
+      if(ridFog === 'beach'){
+        return night
+          ? { hTop:'#204a66', hBot:'#071626', hInt:.38, sCol:'#76cce4', sInt:.40 }
+          : { hTop:'#dcfef6', hBot:'#4eb2b6', hInt:.68, sCol:'#fff2cc', sInt:.82 };
+      }
+      return night
+        ? { hTop:'#223a64', hBot:'#071224', hInt:.38, sCol:'#84b2e6', sInt:.40 }
+        : { hTop:'#eaf6ff', hBot:'#2068a4', hInt:.64, sCol:'#fff4d6', sInt:.88 };
+    })();
+    scene.add(new THREE.HemisphereLight(lightCfg.hTop, lightCfg.hBot, lightCfg.hInt));
+    var sun = new THREE.DirectionalLight(lightCfg.sCol, lightCfg.sInt);
+    var smSz = (typeof innerWidth === 'number' && innerWidth < 768) ? 512 : 1024;
+    sun.castShadow = true; sun.shadow.mapSize.set(smSz, smSz);
     var sc = sun.shadow.camera; sc.left = -16; sc.right = 16; sc.top = 16; sc.bottom = -16; sc.near = 2; sc.far = 52; sun.shadow.bias = -.0018; sun.shadow.normalBias = .05;
     scene.add(sun, sun.target);
+    // Warm cozy indoor lantern light for Night Lighthouse & glowing crystal ambiance for Echo Caves!
+    var interiorPointLight = null;
+    if(ridFog === 'light' && night){
+      interiorPointLight = new THREE.PointLight('#ffba5e', 1.85, 58, 1.25);
+      interiorPointLight.position.set(0, 12.5, 0);
+      scene.add(interiorPointLight);
+    } else if(ridFog === 'caves'){
+      interiorPointLight = new THREE.PointLight(night ? '#56f2ff' : '#7ad6ff', night ? 1.15 : .85, 44, 1.5);
+      interiorPointLight.position.set(0, 7.5, 0);
+      scene.add(interiorPointLight);
+    }
     var rig = reef3dRig(scene), bake = {};
     // Enable crisp PCFSoftShadowMap for dynamic hero cast shadows (Shelly, Kiko, residents, ?-cubes) onto
     // a lightweight tinted ShadowMaterial floor catcher (updated throttled in reef3dFrame for 60 FPS!).
@@ -1887,7 +1974,7 @@
       pos.setZ(v, onDeck(fx, floorZ - fy) ? (shipDeck.sand - 3 - shipDeck.half * shipDeck.roll + Math.min(0, (floorZ - fy) * shipDeck.pitch) - 1) : sandH(fx, fy)); }   // below the lowest corner of the hold, however the wreck has settled
     floorGeo.computeVertexNormals();
     if(crafted){
-      ReefCraftedWorld.paintFloor(THREE,floorGeo,floorX,floorZ,duneK);
+      ReefCraftedWorld.paintFloor(THREE,floorGeo,floorX,floorZ,duneK,night);
     } else if(!region){
       // Broad painted values use the existing dune grid and baked color buffer.
       var sandColors=new Float32Array(pos.count*3);
@@ -1951,7 +2038,7 @@
         : s.kind === 'surprise' ? (night ? '#2fa8b0' : '#2ac2bc')
         : s.kind === 'plain' ? (night ? '#3c7fa6' : '#3ea4ec')
         : (s.zone ? s.zone.place.hue : (night ? '#c99a2e' : '#f2be3e'));
-      var R = big ? (region ? 1.14 : 1.25) : (region ? .78 : .86), icon = s.kind === 'deck' ? s.item.d.emoji : s.kind === 'surprise' ? '?' : s.kind === 'treasure' ? '🧰' : s.kind === 'story' ? '🍾' : s.kind === 'start' ? '⭐' : s.kind === 'chance' ? '!' : s.kind === 'whirl' ? '🌀' : s.kind === 'shop' ? '🛍️' : '';
+      var R = big ? (region ? 1.14 : 1.25) : (region ? .78 : .86), icon = s.kind === 'deck' ? s.item.d.emoji : s.kind === 'surprise' ? '?' : s.kind === 'treasure' ? '🧰' : s.kind === 'story' ? '🍾' : s.kind === 'start' ? '⚓' : s.kind === 'chance' ? '!' : s.kind === 'whirl' ? '🌀' : s.kind === 'shop' ? '🛍️' : '';
       var tile = reef3dTile(style, s, R, top, icon, night, kit, M, mesh);   // Wendy's mix: decks keep the sandy pedestal, the spaces between are seashells
       var isCraftedTile = !!(kit.tileArt && tile.hit);
       if(s.y){ tile.parts.forEach(function(pt){ pt.position.y += s.y; }); tile.face.position.y += s.y; if(tile.hit) tile.hit.position.y += s.y; }
@@ -1991,14 +2078,14 @@
         } else { reef3dBakeObject(face, rig, bake); }
         face.userData.reefGround = true; scene.add(face);
       }
-      face.userData.space = s.i; hitables.push(face);
+      face.userData.space = s.i; face.userData.isTileFace = true; hitables.push(face);
       if(s.kind === 'surprise'){ // a floating "?" block over every surprise space
         s.qKey = reef3dQKey(spaces, s, region);
         var qb = reef3dQBlock(night);
         var qDepleted = reef3dQDepleted(s);
         if(qDepleted) reef3dQUsed(qb);
         else if(!night && qb.userData && qb.userData.mat) qb.userData.mat.emissiveIntensity = .34;
-        qb.position.set(s.x, (qDepleted ? (REEF3D_QY - .12) : REEF3D_QY) + (s.y || 0), s.z); qb.traverse(function(c){ c.userData.space = s.i; }); scene.add(qb); hitables.push(qb); s.qb = qb;
+        qb.position.set(s.x, (qDepleted ? (REEF3D_QY - .12) : REEF3D_QY) + (s.y || 0), s.z); qb.traverse(function(c){ c.userData.space = s.i; c.userData.isQBlock = true; }); scene.add(qb); hitables.push(qb); s.qb = qb;
         var qSh = reef3dTileQShadowGeo(s);
         if(qSh) tileQShadowGeos.push(qSh);
       }
@@ -2155,32 +2242,10 @@
       var inOpening = !night && spaces.slice(0, 10).some(function(s){ return Math.hypot(s.x - sx, s.z - sz) < 11; });
       if(!inOpening) statics.add(d);
     }
-    var wreckM = night && !region ? reef3dModel(models, 'wreck', 7, kit.grad, '#3c5560') : null;
-    if(wreckM){ // the pirate shipwreck lies beside the middle of the path
-      wreckM.traverse(function(m){ if(/^grass/.test(m.name || '')) m.visible = false; });
-      var wmid = spaces[Math.floor(mainN / 2)], wside = wmid.x > 0 ? -1 : 1;
-      wreckM.position.set(wmid.x + wside * (shipDeck ? shipDeck.half + 13 : 11), shipDeck ? shipDeck.sand - 1 : -.3, wmid.z - 3); wreckM.rotation.y = wside > 0 ? -.6 : Math.PI + .6; wreckM.scale.multiplyScalar(1);
-      statics.add(wreckM);
-    } else if(night && !region){ // the sunken ship lies on its side beside the middle of the path, half buried in the silt
-      var mid = spaces[Math.floor(mainN / 2)], ship = new THREE.Group();
-      var hs = new THREE.Shape(); hs.moveTo(-6, 1.2); hs.quadraticCurveTo(-5.4, -1.6, -1, -2); hs.lineTo(3.6, -2); hs.quadraticCurveTo(6.4, -1.4, 7, 1.6); hs.lineTo(-6, 1.2);
-      var hull = mesh(new THREE.ExtrudeGeometry(hs, { depth: 3, bevelEnabled: true, bevelSize: .35, bevelThickness: .35, bevelSegments: 3, curveSegments: 18 }), M('#5a4332'));
-      hull.position.z = -1.5; ship.add(hull);
-      for(var pl = 0; pl < 5; pl++){ var plank = mesh(new THREE.BoxGeometry(12.4 - pl * .9, .06, .06), M('#3a2b20'), .4, -1.6 + pl * .62, 1.88); ship.add(plank); }
-      var deck = mesh(new THREE.BoxGeometry(12.6, .25, 3.4), M('#7a5f48'), .5, 1.3, 0); ship.add(deck);
-      for(var rl = 0; rl < 9; rl++) ship.add(mesh(new THREE.CylinderGeometry(.07, .07, .7, 6), M('#4a3a2c'), -5 + rl * 1.35, 1.75, 1.6));
-      ship.add(mesh(new THREE.BoxGeometry(12, .1, .1), M('#4a3a2c'), .5, 2.1, 1.6));
-      for(var ph = 0; ph < 4; ph++){ var hole = new THREE.Mesh(new THREE.CircleGeometry(.36, 18), new THREE.MeshBasicMaterial({ color: '#ffe6a6' })); hole.position.set(-3.4 + ph * 2.4, -.2, 1.9); ship.add(hole);
-        var ringP = mesh(new THREE.TorusGeometry(.4, .08, 6, 18), M('#b8902f'), -3.4 + ph * 2.4, -.2, 1.92); ship.add(ringP); }
-      var mast = mesh(new THREE.CylinderGeometry(.22, .3, 8, 10), M('#3a2b20'), 1.2, 5.2, 0); ship.add(mast);
-      var nest = mesh(new THREE.CylinderGeometry(.7, .55, .6, 12, 1, true), M('#4a3a2c', { side: THREE.DoubleSide }), 1.2, 8.4, 0); ship.add(nest);
-      var sail = mesh(new THREE.PlaneGeometry(3.4, 2.6, 6, 4), M('#8c8576', { side: THREE.DoubleSide, transparent: true, opacity: .85 }), 1.2, 5.8, .3); sail.rotation.y = .3; ship.add(sail);
-      var mastB = mesh(new THREE.CylinderGeometry(.18, .22, 4.5, 8), M('#3a2b20'), -3.6, 3.2, 0); mastB.rotation.z = .5; ship.add(mastB);
-      var side = mid.x > 0 ? -1 : 1;
-      ship.position.set(mid.x + side * 11.5, .6, mid.z - 3); ship.rotation.set(0, side > 0 ? -.35 : Math.PI + .35, side * .32);
-      statics.add(ship);
-    } else if(!region && !spaces.loop){ // the old corridor's arch; loop routes use a placed gateway
-      var a = spaces[Math.floor(mainN * .6)], arch = mesh(new THREE.TorusGeometry(4.2, .9, 12, 36, Math.PI), M('#a9bcb9'), a.x, -.2, a.z);
+    // Retired legacy night shipwreck prop on Coral Cove (Night Coral Cove now uses Crafted bioluminescent Coral Wall!).
+    var wreckM = null, ship = null, arch = null;
+    if(!region && !crafted && !spaces.loop){
+      var a = spaces[Math.floor(mainN * .6)]; arch = mesh(new THREE.TorusGeometry(4.2, .9, 12, 36, Math.PI), M('#a9bcb9'), a.x, -.2, a.z);
       statics.add(arch);
       for(var q = 0; q < 9; q++){ var ang = q / 8 * Math.PI, cb = B.coralBall(r); cb.position.set(a.x + Math.cos(ang) * 4.2, Math.sin(ang) * 4.2 + .5, a.z); cb.scale.setScalar(.55); statics.add(cb); }
     }
@@ -2271,17 +2336,19 @@
       f.add(mesh(new THREE.SphereGeometry(.045, 6, 6), M('#14232a'), .1, .05, .16));
       return f;
     }
-    var fishMixers = [], schools = [], schoolCols = night ? ['#6fb3c9', '#8a7fc4', '#5fa39a'] : ['#ff9a6b', '#ffd166', '#7fc8f0'];
-    for(var sI = 0; !region && sI < 3; sI++){
-      var sch = { fish: [], ph: r() * 6, rad: 3.5 + r() * 2.5, h: 0.95 + r() * 0.55, spd: (.16 + r() * .1) * (sI % 2 ? -1 : 1), off: (r() - .5) * 8, hx: null, hz: null };
-      for(var fI = 0; fI < (models.fish1 ? 3 : 5); fI++){
-        var fm = reef3dModel(models, ['fish1', 'fish2', 'fish1'][sI], .36, kit.grad, sI === 2 ? '#ffd166' : null), mx = null;
+    var fishMixers = [], schools = [], schoolCols = night
+      ? ['#4cf4ec', '#a282ff', '#ff78b4', '#58c4ff', '#ffd666', '#66f4b8', '#e688ff', '#54e8f8']
+      : ['#ff6e42', '#ffd146', '#46c6f8', '#ff5488', '#ff9e44', '#5ef0d6', '#ffd670', '#84a8ff'];
+    for(var sI = 0; !region && sI < 8; sI++){
+      var sch = { fish: [], ph: r() * 6, rad: 4.0 + r() * 3.8, h: 1.55 + (sI % 3) * 0.95 + r() * 0.55, spd: (.18 + r() * .12) * (sI % 2 ? -1 : 1), off: (r() - .5) * 14, hx: null, hz: null };
+      for(var fI = 0; fI < (models.fish1 && sI < 3 ? 4 : 6); fI++){
+        var fm = (sI < 3) ? reef3dModel(models, ['fish1', 'fish2', 'fish1'][sI], .36, kit.grad, schoolCols[sI]) : null, mx = null;
         if(fm){ // a real swimming fish: its own copy of the swim animation, started at a random point
           var inner = new THREE.Group(); inner.add(fm); fm = inner;
           mx = new THREE.AnimationMixer(inner.children[0].userData.root); var clip = inner.children[0].userData.gltf.animations[0];
           if(clip){ var ac = mx.clipAction(clip); ac.play(); ac.time = r() * clip.duration; } fishMixers.push(mx);
         } else fm = fishMesh(schoolCols[sI]);
-        fm.userData.o = new THREE.Vector3((r() - .5) * 1.8, (r() - .5) * .9, (r() - .5) * 1.8); scene.add(fm); sch.fish.push(fm);
+        fm.userData.o = new THREE.Vector3((r() - .5) * 2.4, (r() - .5) * 1.1, (r() - .5) * 2.4); scene.add(fm); sch.fish.push(fm);
       }
       schools.push(sch);
     }
@@ -2350,7 +2417,7 @@
       return sandH(x, -(z - floorZ)) - .15;
     }
     var blobList = [], blobMat = reef3dBlobMat(reef3dBlobTex(), night);
-    var dress = { THREE: THREE, statics: statics, spaces: spaces, mainN: mainN, M: M, groundY: groundY, taken: deckObjs.map(function(d){ return [d.position.x, d.position.z]; }) };
+    var dress = { THREE: THREE, statics: statics, spaces: spaces, mainN: mainN, M: M, groundY: groundY, night: night, taken: deckObjs.map(function(d){ return [d.position.x, d.position.z]; }) };
     var craftedPavilion = crafted ? ReefCraftedWorld.garden(dress) : null;
     statics.updateMatrixWorld(true);
     var coveObstacles = [];
@@ -2387,19 +2454,20 @@
           if(spaces.some(function(ts){ return Math.hypot(ts.x - ax, ts.z - az) < 2.35; })) return;
           if(coveObstacles.some(function(co){ return Math.hypot(co.x - ax, co.z - az) < (co.r || 1.8) + .45; })) return;
           var cg = new THREE.Group();
-          // Softly domed warm coral-sand shoal mound over a submerged turquoise sandbar skirt (zero flat mint discs!)
-          var skirt = mesh(new THREE.SphereGeometry(cl.rad + .18, 16, 8, 0, Math.PI * 2, 0, Math.PI * .5), M('#79d9d2'), 0, -.12, 0);
-          skirt.scale.set(1.06, .16, .98); cg.add(skirt);
-          var shoal = mesh(new THREE.SphereGeometry(cl.rad + .04, 16, 9, 0, Math.PI * 2, 0, Math.PI * .5), M('#eddcb6'), 0, -.04, 0);
-          shoal.scale.set(1.04, .22, .94); cg.add(shoal);
-          // Keep starfish strictly clear of coral fan & shell/pebble (>= 0.56u center gap vs 0.45u combined radii).
-          var st = B.star(r); st.scale.setScalar(cl.sc * .66); st.rotation.y = cl.rot; st.position.set(-.30, .09, .14); cg.add(st);
+          // Rich sculpted submerged coral-rock cluster (crimson/tangerine by day, bioluminescent cyan/violet by night — zero pale flat sand discs!)
+          var baseC = night ? '#12385e' : '#74364a';
+          var topC = night ? '#24c8cc' : '#e64c58';
+          var rock = mesh(new THREE.SphereGeometry(cl.rad * .92, 14, 9, 0, Math.PI * 2, 0, Math.PI * .55), M(baseC), 0, -.06, 0);
+          rock.scale.set(1.10, .38, .96); cg.add(rock);
+          var plate = mesh(new THREE.CylinderGeometry(cl.rad * .72, cl.rad * .24, .16, 14), M(topC), .12, .18, -.08);
+          plate.scale.set(1.05, 1, .88); cg.add(plate);
+          var st = B.star(r); st.scale.setScalar(cl.sc * .66); st.rotation.y = cl.rot; st.position.set(-.30, .14, .16); cg.add(st);
           if(cl.hasFan){
-            var fn = B.fan(r); fn.scale.setScalar(cl.sc * .56); fn.rotation.y = cl.rot - .7; fn.position.set(.26, .06, -.22); cg.add(fn);
+            var fn = B.fan(r); fn.scale.setScalar(cl.sc * .58); fn.rotation.y = cl.rot - .7; fn.position.set(.26, .16, -.22); cg.add(fn);
           }
           if(cl.hasShell){
-            var sh = mesh(new THREE.SphereGeometry(.15, 10, 7), M('#ffd8be'), .28, .10, .24);
-            sh.scale.set(1.20, .56, .92); sh.rotation.y = cl.rot + .6; cg.add(sh);
+            var sh = mesh(new THREE.SphereGeometry(.18, 10, 7), M(night ? '#ff64aa' : '#ff8a3d'), .28, .16, .24);
+            sh.scale.set(1.18, .66, .95); sh.rotation.y = cl.rot + .6; cg.add(sh);
           }
           cg.position.set(ax, Math.min(.01, groundY(ax, az) + .15) + .02, az);
           cg.userData.noFootprint = true;
@@ -2483,10 +2551,565 @@
     reef3dPartyBuild(view);
     reef3dStylePearl(view);
     reef3dQApply(view);
+    reef3dBuildLivingWorld(view);
     if(!region) reef3dCoveBarSync();
     reef3dLoadPerf.boardBuilds++;
     reef3dLoadPerf.boardBuildMs += performance.now() - buildStarted;
     return view;
+  }
+
+  /* ---- Mario-Party Living World Animations + Giant Bottle Beach + Stormy Lighthouse Beam + 3D Harbor Dock ---- */
+  function reef3dBuildLivingWorld(view){
+    var THREE = window.THREE;
+    if(!THREE || !view || !view.scene || !view.spaces || !view.spaces.length) return;
+    var rid = view.region ? view.region.id : 'cove';
+    var night = !!view.night;
+    var sp = view.spaces, s0 = sp[0];
+    var b = sp.bounds || { minX: -14, maxX: 14, minZ: -14, maxZ: 14 };
+    var cx = (b.minX + b.maxX) * .5, cz = (b.minZ + b.maxZ) * .5;
+    var rx = Math.max(10, (b.maxX - b.minX) * .5), rz = Math.max(10, (b.maxZ - b.minZ) * .5);
+    var haloTex = R3haloTex || (R3haloTex = reef3dBlobTex(true));
+    var lw = { root: new THREE.Group(), gulls: [], flags: [], boats: [], lanterns: [], wakes: [], falls: [], waves: [], crystals: [], bottle: null, beam: null, rain: null, lightningSky: null, dockBoat: null };
+    lw.root.name = 'LivingWorldAnimations';
+    view.scene.add(lw.root);
+    view.livingWorld = lw;
+
+    function mkMat(col, opts){
+      return new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: .48, metalness: .08 }, opts || {}));
+    }
+    function addGull(rad, height, spd, ph){
+      var g = new THREE.Group();
+      var body = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+      body.scale.set(.65, .55, 1.8); g.add(body);
+      var wGeo = new THREE.BoxGeometry(.82, .04, .26);
+      var wMat = new THREE.MeshBasicMaterial({ color: '#f4f8ff' });
+      var wL = new THREE.Group(); var mL = new THREE.Mesh(wGeo, wMat); mL.position.x = .40; wL.add(mL); g.add(wL);
+      var wR = new THREE.Group(); var mR = new THREE.Mesh(wGeo, wMat); mR.position.x = -.40; wR.add(mR); g.add(wR);
+      g.userData = { cx: cx, cz: cz, rad: rad, h: height, spd: spd, ph: ph, wL: wL, wR: wR };
+      lw.root.add(g); lw.gulls.push(g);
+    }
+    function addBoat(x, y, z, rotY, hullCol, sailCol, clickable){
+      var g = new THREE.Group();
+      // Sleek sculpted curved wooden dinghy/ferry hull (tapered bow & stern, cream sheerline, teak deck, curved sail!)
+      var hullBot = new THREE.Mesh(new THREE.SphereGeometry(.72, 16, 10, 0, Math.PI * 2, Math.PI * .45, Math.PI * .55), mkMat(hullCol));
+      hullBot.scale.set(.86, .62, 1.72); hullBot.position.y = .36; g.add(hullBot);
+      var sheer = new THREE.Mesh(new THREE.TorusGeometry(.56, .055, 8, 22), mkMat('#fff4dc'));
+      sheer.rotation.x = Math.PI * .5; sheer.scale.set(1.02, 1.98, 1); sheer.position.y = .38; g.add(sheer);
+      var deck = new THREE.Mesh(new THREE.CylinderGeometry(.52, .48, .08, 16), mkMat('#d6a064'));
+      deck.scale.set(1.0, 1, 1.92); deck.position.y = .34; g.add(deck);
+      var cabin = new THREE.Mesh(new THREE.BoxGeometry(.52, .26, .62), mkMat('#fff7e6'));
+      cabin.position.set(0, .50, .26); g.add(cabin);
+      var roof = new THREE.Mesh(new THREE.BoxGeometry(.58, .06, .68), mkMat('#a86e3c'));
+      roof.position.set(0, .65, .26); g.add(roof);
+      var mast = new THREE.Mesh(new THREE.CylinderGeometry(.036, .048, 2.05, 8), mkMat('#8a5a32')); mast.position.set(0, 1.32, -.22); g.add(mast);
+      var boom = new THREE.Mesh(new THREE.CylinderGeometry(.026, .030, 1.15, 6), mkMat('#8a5a32')); boom.rotation.x = Math.PI * .5; boom.position.set(0, .92, .32); g.add(boom);
+      var sail = new THREE.Mesh(new THREE.ConeGeometry(.58, 1.48, 3), mkMat(sailCol || '#fff8e8', { side: THREE.DoubleSide }));
+      sail.position.set(.05, 1.56, .20); sail.rotation.y = Math.PI * .5; sail.scale.set(.16, 1, 1.22); g.add(sail);
+      var lamp = new THREE.Mesh(new THREE.SphereGeometry(.10, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe594' }));
+      lamp.position.set(0, 2.38, -.22); g.add(lamp);
+      if(night || clickable){
+        var hSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: '#ffd978', transparent: true, opacity: night ? .75 : .42, depthWrite: false, blending: THREE.AdditiveBlending }));
+        hSp.position.copy(lamp.position); hSp.scale.setScalar(clickable ? 1.55 : 1.15); g.add(hSp);
+      }
+      g.position.set(x, y, z); g.rotation.y = rotY;
+      g.userData = { y0: y, rotY: rotY, ph: x * .4 + z * .3, sail: sail };
+      if(clickable){
+        var hit = new THREE.Mesh(new THREE.SphereGeometry(1.45, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+        hit.position.set(0, .95, 0);
+        hit.userData.isDockBoat = true;
+        g.add(hit);
+        if(view.hitables) view.hitables.push(hit);
+        lw.dockBoat = g;
+      }
+      lw.root.add(g); lw.boats.push(g);
+      return g;
+    }
+
+    function addPennantString(x0, y0, z0, x1, y1, z1, cols, phBase){
+      var grp = new THREE.Group();
+      var nFlags = 7;
+      for(var fi = 0; fi < nFlags; fi++){
+        var u = (fi + .5) / nFlags;
+        var sag = Math.sin(u * Math.PI) * .55;
+        var px = x0 + (x1 - x0) * u, py = y0 + (y1 - y0) * u - sag, pz = z0 + (z1 - z0) * u;
+        var tri = new THREE.Mesh(new THREE.ConeGeometry(.24, .44, 3), new THREE.MeshBasicMaterial({ color: cols[fi % cols.length], side: THREE.DoubleSide }));
+        tri.rotation.x = Math.PI;
+        tri.position.set(px, py - .22, pz);
+        tri.userData = { baseY: py - .22, ph: phBase + fi * .55 };
+        tri.raycast = function(){};
+        grp.add(tri);
+        lw.flags.push(tri);
+      }
+      var cordPts = [];
+      for(var ci = 0; ci <= 8; ci++){
+        var u2 = ci / 8;
+        cordPts.push(new THREE.Vector3(x0 + (x1 - x0) * u2, y0 + (y1 - y0) * u2 - Math.sin(u2 * Math.PI) * .55, z0 + (z1 - z0) * u2));
+      }
+      var cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cordPts), 12, .022, 5, false), mkMat('#4a3c32'));
+      cord.raycast = function(){};
+      grp.add(cord);
+      lw.root.add(grp);
+    }
+
+    // 1. 3D Harbor Dock Departure Craft/Beacon beside spaces[0] on every board (tap to sail to other islands!)
+    if(s0 && rid !== 'light'){
+      var ox = s0.x - cx, oz = s0.z - cz, ol = Math.hypot(ox, oz) || 1;
+      var ux = ox / ol, uz = oz / ol;
+      if(rid === 'captain'){
+        // Captain's Deck IS a ship cabin! Place a gleaming brass Ship's Gangplank Departure Bell Post flush on deck to the starboard-right of spaces[0]!
+        var bellPost = new THREE.Group();
+        var bxC = s0.x + ux * 1.15 - uz * 2.55, bzC = s0.z + uz * 1.15 + ux * 2.55;
+        var baseP = new THREE.Mesh(new THREE.CylinderGeometry(.34, .42, .22, 12), mkMat('#5a3922'));
+        baseP.position.y = .11; bellPost.add(baseP);
+        var pole = new THREE.Mesh(new THREE.CylinderGeometry(.08, .10, 1.85, 10), mkMat('#764c2e'));
+        pole.position.y = 1.05; bellPost.add(pole);
+        var arm = new THREE.Mesh(new THREE.BoxGeometry(.72, .09, .09), mkMat('#d4a644', { metalness: .5 }));
+        arm.position.set(.28, 1.88, 0); bellPost.add(arm);
+        var bell = new THREE.Mesh(new THREE.ConeGeometry(.24, .34, 12), mkMat('#ffd166', { metalness: .55, roughness: .25 }));
+        bell.position.set(.54, 1.62, 0); bellPost.add(bell);
+        var bHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: '#ffe082', transparent: true, opacity: night ? .75 : .42, depthWrite: false, blending: THREE.AdditiveBlending }));
+        bHalo.position.set(.54, 1.62, 0); bHalo.scale.setScalar(1.55); bellPost.add(bHalo);
+        var bHit = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+        bHit.position.set(.2, 1.2, 0); bHit.userData.isDockBoat = true; bellPost.add(bHit);
+        if(view.hitables) view.hitables.push(bHit);
+        bellPost.position.set(bxC, -.12, bzC);
+        bellPost.rotation.y = Math.atan2(-uz, ux);
+        lw.root.add(bellPost); lw.dockBoat = bellPost;
+      } else if(rid === 'cove'){
+        // Underwater Bubble-Pearl Ferry Skiff hovering cleanly in open cerulean water (clear of sandbars!)
+        var bxS = s0.x + ux * 3.15 - uz * 1.45, bzS = s0.z + uz * 3.15 + ux * 1.45;
+        var sub = new THREE.Group();
+        var pod = new THREE.Mesh(new THREE.SphereGeometry(.64, 18, 14), mkMat('#ff865c'));
+        pod.scale.set(1.12, .78, 1.50); sub.add(pod);
+        var dome = new THREE.Mesh(new THREE.SphereGeometry(.52, 16, 12, 0, Math.PI * 2, 0, Math.PI * .55),
+          new THREE.MeshPhongMaterial({ color: '#9efcf4', specular: '#ffffff', shininess: 200, transparent: true, opacity: .66 }));
+        dome.position.y = .30; sub.add(dome);
+        var brassRing = new THREE.Mesh(new THREE.TorusGeometry(.52, .06, 8, 20), mkMat('#ffd166', { metalness: .45 }));
+        brassRing.rotation.x = Math.PI * .5; brassRing.position.y = .26; sub.add(brassRing);
+        var subHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: '#8efcf4', transparent: true, opacity: night ? .76 : .46, depthWrite: false, blending: THREE.AdditiveBlending }));
+        subHalo.scale.setScalar(2.4); subHalo.position.set(0, .55, .95); sub.add(subHalo);
+        var subHit = new THREE.Mesh(new THREE.SphereGeometry(1.35, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+        subHit.userData.isDockBoat = true; sub.add(subHit);
+        if(view.hitables) view.hitables.push(subHit);
+        sub.position.set(bxS, .56, bzS); sub.rotation.y = Math.atan2(-uz, ux);
+        sub.userData = { y0: .56, rotY: sub.rotation.y, ph: 1.2 };
+        lw.root.add(sub); lw.boats.push(sub); lw.dockBoat = sub;
+      } else if(rid === 'town'){
+        // Harbor Town: Float the Harbor Dock Ferry cleanly INWARD in the turquoise harbor canal (left of Shelly, NEVER on the café cobblestones!)
+        var bxT = s0.x - ux * 5.8 + uz * 1.4, bzT = s0.z - uz * 5.8 - ux * 1.4;
+        addBoat(bxT, -.55, bzT, Math.atan2(uz, -ux), '#e26a5a', '#fff6dc', true);
+      } else if(rid === 'caves'){
+        // Echo Caves: Glowing subterranean Crystal Gondola Skiff floating cleanly in open inner cavern pool (zero rock clipping!)
+        var bxE = s0.x - ux * 4.4 + uz * 2.2, bzE = s0.z - uz * 4.4 - ux * 2.2;
+        var skiff = new THREE.Group();
+        var sHull = new THREE.Mesh(new THREE.SphereGeometry(.66, 14, 10, 0, Math.PI * 2, Math.PI * .45, Math.PI * .55), mkMat('#2d4e78'));
+        sHull.scale.set(.85, .58, 1.75); sHull.position.y = .32; skiff.add(sHull);
+        var sRim = new THREE.Mesh(new THREE.TorusGeometry(.54, .05, 8, 20), new THREE.MeshBasicMaterial({ color: '#64f4ff' }));
+        sRim.rotation.x = Math.PI * .5; sRim.scale.set(1.0, 1.95, 1); sRim.position.y = .34; skiff.add(sRim);
+        var prow = new THREE.Mesh(new THREE.OctahedronGeometry(.26, 0), new THREE.MeshBasicMaterial({ color: '#a890ff' }));
+        prow.position.set(0, .68, 1.05); skiff.add(prow);
+        var eGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: '#64f4ff', transparent: true, opacity: .72, depthWrite: false, blending: THREE.AdditiveBlending }));
+        eGlow.scale.setScalar(2.2); eGlow.position.set(0, .75, .95); skiff.add(eGlow);
+        var eHit = new THREE.Mesh(new THREE.SphereGeometry(1.35, 8, 6), new THREE.MeshBasicMaterial({ visible: false }));
+        eHit.userData.isDockBoat = true; skiff.add(eHit);
+        if(view.hitables) view.hitables.push(eHit);
+        skiff.position.set(bxE, -.52, bzE); skiff.rotation.y = Math.atan2(uz, -ux);
+        skiff.userData = { y0: -.52, rotY: skiff.rotation.y, ph: 2.0 };
+        lw.root.add(skiff); lw.boats.push(skiff); lw.dockBoat = skiff;
+      } else {
+        var distOut = rid === 'patterns' ? 6.6 : (rid === 'beach' ? 6.0 : 4.8);
+        var bx = s0.x + ux * distOut - uz * 2.1, bz = s0.z + uz * distOut + ux * 2.1;
+        addBoat(bx, -.55, bz, Math.atan2(-uz, ux), '#e26a5a', '#fff6dc', true);
+      }
+    }
+
+    // 2. BOTTLE BEACH: Literally a beach INSIDE a giant floating translucent sea-glass bottle!
+    if(rid === 'beach'){
+      var bGrp = new THREE.Group();
+      bGrp.name = 'GiantFloatingBottle';
+      bGrp.position.set(cx, 0, cz);
+      var bRad = Math.max(rx, rz) + 8.8;
+      var bLen = Math.max(rx, rz) * 2.15 + 14.0;
+      var glassMat = new THREE.MeshPhongMaterial({
+        color: night ? '#369ea8' : '#7ef2e6',
+        emissive: night ? '#0e3e4c' : '#186a70',
+        emissiveIntensity: night ? .28 : .14,
+        specular: '#ffffff', shininess: 220,
+        transparent: true, opacity: night ? .24 : .20,
+        side: THREE.DoubleSide, depthWrite: false
+      });
+      var ribMat = new THREE.MeshPhongMaterial({
+        color: night ? '#80f4f8' : '#d8fffa',
+        specular: '#ffffff', shininess: 240,
+        transparent: true, opacity: night ? .38 : .32,
+        depthWrite: false
+      });
+      // Main curved horizontal glass barrel arching overhead like a giant terrarium bottle
+      var barrel = new THREE.Mesh(new THREE.CylinderGeometry(bRad, bRad, bLen, 32, 1, true, -Math.PI * .12, Math.PI * 1.24), glassMat);
+      barrel.rotation.z = Math.PI * .5;
+      barrel.position.y = 1.6;
+      barrel.renderOrder = 6;
+      bGrp.add(barrel);
+      // Specular glass hoop ribs so the curved bottle ceiling reads crisply from inside
+      for(var ri = -2; ri <= 2; ri++){
+        var hoop = new THREE.Mesh(new THREE.TorusGeometry(bRad - .15, .28, 8, 36, Math.PI * 1.15), ribMat);
+        hoop.rotation.y = Math.PI * .5;
+        hoop.rotation.z = -Math.PI * .08;
+        hoop.position.set(ri * (bLen * .19), 1.6, 0);
+        hoop.renderOrder = 7;
+        bGrp.add(hoop);
+      }
+      // Tapered sea-glass bottle shoulder, translucent cylindrical neck & sunlit cork stopper framed cleanly on the upper horizon!
+      var neckX = bLen * .5;
+      var shoulder = new THREE.Mesh(new THREE.CylinderGeometry(bRad * .26, bRad, 13.5, 28, 1, true), glassMat);
+      shoulder.rotation.z = -Math.PI * .5;
+      shoulder.position.set(neckX + 6.6, 3.2, 0);
+      shoulder.renderOrder = 6;
+      bGrp.add(shoulder);
+      var neck = new THREE.Mesh(new THREE.CylinderGeometry(bRad * .24, bRad * .26, 15.0, 24, 1, true), glassMat);
+      neck.rotation.z = -Math.PI * .5;
+      neck.position.set(neckX + 20.5, 3.2, 0);
+      neck.renderOrder = 6;
+      bGrp.add(neck);
+      var lip = new THREE.Mesh(new THREE.TorusGeometry(bRad * .27, .65, 10, 28), ribMat);
+      lip.rotation.y = Math.PI * .5;
+      lip.position.set(neckX + 27.6, 3.2, 0);
+      bGrp.add(lip);
+      var cork = new THREE.Mesh(new THREE.CylinderGeometry(bRad * .23, bRad * .20, 7.2, 20), mkMat('#d29a62', { roughness: .75 }));
+      cork.rotation.z = -Math.PI * .5;
+      cork.position.set(neckX + 30.8, 3.2, 0);
+      bGrp.add(cork);
+      // Thick rounded glass punt base at the opposite end
+      var baseDome = new THREE.Mesh(new THREE.SphereGeometry(bRad, 24, 14, 0, Math.PI * 2, 0, Math.PI * .45), glassMat);
+      baseDome.rotation.z = Math.PI * .5;
+      baseDome.scale.set(1, .35, 1);
+      baseDome.position.set(-neckX, 1.6, 0);
+      bGrp.add(baseDome);
+      // Frame the translucent tapered bottle neck & sunlit cork dramatically toward the upper-left horizon (never a brown wall in center!)
+      bGrp.rotation.y = 1.24;
+      bGrp.traverse(function(o){ o.raycast = function(){}; });
+      lw.root.add(bGrp);
+      lw.bottle = bGrp;
+
+      // Animated foamy turquoise surf waves washing onto & receding from the sandy beach map!
+      for(var wi = 0; wi < 4; wi++){
+        var wAng = wi * Math.PI * .5 + .35;
+        var wMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(24, 5.2, 10, 2),
+          new THREE.MeshBasicMaterial({
+            color: wi % 2 ? (night ? '#4ce4f0' : '#a8fff6') : (night ? '#2898b8' : '#56dce0'),
+            transparent: true, opacity: night ? .34 : .46, depthWrite: false, side: THREE.DoubleSide
+          })
+        );
+        wMesh.rotation.x = -Math.PI * .5;
+        wMesh.rotation.z = wAng;
+        var baseR = Math.max(rx, rz) + 1.8;
+        wMesh.position.set(cx + Math.cos(wAng) * baseR, -.24, cz + Math.sin(wAng) * baseR);
+        wMesh.userData = { cx: cx, cz: cz, ang: wAng, baseR: baseR, ph: wi * 1.55 };
+        wMesh.renderOrder = 4; wMesh.raycast = function(){};
+        lw.root.add(wMesh); lw.waves.push(wMesh);
+      }
+    }
+
+    // 3. THE LIGHTHOUSE: Night = Warm lit interior + Dark Stormy Rain outside + 360° Sweeping Golden Searchlight Beam!
+    if(rid === 'light'){
+      if(night){
+        // Twin dramatic 360° sweeping golden Fresnel searchlight beams:
+        // upper cupola beam (y = 24.2) + dramatic angled lower Fresnel sweep (y = 14.8) cutting visibly across the arched windows & storm rain!
+        var beamGrp = new THREE.Group();
+        beamGrp.position.set(0, 15.2, 0);
+        beamGrp.rotation.y = .55;
+        var bMat = new THREE.MeshBasicMaterial({
+          color: '#ffd670', transparent: true, opacity: .26,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+        });
+        var bCoreMat = new THREE.MeshBasicMaterial({
+          color: '#fff4c4', transparent: true, opacity: .38,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+        });
+        [1, -1].forEach(function(dir){
+          // Mid-upper beam visible directly sweeping across the storm arches in opening view
+          var coneOuter = new THREE.Mesh(new THREE.ConeGeometry(7.2, 54, 18, 1, true), bMat);
+          coneOuter.position.set(dir * 27, -2.6, 0);
+          coneOuter.rotation.z = dir * (Math.PI * .5 + .10);
+          beamGrp.add(coneOuter);
+          var coneCore = new THREE.Mesh(new THREE.ConeGeometry(2.8, 48, 14, 1, true), bCoreMat);
+          coneCore.position.set(dir * 24, -2.2, 0);
+          coneCore.rotation.z = dir * (Math.PI * .5 + .10);
+          beamGrp.add(coneCore);
+          // High cupola beam crowning the tower top
+          var hiBeam = new THREE.Mesh(new THREE.ConeGeometry(8.2, 48, 16, 1, true), bMat);
+          hiBeam.position.set(dir * 24, 9.0, 0);
+          hiBeam.rotation.z = dir * (Math.PI * .5 + .16);
+          beamGrp.add(hiBeam);
+        });
+        var lanternCore = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: haloTex, color: '#ffe594', transparent: true, opacity: .88, depthWrite: false, blending: THREE.AdditiveBlending
+        }));
+        lanternCore.position.y = 9.0;
+        lanternCore.scale.setScalar(12); beamGrp.add(lanternCore);
+        beamGrp.traverse(function(o){ o.raycast = function(){}; });
+        lw.root.add(beamGrp);
+        lw.beam = beamGrp;
+
+        // Warm cozy amber interior lantern sconce halos spiraling up the rotunda stairs!
+        for(var li = 0; li < sp.length; li += 4){
+          var ls = sp[li];
+          var lHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: haloTex, color: '#ffbb5c', transparent: true, opacity: .52, depthWrite: false, blending: THREE.AdditiveBlending
+          }));
+          lHalo.position.set(ls.x * .92, (ls.y || 0) + 1.8, ls.z * .92);
+          lHalo.scale.setScalar(3.4);
+          lHalo.userData = { baseOp: .48, ph: li * .7 };
+          lw.root.add(lHalo); lw.lanterns.push(lHalo);
+        }
+
+        // Animated diagonal storm rain streaks falling outside the arched rotunda windows!
+        var rainCount = 340;
+        var rainGeo = new THREE.BoxGeometry(.065, 2.25, .065);
+        var rainMat = new THREE.MeshBasicMaterial({ color: '#b4dcfa', transparent: true, opacity: .60, depthWrite: false });
+        var rainIM = new THREE.InstancedMesh(rainGeo, rainMat, rainCount);
+        var rainData = [], rRnd = reefRand(719);
+        for(var rj = 0; rj < rainCount; rj++){
+          var rAng = rRnd() * Math.PI * 2, rRad = 25.5 + rRnd() * 16;
+          rainData.push({ x: Math.cos(rAng) * rRad, y: rRnd() * 38, z: Math.sin(rAng) * rRad, spd: 24 + rRnd() * 14 });
+        }
+        rainIM.userData = { data: rainData, dummy: new THREE.Object3D() };
+        rainIM.frustumCulled = false; rainIM.raycast = function(){};
+        lw.root.add(rainIM); lw.rain = rainIM;
+      } else {
+        for(var gL = 0; gL < 3; gL++) addGull(32 + gL * 4, 14 + gL * 4.5, .18 + gL * .04, gL * 2.1);
+      }
+    }
+
+    // 4. CAPTAIN'S DECK: Mario-Party Living Ship! Visible fluttering pennant garlands across the cabin beams, swaying brass lanterns, bobbing sailboats, gulls & streaming ocean wake!
+    if(rid === 'captain'){
+      var flagCols = ['#e63946', '#ffd166', '#2ec4b6', '#ff8a5b', '#fff5dc'];
+      addPennantString(cx - 10, 4.55, cz - 7.5, cx + 10, 4.55, cz - 7.5, flagCols, 0);
+      addPennantString(cx + 8.5, 4.55, cz - 7.5, cx + 8.5, 4.55, cz + 7.5, flagCols, 2.1);
+      // Swaying golden brass ceiling lanterns hanging visibly from the upper timber rafters
+      for(var cl = 0; cl < 6; cl++){
+        var ca = cl * Math.PI / 3;
+        var lSp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: haloTex, color: '#ffd478', transparent: true, opacity: night ? .82 : .52, depthWrite: false, blending: THREE.AdditiveBlending
+        }));
+        lSp.position.set(cx + Math.cos(ca) * (rx * .65), 4.15, cz + Math.sin(ca) * (rz * .65));
+        lSp.scale.setScalar(night ? 3.5 : 2.5);
+        lSp.userData = { baseOp: night ? .76 : .44, ph: cl * 1.1 };
+        lw.root.add(lSp); lw.lanterns.push(lSp);
+      }
+      // Companion sailboats visibly bobbing across the sunlit ocean outside the stern & starboard windows
+      addBoat(cx + rx + 11.5, -.95, cz - 6.5, .45, '#e85a5a', '#fff7e2', false);
+      addBoat(cx + rx + 14.5, -.95, cz + 7.2, -.35, '#2ec4b6', '#fff7e2', false);
+      // Streaming white-aqua ocean wake foam ribbons rushing aft along port & starboard sides!
+      for(var wk = 0; wk < 10; wk++){
+        var side = wk % 2 ? 1 : -1;
+        var wRib = new THREE.Mesh(
+          new THREE.PlaneGeometry(5.5, 1.35),
+          new THREE.MeshBasicMaterial({ color: night ? '#64cce0' : '#e6ffff', transparent: true, opacity: night ? .30 : .52, depthWrite: false })
+        );
+        wRib.rotation.x = -Math.PI * .5;
+        wRib.position.set(cx - 18 + (wk * 4.5), -.98, cz + side * (rz + 4.2 + (wk % 3) * 1.1));
+        wRib.userData = { startX: cx + 22, endX: cx - 26, spd: 8.5 + (wk % 3) * 1.6, z: wRib.position.z };
+        wRib.raycast = function(){};
+        lw.root.add(wRib); lw.wakes.push(wRib);
+      }
+      for(var cg = 0; cg < 4; cg++) addGull(rx + 6 + cg * 3, 5.2 + cg * 1.2, .24 + cg * .05, cg * 1.55);
+    }
+
+    // 5. STORY LAGOON: Animated textured cascading waterfalls pouring out of mossy jungle cliffs + drifting story lanterns!
+    if(rid === 'lagoon'){
+      var wfTex = null;
+      try {
+        var wc = document.createElement('canvas'); wc.width = 64; wc.height = 128;
+        var wg = wc.getContext('2d');
+        var wGr = wg.createLinearGradient(0, 0, 64, 0);
+        wGr.addColorStop(0, 'rgba(180,255,252,0)'); wGr.addColorStop(.18, 'rgba(205,255,252,0.78)');
+        wGr.addColorStop(.50, 'rgba(240,255,255,0.94)'); wGr.addColorStop(.82, 'rgba(205,255,252,0.78)');
+        wGr.addColorStop(1, 'rgba(180,255,252,0)');
+        wg.fillStyle = wGr; wg.fillRect(0, 0, 64, 128);
+        for(var ws = 0; ws < 26; ws++){
+          wg.fillStyle = ws % 2 ? 'rgba(255,255,255,0.68)' : 'rgba(118,240,236,0.45)';
+          wg.fillRect(8 + (ws * 17) % 44, (ws * 29) % 112, 3 + (ws % 3), 18 + (ws % 4) * 7);
+        }
+        wfTex = new THREE.CanvasTexture(wc); wfTex.wrapS = THREE.ClampToEdgeWrapping; wfTex.wrapT = THREE.RepeatWrapping;
+      } catch(e){}
+      [1.82, 4.35, 5.45].forEach(function(wa, wf){
+        var wx = cx + Math.cos(wa) * (rx + 10.2), wz = cz + Math.sin(wa) * (rz + 10.2);
+        var wfGrp = new THREE.Group();
+        wfGrp.position.set(wx, 0, wz);
+        wfGrp.rotation.y = Math.atan2(cx - wx, cz - wz);
+        var sheet = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.9, 9.2, 4, 6),
+          new THREE.MeshBasicMaterial({ map: wfTex, color: night ? '#64e6f2' : '#e0ffff', transparent: true, opacity: night ? .72 : .86, side: THREE.DoubleSide, depthWrite: false })
+        );
+        sheet.position.y = 4.2; wfGrp.add(sheet);
+        // Mossy jungle overhang rock lip crowning the waterfall crest so it pours visibly out of the cliff!
+        var lip = new THREE.Mesh(new THREE.SphereGeometry(2.6, 12, 8), mkMat(night ? '#1c4238' : '#3a7a4f'));
+        lip.scale.set(1.25, .48, .85); lip.position.set(0, 8.9, -.55); wfGrp.add(lip);
+        var mist = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: night ? '#76f2f6' : '#f2ffff', transparent: true, opacity: .76, depthWrite: false, blending: THREE.AdditiveBlending }));
+        mist.position.set(0, .35, 1.0); mist.scale.set(6.5, 3.2, 1); wfGrp.add(mist);
+        wfGrp.userData = { sheet: sheet, mist: mist, tex: wfTex, ph: wf * 2.1 };
+        wfGrp.traverse(function(o){ o.raycast = function(){}; });
+        lw.root.add(wfGrp); lw.falls.push(wfGrp);
+      });
+      // Drifting glowing floating paper story lanterns on the emerald lagoon water
+      for(var fl = 0; fl < 10; fl++){
+        var la = fl * (Math.PI * 2 / 10) + .25, lr = 4.2 + (fl % 3) * 4.5;
+        var lGrp = new THREE.Group();
+        var bodyL = new THREE.Mesh(new THREE.CylinderGeometry(.24, .22, .42, 8), new THREE.MeshBasicMaterial({ color: fl % 2 ? '#ffe094' : '#ffb8d0' }));
+        bodyL.position.y = .22; lGrp.add(bodyL);
+        var hL = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: fl % 2 ? '#ffd26a' : '#ff9cc4', transparent: true, opacity: night ? .82 : .42, depthWrite: false, blending: THREE.AdditiveBlending }));
+        hL.position.y = .32; hL.scale.setScalar(night ? 2.6 : 1.5); lGrp.add(hL);
+        lGrp.position.set(cx + Math.cos(la) * lr, -.50, cz + Math.sin(la) * lr);
+        lGrp.userData = { baseOp: night ? .78 : .38, ph: fl * .9, baseY: -.50, isFloater: true, halo: hL };
+        lw.root.add(lGrp); lw.lanterns.push(lGrp);
+      }
+    }
+
+    // 6. PATTERN PIER: Delicate fluttering carnival pennant garlands + bobbing moored harbor boats + gulls!
+    if(rid === 'patterns'){
+      var pCols = ['#ff5e6c', '#ffd166', '#2ec4b6', '#4ea8de', '#ff9f43'];
+      for(var pi = 0; pi < 5; pi++){
+        var pa0 = pi * (Math.PI * 2 / 5), pa1 = (pi + 1) * (Math.PI * 2 / 5);
+        addPennantString(
+          cx + Math.cos(pa0) * (rx * .90), 4.6, cz + Math.sin(pa0) * (rz * .90),
+          cx + Math.cos(pa1) * (rx * .90), 4.6, cz + Math.sin(pa1) * (rz * .90),
+          pCols, pi * 1.3
+        );
+      }
+      for(var pb = 0; pb < 4; pb++){
+        var pba = pb * Math.PI * .5 + .65;
+        addBoat(cx + Math.cos(pba) * (rx + 6.4), -.55, cz + Math.sin(pba) * (rz + 6.4), pba + Math.PI * .5, pCols[pb % pCols.length], '#fff6e0', false);
+      }
+      if(!night) for(var pg = 0; pg < 3; pg++) addGull(rx + 4 + pg * 3.5, 11 + pg * 2, .22 + pg * .04, pg * 2.0);
+    }
+
+    // 7. ECHO CAVES: Pulsing glowing cyan & amethyst crystal halos along dark cavern walls!
+    if(rid === 'caves'){
+      for(var ec = 0; ec < 14; ec++){
+        var eca = ec * (Math.PI * 2 / 14);
+        var eHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: haloTex, color: ec % 2 ? '#4cf2ff' : '#b882ff', transparent: true, opacity: night ? .68 : .52, depthWrite: false, blending: THREE.AdditiveBlending
+        }));
+        eHalo.position.set(cx + Math.cos(eca) * (rx + 4.8), 2.4 + (ec % 3) * 2.2, cz + Math.sin(eca) * (rz + 4.8));
+        eHalo.scale.setScalar(4.4 + (ec % 3) * 1.2);
+        eHalo.userData = { baseOp: night ? .64 : .48, ph: ec * .85 };
+        lw.root.add(eHalo); lw.crystals.push(eHalo);
+      }
+    }
+
+    // 8. HARBOR TOWN: Bobbing harbor boats + warm flickering night village lanterns!
+    if(rid === 'town'){
+      for(var tb = 0; tb < 3; tb++){
+        var tba = tb * 2.1 + .8;
+        addBoat(cx + Math.cos(tba) * (rx + 6.5), -.55, cz + Math.sin(tba) * (rz + 6.5), tba + 1.2, tb % 2 ? '#e66c58' : '#3a9cc4', '#fff5dc', false);
+      }
+      if(night){
+        for(var tl = 0; tl < 8; tl++){
+          var tla = tl * (Math.PI * 2 / 8);
+          var tHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: '#ffbf64', transparent: true, opacity: .64, depthWrite: false, blending: THREE.AdditiveBlending }));
+          tHalo.position.set(cx + Math.cos(tla) * (rx + 2.2), 3.4, cz + Math.sin(tla) * (rz + 2.2));
+          tHalo.scale.setScalar(3.8); tHalo.userData = { baseOp: .60, ph: tl * 1.2 };
+          lw.root.add(tHalo); lw.lanterns.push(tHalo);
+        }
+      }
+    }
+  }
+
+  function reef3dTickLivingWorld(view, t, dt){
+    var lw = view && view.livingWorld;
+    if(!lw) return;
+    // Giant floating glass bottle buoyant ocean rock + washing surf waves
+    if(lw.bottle){
+      lw.bottle.rotation.z = Math.sin(t * .52) * .026;
+      lw.bottle.rotation.x = Math.cos(t * .38) * .014;
+      lw.bottle.position.y = Math.sin(t * .70) * .18;
+    }
+    for(var wi = 0; wi < lw.waves.length; wi++){
+      var w = lw.waves[wi], wu = w.userData;
+      var wash = Math.sin(t * 1.15 + wu.ph);
+      var rNow = wu.baseR - wash * 2.4;
+      w.position.x = wu.cx + Math.cos(wu.ang) * rNow;
+      w.position.z = wu.cz + Math.sin(wu.ang) * rNow;
+      w.material.opacity = (.28 + .24 * (.5 + .5 * wash));
+    }
+    // Night Lighthouse 360° sweeping golden searchlight beam + falling diagonal storm rain + subtle distant lightning
+    if(lw.beam){
+      lw.beam.rotation.y = t * .55;
+    }
+    if(lw.rain){
+      var rd = lw.rain.userData.data, dmy = lw.rain.userData.dummy;
+      for(var ri = 0; ri < rd.length; ri++){
+        var p = rd[ri];
+        p.y -= p.spd * dt;
+        if(p.y < -1) p.y = 37;
+        dmy.position.set(p.x + Math.sin(t + ri) * .15, p.y, p.z);
+        dmy.rotation.set(0, 0, .16);
+        dmy.updateMatrix();
+        lw.rain.setMatrixAt(ri, dmy.matrix);
+      }
+      lw.rain.instanceMatrix.needsUpdate = true;
+      // Periodic subtle distant storm lightning flash outside (every ~7.5s)
+      if(view.scene && view.scene.fog){
+        var cyc = t % 7.6;
+        var flash = (cyc > 7.22 && cyc < 7.36) ? Math.sin((cyc - 7.22) / .14 * Math.PI) : 0;
+        if(flash > .02) view.scene.fog.color.setRGB(.03 + flash * .22, .07 + flash * .28, .12 + flash * .36);
+        else view.scene.fog.color.set('#08111e');
+      }
+    }
+    // Bobbing moored boats (Harbor Dock ferry, Pattern Pier boats, Harbor Town boats)
+    for(var bi = 0; bi < lw.boats.length; bi++){
+      var b = lw.boats[bi], bu = b.userData;
+      b.position.y = bu.y0 + Math.sin(t * 1.8 + bu.ph) * .09;
+      b.rotation.z = Math.sin(t * 1.4 + bu.ph) * .06;
+      b.rotation.x = Math.cos(t * 1.1 + bu.ph) * .04;
+      if(bu.sail) bu.sail.rotation.y = Math.PI * .5 + Math.sin(t * 2.6 + bu.ph) * .12;
+    }
+    // Fluttering flags & carnival pier pennants
+    for(var fi = 0; fi < lw.flags.length; fi++){
+      var fl = lw.flags[fi], fu = fl.userData;
+      fl.rotation.z = Math.sin(t * 4.2 + fu.ph) * .08;
+      fl.scale.x = 1 + Math.sin(t * 5.6 + fu.ph) * .07;
+    }
+    // Soaring flapping seagulls
+    for(var gi = 0; gi < lw.gulls.length; gi++){
+      var gl = lw.gulls[gi], gu = gl.userData, ga = t * gu.spd + gu.ph;
+      gl.position.set(gu.cx + Math.cos(ga) * gu.rad, gu.h + Math.sin(t * 1.4 + gu.ph) * .6, gu.cz + Math.sin(ga) * gu.rad);
+      gl.rotation.y = -ga;
+      var flap = Math.sin(t * 6.5 + gu.ph) * .48;
+      gu.wL.rotation.z = flap; gu.wR.rotation.z = -flap;
+    }
+    // Streaming Captain's Deck ocean wake ribbons
+    for(var ki = 0; ki < lw.wakes.length; ki++){
+      var wk = lw.wakes[ki], wu2 = wk.userData;
+      wk.position.x -= wu2.spd * dt;
+      if(wk.position.x < wu2.endX) wk.position.x = wu2.startX;
+      wk.position.z = wu2.z + Math.sin(t * 2.0 + ki) * .25;
+    }
+    // Story Lagoon waterfalls
+    for(var wfi = 0; wfi < lw.falls.length; wfi++){
+      var wf = lw.falls[wfi], wfu = wf.userData;
+      if(wfu.tex) wfu.tex.offset.y = (t * .85) % 1;
+      wfu.sheet.material.opacity = .70 + .14 * Math.sin(t * 5.2 + wfu.ph);
+      wfu.mist.scale.set(6.4 + Math.sin(t * 2.4 + wfu.ph) * .7, 3.2 + Math.cos(t * 2.8 + wfu.ph) * .4, 1);
+    }
+    // Flickering warm lanterns & Story Lagoon floating paper lanterns
+    for(var li2 = 0; li2 < lw.lanterns.length; li2++){
+      var ln = lw.lanterns[li2], lu = ln.userData;
+      if(lu.isFloater){
+        ln.position.y = lu.baseY + Math.sin(t * 1.6 + lu.ph) * .08;
+        ln.rotation.y = t * .25 + lu.ph;
+        if(lu.halo) lu.halo.material.opacity = lu.baseOp + Math.sin(t * 3.1 + lu.ph) * .10;
+      } else {
+        ln.material.opacity = lu.baseOp + Math.sin(t * 3.8 + lu.ph) * .10;
+      }
+    }
+    // Pulsing Echo Caves bioluminescent crystal halos
+    for(var ci = 0; ci < lw.crystals.length; ci++){
+      var cr = lw.crystals[ci], cu = cr.userData;
+      cr.material.opacity = cu.baseOp + Math.sin(t * 2.1 + cu.ph) * .16;
+    }
   }
 
   // Fold secondary board actions cleanly into the shared Menu drawer (closed by default) and
@@ -3732,6 +4355,8 @@
       }
       reef3dWreckTick(view, t);
       reef3dReefTick(view, t);
+      reef3dTickLivingWorld(view, t, dt);
+      if(parts.bulbHalo){ parts.bulbHalo.scale.setScalar(1.28 + Math.sin(t * 3.4) * .18); }
       var objList = view.objSpaces || view.spaces;
       for(var oi = 0; oi < objList.length; oi++){
         var os = objList[oi];
@@ -3863,8 +4488,8 @@
     // Keep it light on the iPad: full speed while something is moving, half speed when it's calm,
     // and shadows recalculated only while Shelly moves or now and then for the fish.
     view.frameN = (view.frameN || 0) + 1;
-    var busy = view.moving || view.fx.length || view.camPos.distanceToSquared(tp) > .0004;
-    if(view.renderer.shadowMap.enabled && (busy || view.frameN % (view.every === 2 ? 6 : 12) === 0)) view.renderer.shadowMap.needsUpdate = true;
+    var shBusy = view.moving || !!view.emote || !!view.dice;
+    if(view.renderer.shadowMap.enabled && (view.frameN === 2 || (shBusy && view.frameN % 3 === 0) || view.frameN % 24 === 0)) view.renderer.shadowMap.needsUpdate = true;
     if(view.camPan && !calm){
       var cp0 = view.camPan, cpk = Math.min(1, (now - cp0.t0) / cp0.dur);
       if(cpk >= 1){ view.camPan = null; }
@@ -3894,7 +4519,7 @@
     // reef3dLabels(view) is off: the deck names no longer hover over the board (the tiles show which deck is which,
     // and the treasure map lists them). The label buttons stay, hidden, for screen readers and keyboards.
     // nothing important moving: a device that has shown it struggles may draw the gentle idle motion at half speed
-    view.idle = !busy && !view.emote && !view.dice && !view.themeFx && !view.themeIn && now - (view.touchAt || 0) > 2000 &&
+    view.idle = !shBusy && !view.emote && !view.dice && !view.themeFx && !view.themeIn && now - (view.touchAt || 0) > 2000 &&
       !view.schools.some(function(sc){ return sc.flee; });
     if(window.JamboreeBridge && JamboreeBridge.onFrame) JamboreeBridge.onFrame(view, now, dt);
   }

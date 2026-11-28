@@ -1,15 +1,16 @@
   /* ---------- REEF WORLD: every deck is its own spot in one scrolling reef (a shipwreck at night) ---------- */
   function reefNight(){ try { return themeNow() === 'dark'; } catch(e){ return false; } }
   var REEF_ZONE_NAMES = {
-    day:   { reading:'Kelp Library', math:'Number Reef', korean:'Lantern Reef', science:'Bubble Lab', life:'Sandy Town', other:'Coral Garden', all:'The Reef' },
-    night: { reading:'Captain\'s Library', math:'Cargo Hold', korean:'Lantern Deck', science:'Engine Room', life:'Galley', other:'Crow\'s Nest', all:'The Wreck' }
+    day:   { reading:'Kelp Library', korean:'Lantern Reef', life:'Sandy Town', other:'Coral Garden', all:'Coral Cove' },
+    night: { reading:'Moonlit Library', korean:'Bioluminescent Reef', life:'Starlit Cove', other:'Midnight Coral', all:'Midnight Coral Cove' }
   };
   function reefDeckKind(d){
-    return d.feedMode ? 'Watch' : d.storyMode ? 'Story' : d.equationMode ? 'Solve' : d.langFeedMode ? 'Words' : d.readAlongMode ? 'Read' : d.flashFeedMode ? 'Flip' : d.miniStoryMode ? 'Pictures' : null;
+    return d.feedMode ? 'Watch' : d.storyMode ? 'Story' : d.langFeedMode ? 'Words' : d.readAlongMode ? 'Read' : d.flashFeedMode ? 'Flip' : d.miniStoryMode ? 'Pictures' : null;
   }
   function reefHash(s){ var h = 7; s = String(s); for(var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
   function reefZones(){
-    var live = S.decks.filter(function(d){ return !d.archived; });
+    // Language-learning focus: omit legacy math/equation decks from the world board.
+    var live = S.decks.filter(function(d){ return !d.archived && !d.equationMode && d.subject !== 'math'; });
     var tabs = buildSubjectTabs(live) || [{ id:'all', label:'Decks' }];
     var zones = tabs.map(function(t){
       var decks = t.id === 'all' ? live : live.filter(function(d){ return (d.subject ? subjectMeta(d.subject).id : 'other') === t.id; });
@@ -35,7 +36,7 @@
         { id:'__portal:town', name:'Harbor Town', emoji:'🏘️', regionPortal:'town' },
         { id:'__portal:lagoon', name:'Story Lagoon', emoji:'📖', regionPortal:'lagoon' },
         { id:'__portal:caves', name:'Echo Caves', emoji:'🎙️', regionPortal:'caves' },
-        { id:'__portal:patterns', name:'Pattern Reef', emoji:'🧩', regionPortal:'patterns' },
+        { id:'__portal:patterns', name:'Pattern Pier', emoji:'🧩', regionPortal:'patterns' },
         { id:'__portal:beach', name:'Bottle Beach', emoji:'🍾', regionPortal:'beach' },
         { id:'__portal:light', name:'Lighthouse', emoji:'🏮', regionPortal:'light' },
         { id:'__portal:captain', name:'Captain\'s Deck', emoji:'⚓', regionPortal:'captain' }

@@ -1878,6 +1878,44 @@
       tex.wrapS=T.RepeatWrapping; tex.wrapT=T.RepeatWrapping; tex.anisotropy=4;
       return tex;
     }
+    function makePierPlankTex(){
+      var S=512, p=makeProcCanvas(S); if(!p) return null;
+      var ctx=p.ctx;
+      // Warm sunlit coastal cedar boardwalk planks with weathered grain, plank seams & brass nail heads
+      ctx.fillStyle='#c8935c'; ctx.fillRect(0,0,S,S);
+      var rows=12, rh=S/rows;
+      var plankTones=['#c7915a','#be8650','#cfa06a','#b77f4a','#cc9862','#c18a54'];
+      for(var r=0;r<rows;r++){
+        var y0=r*rh;
+        ctx.fillStyle=plankTones[r%plankTones.length];
+        ctx.fillRect(0,y0,S,rh);
+        // Subtle sunlit wood-grain streaks along each board
+        for(var g=0;g<9;g++){
+          var gy=y0+4+procHash(r*17+g,201)*(rh-8);
+          ctx.strokeStyle=g%2?'rgba(92,56,28,0.16)':'rgba(248,220,178,0.18)';
+          ctx.lineWidth=1.2+procHash(r*13+g,202)*1.6;
+          ctx.beginPath(); ctx.moveTo(0,gy);
+          ctx.bezierCurveTo(S*.33,gy+(procHash(r+g,203)-.5)*5,S*.66,gy+(procHash(r+g,204)-.5)*5,S,gy);
+          ctx.stroke();
+        }
+        // Dark seam shadow + top sunlit plank bevel highlight
+        ctx.fillStyle='rgba(66,38,18,0.52)'; ctx.fillRect(0,y0,S,3);
+        ctx.fillStyle='rgba(255,234,196,0.28)'; ctx.fillRect(0,y0+3,S,2.5);
+        // Staggered vertical plank butt-joints + paired brass nail heads
+        var jointX=((r*193+64)%S);
+        ctx.fillStyle='rgba(66,38,18,0.48)'; ctx.fillRect(jointX,y0,3,rh);
+        [-10,12].forEach(function(nx){
+          var px=(jointX+nx+S)%S;
+          ctx.fillStyle='rgba(72,46,24,0.68)';
+          ctx.beginPath(); ctx.arc(px,y0+rh*.28,2.2,0,Math.PI*2); ctx.arc(px,y0+rh*.72,2.2,0,Math.PI*2); ctx.fill();
+          ctx.fillStyle='rgba(232,196,120,0.45)';
+          ctx.beginPath(); ctx.arc(px-.6,y0+rh*.28-.6,1.0,0,Math.PI*2); ctx.arc(px-.6,y0+rh*.72-.6,1.0,0,Math.PI*2); ctx.fill();
+        });
+      }
+      var tex=new T.CanvasTexture(p.cv);
+      tex.wrapS=T.RepeatWrapping; tex.wrapT=T.RepeatWrapping; tex.anisotropy=4;
+      return tex;
+    }
     function makeCaveStrataTex(){
       var S=512, p=makeProcCanvas(S); if(!p) return null;
       var ctx=p.ctx;
@@ -2396,7 +2434,7 @@
         return;
       }
       var geo=own(new T.BufferGeometry());geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
-      var patFloorTex=id==='patterns' ? makeSeabedGroundTex() : id==='caves' ? makeCaveStrataTex() : null, patFloorMat=null, patScale=id==='caves'?7.2:6.4;
+      var patFloorTex=id==='caves' ? makeCaveStrataTex() : (id==='patterns' ? makePierPlankTex() : null), patFloorMat=null, patScale=id==='caves'?7.2:(id==='patterns'?4.6:6.4);
       if(patFloorTex){
         var gUvs=[];
         for(var gi2=0;gi2<pos.length;gi2+=3) gUvs.push(pos[gi2]/patScale,pos[gi2+2]/patScale);
@@ -2565,11 +2603,18 @@
     }
     if(id==='town') strip(4,4,'#c5bba5','#777e79',.8);
     else if(id==='lagoon') main.forEach(function(s,i){
-      add(cyl(i%3===0?2.2:1.6,i%3===0?2.4:1.75,.26,11),'#c7d8ae',s.x,-.37,s.z).userData.reefGround=true;
-      add(cyl(i%3===0?1.85:1.35,i%3===0?2:1.5,.06,11),'#dfdab7',s.x,-.21,s.z).userData.reefGround=true;
+      // True enclosed emerald lagoon: mossy stone & dark-teak over-water stilt platforms (zero sandy beach pads!)
+      add(cyl(i%3===0?2.15:1.58,i%3===0?2.35:1.72,.28,11),'#2b6e56',s.x,-.38,s.z,0,0,0,'stone').userData.reefGround=true;
+      add(cyl(i%3===0?1.88:1.38,i%3===0?1.98:1.48,.07,11),'#8a613c',s.x,-.21,s.z,0,0,0,'timber').userData.reefGround=true;
+      if(i%2===0){
+        for(var lp=0;lp<4;lp++){
+          var lpa=lp*Math.PI*.5+.4, lpr=i%3===0?1.85:1.32;
+          post(.095,1.15,'#5e4028',s.x+Math.cos(lpa)*lpr,-1.18,s.z+Math.sin(lpa)*lpr);
+        }
+      }
     });
-    else if(id==='caves') strip(4,4,'#8aa5b6','#50778a',.8);
-    else if(id==='patterns') strip(4,4,'#8bb8ae','#5a9d9c',1.1);
+    else if(id==='caves') strip(4,4,'#5a6e8a','#2b3b5a',.8);
+    else if(id==='patterns') strip(4.1,4.1,'#c99761','#6d482b',.85);
     else if(id==='beach') strip(4,4,'#efd8a5','#f8edcf',.45);
     else if(id==='light'){ /* Colossal sunlit interior rotunda & 3D helical staircase built in light(). */ }
     else if(id==='captain') shipGround();
@@ -4838,14 +4883,31 @@
           extras.add(im);
         }
       })();
+      // Enclose Story Lagoon with towering mossy emerald-jade limestone cliffs & lush jungle canopy walls
+      // (creating a true sheltered tropical waterfall lagoon silhouette instead of an open sandy beach!).
+      (function encloseLagoonCliffs(){
+        for(var ci=0;ci<10;ci++){
+          var ca=ci*(Math.PI*2/10)+.22;
+          var cr=maxR+12.8+(ci%2)*2.6;
+          var clx=cx+Math.cos(ca)*cr, clz=cz+Math.sin(ca)*cr;
+          if(!outerClear(clx,clz,7.2)) continue;
+          var clH=8.5+(ci%3)*3.2, clR=5.8+(ci%2)*1.6, cG0=curRoot.children.length;
+          var baseC=add(facetedCliffGeo(ci%4),'#2f5b54',clx,waterY-.25,clz,0,ca+1.2,0,'stone');
+          baseC.scale.set(clR*1.12,clH*.65,clR*.96);
+          var peakC=add(facetedCliffGeo((ci+2)%4),'#3f7364',clx+Math.cos(ca+1.5)*1.4,waterY+clH*.35,clz+Math.sin(ca+1.5)*1.4,0,ca,0,'stone');
+          peakC.scale.set(clR*.78,clH*.72,clR*.72);
+          // Lush overhanging emerald jungle moss & mangrove canopy crowns
+          var capA=smoothOrb(clR*.58,'#2c8659',clx,waterY+clH*.78,clz,false); capA.scale.set(1.25,.48,1.15);
+          var capB=smoothOrb(clR*.46,'#42a36c',clx-Math.cos(ca)*1.8,waterY+clH*.66,clz-Math.sin(ca)*1.8,false); capB.scale.set(1.18,.44,1.12);
+          compactRootRange(cG0,clx,waterY,clz,0);
+        }
+      })();
       // Compact all floating lotus lantern glows, storybook halos & origami wakes into ~4 batched extras draw calls!
       compactGroupInPlace(lagLanternGrp, true, null);
     }
     function caves(){
-      // M4-caves + m17 + m18 + iter14 M4/M5: Lighter airy cyan cavern fog pushed back (near 36, far 78) so Echo & Echo's tile
-      // never wash out, darker indigo-slate cavern rock arch & grotto apron framing Echo, rich lower-left foreground grotto,
-      // sculpted Crystal Echo-Shell Shrine, 3 warm golden lantern pools, and faceted crystalline mineral clusters.
-      if(view.scene.fog){ view.scene.fog.color.set(view.night?'#284353':'#b2e4f2'); view.scene.fog.near=36; view.scene.fog.far=78; }
+      // Atmospheric dark indigo subterranean cavern fog (noticeably darker than sunlit outdoor regions!).
+      if(view.scene.fog){ view.scene.fog.color.set(view.night?'#090e24':'#182246'); view.scene.fog.near=28; view.scene.fog.far=112; }
       var echoDeck=sp.find(function(s){ return s.kind==='deck' && !s.practice && s.item && s.item.d && s.item.d.regionActivity; });
       var cavesShopSp=sp.find(function(s){ return s.kind==='shop'; }) || echoDeck || main[0];
       // Echo's live MP8 board swim position (-18.50, -6.00) on the open left-midground cavern floor (synced with region-people.js!)
@@ -7910,116 +7972,131 @@
           });
         }
       });
+      var pierPalette=['#e85a5a','#2ec4b6','#f4b942','#4a8fd4','#e87ea1'];
+      function buildPierStall(x,y,z,rotY,idx){
+        var g0=curRoot.children.length;
+        var awnA=pierPalette[idx%pierPalette.length], awnB='#fff7e2';
+        // Weathered timber counter base & four wooden corner posts
+        block(2.15,.92,1.18,'#8a5c38',x,y+.46,z,rotY,'timber');
+        block(2.30,.12,1.34,'#d9ad76',x,y+.96,z,rotY,'timber');
+        var cs=Math.cos(rotY), sn=Math.sin(rotY);
+        [[-.98,-.50],[.98,-.50],[-.98,.50],[.98,.50]].forEach(function(p){
+          var px=x+p[0]*cs-p[1]*sn, pz=z+p[0]*sn+p[1]*cs;
+          post(.075,2.25,'#6b4528',px,y,pz);
+        });
+        // Colorful striped festival boardwalk awning canopy
+        for(var st=0;st<5;st++){
+          var off=(st-2)*.44;
+          var ax=x+off*cs, az=z+off*sn;
+          var sl=block(.43,.14,1.62,st%2?awnB:awnA,ax,y+2.28,az,rotY,'fabric');
+          sl.rotation.x=.16;
+        }
+        addObstacle(x,z,1.55);
+        compactRootRange(g0,x,y,z,0);
+      }
       function garden(x,y,z,i){
         if(inPatHeroForeground(x,z) || !clearOfPatSurprise(x,z,4.6)) return;
-        organicRock(x,y-.2,z,2.1,.68,1.55,'#669f9d','coral');
-        organicRock(x-.85,y+.25,z-.55,.95,.42,.78,'#a8c4ad','coral');
-        variedCoral(i%4,x-.52,y+.32,z+.42,1.08,i);
-        variedCoral((i+1)%4,x+.78,y+.24,z-.42,1.02,i+2);
-        if(!inPipCorridor(x-1.2,z-.35)){
-          patternFanCoral(x-1.2,y+.30,z-.35,1.12,.25+i*.4);
-          addObstacle(x-1.2,z-.35,1.05);
+        // Painted coastal boardwalk planter box & colorful striped seaside umbrella (zero coral reef clutter!)
+        var g0=curRoot.children.length;
+        var uCols=['#e85a5a','#2ec4b6','#f4b942','#4a8fd4'];
+        var colA=uCols[i%uCols.length];
+        block(1.35,.55,1.35,'#7e5332',x,y+.28,z,i*.4,'timber');
+        block(1.48,.10,1.48,'#d4a26a',x,y+.58,z,i*.4,'timber');
+        smoothOrb(.46,'#4ea65e',x-.25,y+.76,z+.18,false);
+        smoothOrb(.42,'#6bc46e',x+.28,y+.74,z-.16,false);
+        smoothOrb(.14,'#ffd166',x,y+.98,z,false);
+        if(i%2===0){
+          post(.065,2.25,'#6b4428',x+1.15,y,z+.45);
+          add(cone(1.28,.52,8),colA,x+1.15,y+2.36,z+.45,0,i*.5,0,'fabric');
+          add(cone(.72,.30,8),'#fff7e2',x+1.15,y+2.54,z+.45,0,i*.5,0,'fabric');
         }
-        variedCoral((i+3)%4,x+.28,y+.32,z+.95,.82,i+4);
-        jewelCoralBlossom(x+.10,y+.38,z+.18,.84,i);
-        if(i%2){
-          kitProp('clam',x+1.25,y+.24,z+.62,.62);
-          orb(.16,'#fff6dc',x+1.25,y+.45,z+.62,false);
-        }
-        addObstacle(x,z,1.7);
+        addObstacle(x,z,1.55);
+        compactRootRange(g0,x,y,z,0);
       }
+      // Keep ALL boardwalk planters, striped umbrellas & festoon stalls STRICTLY ON the cedar wooden pier (NEVER floating over outer water!)
       main.forEach(function(s,i){ if(i%3) return;
-        placed(s,1,5.6,0,function(x,y,z){ if(!inPipCorridor(x,z) && patClaim(x,z,3.4,4.2,3.4)) garden(x,y,z,i); });
+        placed(s,1,3.35,0,function(x,y,z){ if(!inPipCorridor(x,z) && patClaim(x,z,3.2,2.8,3.2)) garden(x,y,z,i); });
       });
-      // Mirrored coral gardens on the inner (-1) side so the left half of the opening frame is planted too (strictly clear of mosaic discs!).
+      // Mirrored pier planters on the inner (-1) boardwalk plaza strictly clear of mosaic plazas.
       main.forEach(function(s,i){ if(i%3!==1) return;
-        placed(s,-1,5.8,(i%2?1.2:-1.2),function(x,y,z){ if(!inPipCorridor(x,z) && patClaim(x,z,3.4,4.2,3.5)) garden(x,y,z,i); });
+        placed(s,-1,5.2,(i%2?1.2:-1.2),function(x,y,z){ if(!inPipCorridor(x,z) && patClaim(x,z,3.4,3.6,3.5)) garden(x,y,z,i); });
       });
-      // Close-in visible coral shelves, curved coral arches & shellstone temple gateways (dist = 4.5..13.5)
+      // Close-in festive coastal wooden boardwalk arbors & painted pier stalls strictly on the inner boardwalk (-1, dist 6.2..7.8)
       for(var pi=0;pi<main.length;pi++){
-        var ps=main[pi], pf=frame(ps), psd=pi%2?-1:1, pk=pi%3;
-        placed(ps,psd,9.2+pk*1.4,0,function(px,py,pz){
-          if(inPipCorridor(px,pz) || !patClaim(px,pz,4.4,4.6,3.8)) return;
-          var pAng=Math.atan2(pf.tx,pf.tz), rx=Math.cos(pAng), rz=-Math.sin(pAng), lintelAng=Math.atan2(-pf.tz,pf.tx);
-          organicRock(px,-.65,pz,3.1,1.0+(pi%2)*.4,2.7,'#5d9997','coral');
-          organicRock(px,.2,pz,2.0,.32,1.8,'#81bab0','coral');
-          addObstacle(px,pz,2.0);
+        var ps=main[pi], pf=frame(ps), pk=pi%3;
+        placed(ps,-1,6.2+pk*.8,0,function(px,py,pz){
+          if(inPipCorridor(px,pz) || !patClaim(px,pz,4.2,4.0,3.8)) return;
+          var pAng=Math.atan2(pf.tx,pf.tz);
+          addObstacle(px,pz,1.8);
           if(pk===0){
-            // Striped candy-banded coral arch (alternating coral-rose & cream-ivory arched segments!)
+            // Painted wooden boardwalk festoon arch
             var gArch=curRoot.children.length;
-            add(smoothTorus(2.2,.44,10,20),pi%2?'#e28b86':'#42a8b2',px,.25,pz,0,pAng,0,'coral');
-            for(var ea=0;ea<7;ea++){
-              var aa=.22+ea*(Math.PI-.44)/6;
-              var bx=px+rx*Math.cos(aa)*2.2, by=.25+Math.sin(aa)*2.2, bz=pz+rz*Math.cos(aa)*2.2;
-              var band=add(cyl(.49,.49,.26,12),ea%2===0?'#fff4dc':(pi%2?'#36a8b4':'#f07c76'),bx,by,bz,0,pAng,aa-Math.PI/2,'coral');
-              band.scale.set(1,1,1);
-            }
-            compactRootRange(gArch, px, .25, pz, 0);
-            variedCoral(pi%4,px-.95,.36,pz+.4,1.0,pi);
-            variedCoral((pi+2)%4,px+.95,.36,pz-.3,1.02,pi+3);
-            jewelCoralBlossom(px,2.52,pz,.90,pi);
-          }else if(pk===1){
-            // Striped coral-arch gateway: two ABAB banded columns joined by a striped half-torus lintel
-            var gGate=curRoot.children.length;
-            wornBox(2.9,.55,2.5,'#c8d4c2',px,-.15,pz,'stone');
-            block(2.4,.14,2.0,pi%2?'#69b5ad':'#e58d82',px,.18,pz,0,'stone');
-            var colH=2.5, colBase=.25;
             [-1,1].forEach(function(sd){
-              var cx2=px+pf.tx*sd*.95, cz2=pz+pf.tz*sd*.95;
-              for(var bi=0;bi<5;bi++){
-                add(cyl(.28-bi*.01,.30-bi*.01,colH/5,10),bi%2===0?'#f6ebd2':(pi%2?'#3ea6b2':'#e87c76'),cx2,colBase+(bi+.5)*colH/5,cz2,0,0,0,'stone');
-              }
-              block(.7,.2,.7,'#d4cbb2',cx2,colBase+colH+.1,cz2,0,'stone');
+              var cx2=px+pf.tx*sd*1.15, cz2=pz+pf.tz*sd*1.15;
+              post(.16,2.85,'#754b2c',cx2,py,cz2);
+              add(cyl(.22,.22,.14,8),'#ffd166',cx2,py+2.92,cz2,0,0,0,false);
             });
-            var archY=colBase+colH+.2;
-            add(archGeo(.95,.17),pi%2?'#f0a393':'#7fc5b4',px,archY,pz,0,lintelAng,0,'coral');
-            for(var la=0;la<7;la++){ var lt=(la+.5)/7*Math.PI; orb(.15,la%2===0?'#fff3d4':(pi%2?'#3ea6b2':'#f07a72'),px+pf.tx*Math.cos(lt)*.95,archY+Math.sin(lt)*.95+.08,pz+pf.tz*Math.cos(lt)*.95); }
-            compactRootRange(gGate, px, 0, pz, 0);
-            jewelCoralBlossom(px,archY+1.06,pz,.86,pi+1);
-            anemoneRosette(px+.1,.38,pz+.9,.85,pi+1);
+            block(2.65,.22,.26,pi%2?'#e85a5a':'#2ec4b6',px,py+2.76,pz,pAng,'timber');
+            compactRootRange(gArch, px, py, pz, 0);
+          }else if(pk===1){
+            buildPierStall(px,py-.02,pz,pAng,pi);
           }else{
-            variedCoral(1,px,.44,pz,1.15,pi+4);
-            patternFanCoral(px-.8,.4,pz+.6,1.12,pAng);
-            variedCoral(3,px+.7,.40,pz-.5,.95,pi+2);
-            jewelCoralBlossom(px-.55,.46,pz-.45,.88,pi+2);
-            kitProp('clam',px+.2,.32,pz+.85,.65);
-            orb(.16,'#fff6dc',px+.2,.54,pz+.85,false);
+            garden(px,py,pz,pi+2);
           }
         });
       }
-      // Reef clusters shared by the mid-band and the inner-floor sweep: kelp forest / anemone bed / table & brain mound / shell cove / fan-coral shelf.
+      // PATTERN PIER: Wooden timber pilings, brass mooring bollards & pier lampposts around the boardwalk!
+      function buildPierLamppost(x,y,z){
+        var g0=curRoot.children.length;
+        add(cyl(.22,.28,.22,8),'#3c4e64',x,y+.11,z,0,0,0,'stone');
+        post(.075,3.25,'#2f3e52',x,y+.18,z);
+        add(cyl(.26,.18,.38,8),'#ffe596',x,y+3.55,z,0,0,0,false);
+        add(cone(.34,.24,8),'#2f3e52',x,y+3.84,z,0,0,0,false);
+        addObstacle(x,z,.65);
+        compactRootRange(g0,x,y,z,0);
+      }
+      function buildPierBollard(x,y,z){
+        var g0=curRoot.children.length;
+        add(cyl(.24,.28,.55,10),'#46586e',x,y+.27,z,0,0,0,'stone');
+        add(cyl(.30,.24,.10,10),'#d4a644',x,y+.58,z,0,0,0,false);
+        add(smoothTorus(.34,.07,6,12),'#dfc28a',x,y+.08,z,Math.PI*.5,0,0,'rope');
+        compactRootRange(g0,x,y,z,0);
+      }
+      // 1. Timber pier support pilings strictly along the OUTER water edge (+1, dist 4.95) plunging into sapphire harbor water!
+      // Zero pilings inside the inner boardwalk plaza so checkerboard mosaics & Fibonacci plazas stay 100% clean!
+      main.forEach(function(s,i){
+        var f=frame(s);
+        var px=s.x+f.nx*4.95, pz=s.z+f.nz*4.95;
+        if(outerClear(px,pz,3.2)){
+          post(.21,1.62,'#5c3c24',px,-1.85,pz);
+          add(cyl(.24,.24,.10,8),'#3e2818',px,-.20,pz,0,0,0,'timber');
+        }
+        if(i%4===1){
+          var lx=s.x+f.nx*3.85, lz=s.z+f.nz*3.85;
+          if(outerClear(lx,lz,2.4) && mosaicClear(lx,lz,2.8) && clearOfPatSurprise(lx,lz,3.0) && !inPipCorridor(lx,lz)) buildPierLamppost(lx,-.31,lz);
+        }
+        if(i%4===2){
+          var bx=s.x+f.nx*4.25, bz=s.z+f.nz*4.25;
+          if(outerClear(bx,bz,2.4) && mosaicClear(bx,bz,2.8) && clearOfPatSurprise(bx,bz,2.6)) buildPierBollard(bx,-.31,bz);
+        }
+      });
+      // 2. Colorful striped boardwalk stalls & painted pier planters replacing coral reef clusters!
       function reefCluster(kind,x,y,z,i,rs){
         if(inPipCorridor(x,z) || inPatHeroForeground(x,z) || !clearOfPatSurprise(x,z,4.6)) return;
-        var rk=rs||1; organicRock(x,y-.12,z,1.6*rk,.30,1.35*rk,'#6fa7a2','coral');
-        addObstacle(x,z,1.3*rk);
-        if(kind===0){
-          for(var kj=0;kj<4;kj++){ var ka=kj*1.6+i; kitProp('kelp',x+Math.cos(ka)*.82,y+.05,z+Math.sin(ka)*.68,.48+(kj%2)*.12); }
-          variedCoral(3,x+.75,y+.18,z+.42,.72,i+3);
+        if(kind===0 || kind===2){
+          buildPierStall(x,y-.02,z,Math.atan2(cx-x,cz-z),i);
         }else if(kind===1){
-          anemoneRosette(x-.52,y+.24,z+.2,.85,i);
-          anemoneRosette(x+.48,y+.24,z-.22,.74,i+2);
-          tableCoral(x+.05,y+.20,z+.62,.78,i+4);
-          branchTubeCoral(x-.1,y+.20,z-.58,.86,i+1);
-          jewelCoralBlossom(x,y+.28,z,.76,i);
-        }else if(kind===2){
-          tableCoral(x-.32,y+.24,z+.12,1.02,i+1);
-          brainCoral(x+.76,y+.22,z-.38,.78,i+3);
-          jewelCoralBlossom(x+.18,y+.26,z+.46,.74,i+2);
-          patternFanCoral(x-.85,y+.28,z-.65,.96,i*.7);
-          addObstacle(x-.85,z-.65,.95);
-          kitProp('clam',x+.48,y+.20,z+.75,.52);
-        }else if(kind===3){
-          kitProp('clam',x-.38,y+.18,z+.1,.68); orb(.15,'#fff6dc',x-.38,y+.42,z+.1,false);
-          pebble(x+.68,y+.04,z-.28,.24,'#f5b2a0'); pebble(x+.2,y+.04,z+.76,.20,'#fff0d2');
-          starfishPat(x+.75,y+.12,z+.46);
-          branchTubeCoral(x+.2,y+.20,z-.64,.82,i+2);
+          buildPierLamppost(x,y-.02,z);
+          buildPierBollard(x+.95,y-.02,z+.55);
         }else{
-          patternFanCoral(x-.3,y+.28,z,1.08,i*.9);
-          addObstacle(x-.3,z,1.05);
-          brainCoral(x+.68,y+.22,z+.32,.84,i+4);
-          tableCoral(x+.08,y+.22,z-.72,.80,i+2);
-          anemoneRosette(x-.82,y+.24,z+.58,.68,i+3);
-          jewelCoralBlossom(x+.56,y+.26,z-.42,.72,i+1);
+          // Painted harbor wooden crate stack & striped life-ring pier accent
+          var g0=curRoot.children.length;
+          block(.88,.72,.88,'#c88e52',x-.35,y+.36,z,i*.4,'timber');
+          block(.66,.54,.66,'#b27642',x+.38,y+.27,z+.22,i*.7,'timber');
+          block(.52,.44,.52,'#d9a566',x-.12,y+.92,z+.05,i*.3,'timber');
+          add(smoothTorus(.36,.09,8,14),'#e85a5a',x+.68,y+.40,z-.35,0,i*.6,0,false);
+          addObstacle(x,z,1.1);
+          compactRootRange(g0,x,y,z,0);
         }
       }
       // Mid-band (dist 7-9) on the inner side: kelp forests, anemone rosettes, tiered tables & brain/tube coral mounds.
@@ -8160,82 +8237,49 @@
         }
         return ins;
       }
-      function placePatternsRightIslets(camIdx){
+      // Pattern Pier outer harbor details: wooden mooring dolphins, striped channel buoys & painted harbor boats (ZERO coral reef mounds!).
+      function placePatternsHarborMoorings(camIdx){
         var cands=[];
-        for(var wx=bounds.minX-14;wx<=bounds.maxX+24;wx+=1.1) for(var wz=bounds.minZ-14;wz<=bounds.maxZ+24;wz+=1.1){
-          if(inPatShelf(wx,wz) || !outerClear(wx,wz,7.4)) continue;
-          if(patPlaced.some(function(p){ return Math.hypot(p[0]-wx,p[1]-wz)<4.2; })) continue;
-          var nd=camNDCAt(camIdx,wx,-.56,wz);
-          if(nd.x<.56 || nd.x>.94 || nd.y<-.24 || nd.y>.72 || nd.z>1) continue;
+        for(var wx=bounds.minX-14;wx<=bounds.maxX+24;wx+=1.4) for(var wz=bounds.minZ-14;wz<=bounds.maxZ+24;wz+=1.4){
+          if(inPatShelf(wx,wz) || !outerClear(wx,wz,8.2)) continue;
+          if(patPlaced.some(function(p){ return Math.hypot(p[0]-wx,p[1]-wz)<4.8; })) continue;
+          var nd=camNDCAt(camIdx,wx,waterY,wz);
+          if(nd.x<.56 || nd.x>.92 || nd.y<-.24 || nd.y>.68 || nd.z>1) continue;
           cands.push({x:wx,z:wz,nd:nd});
         }
-        [[.76,.42,1.02],[.78,-.08,.94]].forEach(function(tg,ti){
+        [[.76,.42,0],[.80,.02,1],[.74,-.16,2]].forEach(function(tg,ti){
           var best=null;
           cands.forEach(function(c){
-            if(c.nd.x>.86) return;
-            if(patPlaced.some(function(p){ return Math.hypot(p[0]-c.x,p[1]-c.z)<4.4; })) return;
-            if(!camInFrame(c.x,c.z,1.5,1.8,-.64,.50,.94,-.32,.78,camIdx)) return;
+            if(patPlaced.some(function(p){ return Math.hypot(p[0]-c.x,p[1]-c.z)<4.8; })) return;
             var sc=Math.hypot(c.nd.x-tg[0],c.nd.y-tg[1]);
             if(!best || sc<best.sc) best={c:c,sc:sc};
           });
           if(!best) return;
-          var ix=best.c.x, iz=best.c.z, k=tg[2];
+          var ix=best.c.x, iz=best.c.z;
           patPlaced.push([ix,iz]);
-          smoothFoamRing(ix,waterY+.064,iz,2.78*k,2.42*k);
-          surfWaveHalo(ix,waterY+.056,iz,2.70*k,2.35*k,ti);
-          smoothSandbar(ix,waterY-.02,iz,2.45*k,.95*k,2.15*k,'#73b4ab');
-          smoothSandbar(ix,waterY+.32,iz,1.82*k,.46*k,1.60*k,'#efd8a6');
-          tableCoral(ix-.42*k,-.02,iz+.22*k,.92*k,ti*2);
-          brainCoral(ix+.52*k,-.04,iz-.28*k,.86*k,ti*2+4);
-          anemoneRosette(ix+.12*k,-.02,iz+.65*k,.78*k,ti*2+2);
-          branchTubeCoral(ix-.55*k,-.04,iz-.48*k,.80*k,ti*2+3);
-          patternFanCoral(ix+.72*k,.06,iz+.35*k,1.05*k,ti*.9+.4);
-          starfishPat(ix-.08*k,.14,iz-.08*k);
+          smoothFoamRing(ix,waterY+.064,iz,1.75,1.65);
+          if(tg[2]===0 || tg[2]===2){
+            // Bundled timber harbor mooring dolphin pilings wrapped in hemp rope + lantern cap
+            var g0=curRoot.children.length;
+            [[0,0,2.55],[-.34,.22,2.10],[.34,.20,2.20],[0,-.36,2.00]].forEach(function(p){
+              post(.17,p[2],'#5c3d24',ix+p[0],waterY-.55,iz+p[1]);
+            });
+            add(smoothTorus(.52,.07,6,14),'#dfc28a',ix,waterY+.85,iz,Math.PI*.5,0,0,'rope');
+            add(smoothTorus(.50,.07,6,14),'#dfc28a',ix,waterY+1.04,iz,Math.PI*.5,0,0,'rope');
+            orb(.14,'#ffe28a',ix,waterY+2.08,iz,false);
+            compactRootRange(g0,ix,waterY,iz,0);
+          } else {
+            // Striped red-and-cream coastal harbor channel buoy
+            var g1=curRoot.children.length;
+            add(cyl(.65,.78,.42,12),'#e85a5a',ix,waterY+.18,iz,0,0,0,false);
+            add(cyl(.44,.60,.45,12),'#fff7e2',ix,waterY+.62,iz,0,0,0,false);
+            add(cone(.42,.58,10),'#e85a5a',ix,waterY+1.12,iz,0,0,0,false);
+            orb(.14,'#ffd166',ix,waterY+1.52,iz,false);
+            compactRootRange(g1,ix,waterY,iz,0);
+          }
         });
       }
-      placePatternsRightIslets(patFirstDeck ? patFirstDeck.i : activeIdx);
-      // iter20 Minor #6: Fill the right-edge open water (860-1024, 250-420) with a crafted coral-garden shoal islet
-      // (tiered turquoise reef stone, fan coral, tube sponges, pastel anemones, starfish, foam ring).
-      function placePatternsMidRightShoal(camIdx){
-        var best=null;
-        for(var wx=bounds.minX-14;wx<=bounds.maxX+24;wx+=.70) for(var wz=bounds.minZ-14;wz<=bounds.maxZ+24;wz+=.70){
-          if(inPatShelf(wx,wz) || !outerClear(wx,wz,8.0)) continue;
-          if(patPlaced.some(function(p){ return Math.hypot(p[0]-wx,p[1]-wz)<3.6; })) continue;
-          var nd=camNDCAt(camIdx,wx,waterY,wz);
-          if(nd.x<.72 || nd.x>.90 || nd.y<-.22 || nd.y>.14 || nd.z>1) continue;
-          if(!camInFrame(wx,wz,1.25,1.60,waterY,.62,1.01,-.36,.24,camIdx)) continue;
-          var sc=Math.hypot(nd.x-.82,nd.y-(-.05));
-          if(!best || sc<best.sc) best={x:wx,z:wz,sc:sc};
-        }
-        if(!best) return;
-        var ix=best.x, iz=best.z;
-        patPlaced.push([ix,iz]);
-        // Crisp scalloped surf-foam ring + outer wave halo
-        smoothFoamRing(ix,waterY+.064,iz,2.68,2.32);
-        surfWaveHalo(ix,waterY+.056,iz,2.60,2.24,5);
-        // Tiered turquoise reef stone base + flanking coral-stone ledges + sunlit warm sand crown
-        smoothSandbar(ix,waterY-.04,iz,2.38,1.00,2.08,'#4d9292');
-        organicRock(ix+1.00,waterY+.08,iz-.64,.98,.46,.88,'#5ca09e','coral');
-        organicRock(ix-.94,waterY+.06,iz+.58,.92,.40,.84,'#589c9a','coral');
-        smoothSandbar(ix-.06,waterY+.30,iz+.04,1.84,.56,1.60,'#72b4ab');
-        smoothSandbar(ix-.08,waterY+.52,iz+.06,1.22,.26,1.04,'#efd8a6');
-        // Sculpted diverse fan coral, fluted tube sponges, pastel sea-anemones, brain & table coral, starfish & pearl clam
-        patternFanCoral(ix+.18,.08,iz-.34,1.04,.62);
-        branchTubeCoral(ix-.74,.04,iz-.26,.84,1);
-        branchTubeCoral(ix+.70,-.02,iz+.42,.72,3);
-        anemoneRosette(ix-.44,.06,iz+.64,.82,3);
-        anemoneRosette(ix+.20,.06,iz+.72,.66,0);
-        brainCoral(ix+.76,-.02,iz-.08,.72,4);
-        tableCoral(ix-.90,-.04,iz+.12,.76,0);
-        // Bold 5-arm coral-orange starfish crowning the sunlit shoal + companion starfish on the front turquoise terrace
-        for(var st=0;st<5;st++){ var sa=st*Math.PI*2/5+.22; add(cone(.10,.38,4),'#f27f63',ix-.04+Math.cos(sa)*.15,.22,iz+.10+Math.sin(sa)*.15,-Math.sin(sa)*1.45,0,Math.cos(sa)*1.45,false); }
-        starfishPat(ix+.44,.02,iz+.82);
-        kitProp('clam',ix-.18,.08,iz-.64,.50);
-        orb(.12,'#fff5db',ix-.18,.24,iz-.64,false);
-        pebble(ix+.18,.12,iz+.36,.20,'#f5b2a0');
-        pebble(ix-.38,.12,iz-.14,.18,'#fff0d2');
-      }
-      placePatternsMidRightShoal(patFirstDeck ? patFirstDeck.i : activeIdx);
+      placePatternsHarborMoorings(patFirstDeck ? patFirstDeck.i : activeIdx);
       // MIN 11: Sculpted horizon coral sea-stacks with stepped rocky ledges, surf foam rings & vibrant coral/foliage tufts
       // (replaces smooth fallback-like teal blobs at (200-340, 80-165) and (810-1020, 60-210)!)
       var patFrondGeo=palmFrondGeo();
@@ -9357,8 +9401,9 @@
       })();
     }
     function light(){
-      // Colossal Sunlit Mario Party 8 Lighthouse Interior Rotunda & 3D Conical Helical Spiral Staircase.
-      if(view.scene.fog){ view.scene.fog.color.set(view.night?'#233b4e':'#b6e3f0'); }
+      // Colossal Lighthouse Interior Rotunda: cool crisp indoor slate-blue lighting by day,
+      // dark stormy midnight ocean outside + warm cozy amber interior by night!
+      if(view.scene.fog){ view.scene.fog.color.set(view.night?'#08111e':'#8cb6ce'); }
       var lh=sp.lighthouse || {
         cx:cx, cz:cz, rBottom:21.5, rTop:11.0, hTotal:22.0, turns:1.75, theta0:Math.PI*0.5,
         rWallBase:27.3, rWallTop:24.5, hWall:38.0, stairWidth:3.5, treadTopOffset:-0.28, floorY:-0.306,
@@ -14479,23 +14524,31 @@
       var vcz = (id==='light' && sp.lighthouse) ? sp.lighthouse.cz : (bnds.minZ + bnds.maxZ) * 0.5;
       var baseSpan = (id==='light' && sp.lighthouse) ? (sp.lighthouse.rWallBase + 20) : (Math.max(bnds.maxX - bnds.minX, bnds.maxZ - bnds.minZ) * 0.5 + 16);
       var rMid = baseSpan + 30, rFar = baseSpan + 64;
-      var pal = {
+      var isNightVista = !!view.night;
+      var pal = isNightVista ? ({
+        town:     { shore:'#28344c', cliff:'#1d2a42', grass:'#16283e', peak:'#203854', roof:'#4a2c36', wall:'#2b3b54', farBase:'#0e1b30', farTop:'#1b2e4c' },
+        lagoon:   { shore:'#1c343c', cliff:'#132a34', grass:'#123038', peak:'#1a4248', roof:'#4a323c', wall:'#283e48', farBase:'#0c1e2a', farTop:'#173242' },
+        caves:    { shore:'#1a243a', cliff:'#1f2a42', grass:'#283654', peak:'#348096', roof:'#544482', wall:'#307e94', farBase:'#141d32', farTop:'#263656' },
+        patterns: { shore:'#24344c', cliff:'#1a2c44', grass:'#183044', peak:'#22425a', roof:'#524234', wall:'#2b3e56', farBase:'#0e1c32', farTop:'#1c3252' },
+        beach:    { shore:'#263648', cliff:'#1e2c3e', grass:'#142c38', peak:'#1d3d4a', roof:'#4c323a', wall:'#2a3c50', farBase:'#0d1c2e', farTop:'#19304a' },
+        light:    { shore:'#162030', cliff:'#101928', grass:'#0d1724', peak:'#152438', roof:'#38242c', wall:'#202d40', farBase:'#08101c', farTop:'#122034' }
+      }[id] || { shore:'#223044', cliff:'#1a263a', grass:'#142838', peak:'#1f3a4e', roof:'#482e38', wall:'#283a50', farBase:'#0d1a2e', farTop:'#1a2e4a' }) : ({
         town:     { shore:'#ead9b2', cliff:'#b6a88e', grass:'#5ea86e', peak:'#7ec47e', roof:'#d96c52', wall:'#fbf2df', farBase:'#98b8be', farTop:'#c4ded8' },
         lagoon:   { shore:'#dfd6a6', cliff:'#6a9b82', grass:'#4da36c', peak:'#7ac97e', roof:'#d97c62', wall:'#f7ebd2', farBase:'#82b6aa', farTop:'#b6dfd0' },
         caves:    { shore:'#3a4e6e', cliff:'#465a7e', grass:'#5c759e', peak:'#68d6e6', roof:'#9a7ae0', wall:'#64d4e6', farBase:'#3e5274', farTop:'#647ea6' },
         patterns: { shore:'#e8dab8', cliff:'#8fb0a8', grass:'#5ea88a', peak:'#92d2b0', roof:'#e6b652', wall:'#f8f0dc', farBase:'#94bebc', farTop:'#c4e2de' },
         beach:    { shore:'#f2dfae', cliff:'#c8a472', grass:'#58aa68', peak:'#7ec872', roof:'#d87458', wall:'#faf0d6', farBase:'#9ec2be', farTop:'#c8e0da' },
         light:    { shore:'#e2d2aa', cliff:'#96a294', grass:'#569e6a', peak:'#84c482', roof:'#d66c56', wall:'#f8efe0', farBase:'#8eb4b4', farTop:'#c0dcd8' }
-      }[id] || { shore:'#e8dab8', cliff:'#9ea89a', grass:'#5ea86e', peak:'#86c884', roof:'#d87458', wall:'#f8efe0', farBase:'#96b8ba', farTop:'#c2deda' };
+      }[id] || { shore:'#e8dab8', cliff:'#9ea89a', grass:'#5ea86e', peak:'#86c884', roof:'#d87458', wall:'#f8efe0', farBase:'#96b8ba', farTop:'#c2deda' });
       var cShore = new T.Color(pal.shore), cCliff = new T.Color(pal.cliff), cGrass = new T.Color(pal.grass), cPeak = new T.Color(pal.peak);
-      var cFarB = new T.Color(pal.farBase), cFarT = new T.Color(pal.farTop), cSunW = new T.Color('#fff4d4'), cShadC = new T.Color('#6a98b8'), cTmpV = new T.Color();
+      var cFarB = new T.Color(pal.farBase), cFarT = new T.Color(pal.farTop), cSunW = new T.Color(isNightVista ? '#406090' : '#fff4d4'), cShadC = new T.Color(isNightVista ? '#0a1220' : '#6a98b8'), cTmpV = new T.Color();
       var sunV = new T.Vector3(0.45, 0.72, 0.52).normalize();
       var vMat = new T.MeshBasicMaterial({ vertexColors: true });
       var vRoofMat = new T.MeshLambertMaterial({ color: pal.roof });
       var vWallMat = new T.MeshLambertMaterial({ color: pal.wall });
-      var vPalmMat = new T.MeshLambertMaterial({ color: '#4ea862' });
-      var vTrunkMat = new T.MeshLambertMaterial({ color: '#9a7248' });
-      var vFoamMat = new T.MeshBasicMaterial({ color: '#dffcf9', side: T.DoubleSide });
+      var vPalmMat = new T.MeshLambertMaterial({ color: isNightVista ? '#1a3c3c' : '#4ea862' });
+      var vTrunkMat = new T.MeshLambertMaterial({ color: isNightVista ? '#3a2d24' : '#9a7248' });
+      var vFoamMat = new T.MeshBasicMaterial({ color: isNightVista ? '#3a6884' : '#dffcf9', side: T.DoubleSide });
       function makeSculptedLandmass(w, h, d, seed, isFar){
         var segR = isFar ? 18 : 22, segH = isFar ? 7 : 9;
         var pos = [], cols = [], idx = [];
@@ -14545,8 +14598,67 @@
         g.setIndex(idx); g.computeVertexNormals();
         return g;
       }
+      var vStoneMat = new T.MeshLambertMaterial({ color: isNightVista ? '#2e3848' : '#9c9684' });
+      var vTimberMat = new T.MeshLambertMaterial({ color: isNightVista ? '#2c2220' : '#6b4730' });
+      var vWinMat = isNightVista ? new T.MeshBasicMaterial({ color: '#ffd478' }) : new T.MeshLambertMaterial({ color: '#396478' });
+      var vGoldMat = new T.MeshLambertMaterial({ color: isNightVista ? '#ffcf66' : '#e8bf5a' });
       var houseBoxGeo = new T.BoxGeometry(1, 1, 1), roofPyrGeo = new T.ConeGeometry(0.82, 0.72, 4);
       var palmCrownGeo = new T.ConeGeometry(1.1, 0.65, 7), trunkGeo = new T.CylinderGeometry(0.10, 0.16, 1.8, 6);
+      var cypGeo = new T.SphereGeometry(0.55, 8, 6);
+      function addVistaCottage(vx0, vy0, vz0, rotY, sc){
+        var cg = new T.Group(); cg.position.set(vx0, vy0, vz0); cg.rotation.y = rotY; cg.scale.setScalar(sc || 1);
+        // Grounded stone plinth foundation
+        var pl = new T.Mesh(houseBoxGeo, vStoneMat); pl.scale.set(2.2, 0.45, 1.9); pl.position.y = 0.16; cg.add(pl);
+        // Main stucco cottage body + recessed timber door & shuttered coastal windows
+        var bd = new T.Mesh(houseBoxGeo, vWallMat); bd.scale.set(1.95, 1.45, 1.65); bd.position.y = 1.08; cg.add(bd);
+        var dr = new T.Mesh(houseBoxGeo, vTimberMat); dr.scale.set(0.42, 0.72, 0.12); dr.position.set(0, 0.74, 0.80); cg.add(dr);
+        [-0.58, 0.58].forEach(function(wx){
+          var wn = new T.Mesh(houseBoxGeo, vWinMat); wn.scale.set(0.32, 0.40, 0.10); wn.position.set(wx, 1.18, 0.80); cg.add(wn);
+          var sl = new T.Mesh(houseBoxGeo, vStoneMat); sl.scale.set(0.40, 0.08, 0.16); sl.position.set(wx, 0.96, 0.82); cg.add(sl);
+        });
+        // Timber eave band + pitched gable roof + brick chimney
+        var ev = new T.Mesh(houseBoxGeo, vTimberMat); ev.scale.set(2.15, 0.14, 1.88); ev.position.y = 1.84; cg.add(ev);
+        var rf = new T.Mesh(roofPyrGeo, vRoofMat); rf.scale.set(2.10, 1.35, 1.88); rf.position.y = 2.34; rf.rotation.y = Math.PI * 0.25; cg.add(rf);
+        var ch = new T.Mesh(houseBoxGeo, vStoneMat); ch.scale.set(0.32, 0.85, 0.32); ch.position.set(-0.55, 2.52, -0.35); cg.add(ch);
+        // Flanking Mediterranean cypress shrubs
+        [-1.35, 1.35].forEach(function(tx, ti){
+          var cy = new T.Mesh(cypGeo, vPalmMat); cy.scale.set(0.75, 1.45 + ti * 0.25, 0.75); cy.position.set(tx, 0.82, 0.15); cg.add(cy);
+        });
+        vGrp.add(cg);
+      }
+      function addVistaPagoda(vx0, vy0, vz0, rotY, sc){
+        var pg = new T.Group(); pg.position.set(vx0, vy0, vz0); pg.rotation.y = rotY; pg.scale.setScalar(sc || 1);
+        // Stepped coastal stone terrace plinth
+        var p1 = new T.Mesh(houseBoxGeo, vStoneMat); p1.scale.set(2.8, 0.38, 2.8); p1.position.y = 0.14; pg.add(p1);
+        var p2 = new T.Mesh(houseBoxGeo, vWallMat); p2.scale.set(2.35, 0.22, 2.35); p2.position.y = 0.42; pg.add(p2);
+        // Ground-floor sanctuary walls + dark timber corner columns & recessed doorway/windows
+        var w1 = new T.Mesh(houseBoxGeo, vWallMat); w1.scale.set(1.85, 1.32, 1.85); w1.position.y = 1.16; pg.add(w1);
+        [-0.92, 0.92].forEach(function(px){ [-0.92, 0.92].forEach(function(pz){
+          var col = new T.Mesh(houseBoxGeo, vTimberMat); col.scale.set(0.18, 1.36, 0.18); col.position.set(px, 1.18, pz); pg.add(col);
+        }); });
+        [0, Math.PI * 0.5, Math.PI, -Math.PI * 0.5].forEach(function(fa){
+          var op = new T.Mesh(houseBoxGeo, vWinMat); op.scale.set(0.56, 0.76, 0.12);
+          op.position.set(Math.sin(fa) * 0.92, 1.02, Math.cos(fa) * 0.92); op.rotation.y = fa; pg.add(op);
+        });
+        // Lower timber cornice & broad pagoda eave roof
+        var e1 = new T.Mesh(houseBoxGeo, vTimberMat); e1.scale.set(2.55, 0.14, 2.55); e1.position.y = 1.86; pg.add(e1);
+        var r1 = new T.Mesh(roofPyrGeo, vRoofMat); r1.scale.set(2.65, 1.05, 2.65); r1.position.y = 2.26; r1.rotation.y = Math.PI * 0.25; pg.add(r1);
+        // Connected upper lantern tier (zero floating gap!) with timber rail & windows
+        var w2 = new T.Mesh(houseBoxGeo, vWallMat); w2.scale.set(1.22, 0.92, 1.22); w2.position.y = 2.76; pg.add(w2);
+        var b2 = new T.Mesh(houseBoxGeo, vTimberMat); b2.scale.set(1.48, 0.14, 1.48); b2.position.y = 2.58; pg.add(b2);
+        [0, Math.PI * 0.5, Math.PI, -Math.PI * 0.5].forEach(function(fa){
+          var w2w = new T.Mesh(houseBoxGeo, vWinMat); w2w.scale.set(0.44, 0.42, 0.10);
+          w2w.position.set(Math.sin(fa) * 0.60, 2.86, Math.cos(fa) * 0.60); w2w.rotation.y = fa; pg.add(w2w);
+        });
+        // Upper pagoda roof + golden spire finial
+        var r2 = new T.Mesh(roofPyrGeo, vRoofMat); r2.scale.set(1.88, 0.96, 1.88); r2.position.y = 3.52; r2.rotation.y = Math.PI * 0.25; pg.add(r2);
+        var fn = new T.Mesh(trunkGeo, vGoldMat); fn.scale.set(0.45, 0.42, 0.45); fn.position.y = 4.18; pg.add(fn);
+        // Flanking grove foliage tufts anchoring the pavilion to the hill crest
+        [-1.85, 1.75].forEach(function(tx, ti){
+          var lf = new T.Mesh(cypGeo, vPalmMat); lf.scale.set(1.25, 0.92 + ti * 0.22, 1.15); lf.position.set(tx, 0.55, ti ? -0.4 : 0.45); pg.add(lf);
+        });
+        vGrp.add(pg);
+      }
       for(var i=0; i<16; i++){
         var ang = i * Math.PI * 2 / 16 + 0.15;
         var dist = rMid + (i % 3) * 8;
@@ -14560,11 +14672,8 @@
         /* Soft natural shoreline collar baked in landmass vertices; no harsh white ring */
         var topY = -1.35 + h * 0.72;
         if((id === 'town' || id === 'light') && i % 2 === 0){
-          for(var hi = 0; hi < 2; hi++){
-            var hx = vx + (hi ? 1.8 : -1.5), hz = vz + (hi ? -1.1 : 0.9), hh = 1.6 + hi * 0.5;
-            var hb = new T.Mesh(houseBoxGeo, vWallMat); hb.scale.set(1.7, hh, 1.5); hb.position.set(hx, topY + hh * 0.42, hz); hb.rotation.y = ang + hi; vGrp.add(hb);
-            var hr = new T.Mesh(roofPyrGeo, vRoofMat); hr.scale.set(1.75, 1.4, 1.55); hr.position.set(hx, topY + hh * 0.92 + 0.35, hz); hr.rotation.y = ang + hi + Math.PI * 0.25; vGrp.add(hr);
-          }
+          addVistaCottage(vx - 1.4, topY - 0.12, vz + 0.8, ang + 0.3, 0.92);
+          addVistaCottage(vx + 1.9, topY - 0.18, vz - 1.0, ang + 1.1, 0.78);
         } else if(id === 'beach' && i % 2 === 0){
           for(var pi = 0; pi < 2; pi++){
             var px2 = vx + (pi ? 1.6 : -1.4), pz2 = vz + (pi ? 0.8 : -0.9);
@@ -14572,9 +14681,7 @@
             var cr = new T.Mesh(palmCrownGeo, vPalmMat); cr.position.set(px2 + (pi ? 0.25 : -0.22), topY + 1.85, pz2); vGrp.add(cr);
           }
         } else if(id === 'lagoon' && i % 3 === 0){
-          var pb = new T.Mesh(houseBoxGeo, vWallMat); pb.scale.set(1.8, 1.5, 1.8); pb.position.set(vx, topY + 0.65, vz); pb.rotation.y = ang; vGrp.add(pb);
-          var pr1 = new T.Mesh(roofPyrGeo, vRoofMat); pr1.scale.set(2.4, 1.1, 2.4); pr1.position.set(vx, topY + 1.55, vz); pr1.rotation.y = ang + Math.PI * 0.25; vGrp.add(pr1);
-          var pr2 = new T.Mesh(roofPyrGeo, vRoofMat); pr2.scale.set(1.6, 1.1, 1.6); pr2.position.set(vx, topY + 2.35, vz); pr2.rotation.y = ang + Math.PI * 0.25; vGrp.add(pr2);
+          addVistaPagoda(vx, topY - 0.18, vz, ang, 0.88);
         }
       }
       for(var j=0; j<14; j++){
@@ -14604,7 +14711,8 @@
         rInner:cloudBaseR, rOuter:cloudBaseR+(id==='light'?24:20),
         yMin:id==='light'?11:6.0, yMax:id==='light'?28:11.2,
         count:id==='light'?22:32,
-        night:!!view.night
+        night:!!view.night,
+        storm:id==='light' && !!view.night
       });
     }
     if(view.scene.fog){
@@ -14635,16 +14743,16 @@
     var o = opts || {}, cxC = o.cx || 0, czC = o.cz || 0,
         rIn = o.rInner || 54, rOut = o.rOuter || (rIn + 20),
         yMin = o.yMin != null ? o.yMin : 6.0, yMax = o.yMax != null ? o.yMax : 11.2,
-        count = o.count || 44, night = !!o.night;
+        count = o.count || 44, night = !!o.night, storm = !!o.storm;
     var grp = new T.Group(); grp.name = 'mp8-horizon-clouds';
     // Pre-merge the 8-lobe sculpted MP8 cumulus cloud into ONE shared BufferGeometry and render all
     // clouds via 2 InstancedMeshes (near + far) -> 2 draw calls instead of 256 per outdoor board!
     var baseSphere = new T.SphereGeometry(1, 10, 7);
     var bPos = baseSphere.attributes.position, bIdx = baseSphere.index;
-    var cSun = new T.Color(night ? '#d6e4f8' : '#fffcf0'),
-        cTop = new T.Color(night ? '#c2d6ee' : '#fffdf6'),
-        cMid = new T.Color(night ? '#8ea8cb' : '#f4f8fe'),
-        cBot = new T.Color(night ? '#4e6990' : '#8cb2dc'),
+    var cSun = new T.Color(storm ? '#22344c' : night ? '#486894' : '#fffcf0'),
+        cTop = new T.Color(storm ? '#1b2a40' : night ? '#3c5882' : '#fffdf6'),
+        cMid = new T.Color(storm ? '#131e30' : night ? '#273d60' : '#f4f8fe'),
+        cBot = new T.Color(storm ? '#0a1220' : night ? '#15243e' : '#8cb2dc'),
         cTmp = new T.Color();
     var lobes = [
       [ 0.00,  0.58,  0.00,  2.55, 1.85, 1.95],
@@ -14685,7 +14793,7 @@
     if(mIdx.length) cloudGeo.setIndex(mIdx);
     cloudGeo.computeBoundingSphere();
     var matNear = new T.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, fog: false });
-    var matFar  = new T.MeshBasicMaterial({ color: night ? '#b4cae4' : '#f4f9fe', vertexColors: true, fog: false });
+    var matFar  = new T.MeshBasicMaterial({ color: storm ? '#142032' : night ? '#2a4064' : '#f4f9fe', vertexColors: true, fog: false });
     var nearMats = [], farMats = [], dummy = new T.Object3D();
     for(var i = 0; i < count; i++){
       var farLayer = (i % 2 === 1);

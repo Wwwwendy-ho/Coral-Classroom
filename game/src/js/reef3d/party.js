@@ -347,8 +347,7 @@
   /* ---- minigames: a short game after each turn, and the minigame corner. No timers or scores in her mode. ---- */
   var REEF_GAMES = [
     { id: 'match', e: '🃏', name: 'Card Match', how: 'Flip two cards to find a pair.' },
-    { id: 'count', e: '🫧', name: 'Bubble Numbers', how: 'Pop every bubble with the number!' },
-    { id: 'odd', e: '🐠', name: 'Odd Fish Out', how: 'Tap the fish that is different.' }
+    { id: 'odd', e: '🐠', name: 'Odd Fish Out', how: 'Tap the sea friend that is different.' }
   ];
   function reef3dMinigame(view, id, practice, done){
     reefGamesFor(function(games){ reef3dMinigameOpen(view, games, id, practice, done); });
@@ -785,8 +784,8 @@
     function cleanup(){ window.removeEventListener('resize', resize); cancelAnimationFrame(frame); }
     cleanup.layout = layout; return cleanup;
   }
-  // Treasure map: select a marker to identify a place, then swim there.
-  function reef3dMap(view, fromZoom){
+  // Treasure map: fast-travel within this island, or sail from the Harbor Dock to other islands.
+  function reef3dMap(view, fromZoom, initialTab){
     var sp = view.spaces, minX = -8, maxX = 8, minZ = 0, maxZ = 2;
     sp.forEach(function(s){ minX = Math.min(minX, s.x - 2); maxX = Math.max(maxX, s.x + 2); minZ = Math.min(minZ, s.z - 2); maxZ = Math.max(maxZ, s.z + 2); });
     var W = 300, H = sp.loop ? Math.max(340, Math.min(540, (maxZ - minZ) / (maxX - minX) * 300)) : Math.max(420, (maxZ - minZ) * 13);
@@ -794,15 +793,16 @@
     function py(s){ return ((maxZ - s.z) / (maxZ - minZ)) * (H - 60) + 30; }
     var d = reef3dPathLines(sp).map(function(ln){ return 'M' + ln.map(function(s){ return px(s).toFixed(1) + ' ' + py(s).toFixed(1); }).join('L'); }).join(' ');
     var dots = sp.map(function(s){
-      if(s.kind === 'plain' || s.kind === 'start') return '<circle cx="'+px(s).toFixed(1)+'" cy="'+py(s).toFixed(1)+'" r="4" fill="#a8814f"/>';
+      if(s.kind === 'plain') return '<circle cx="'+px(s).toFixed(1)+'" cy="'+py(s).toFixed(1)+'" r="4" fill="#a8814f"/>';
       if(s.kind === 'surprise') return '<text x="'+px(s).toFixed(1)+'" y="'+(py(s) + 5).toFixed(1)+'" text-anchor="middle" font-size="14" fill="#2f8f95">✦</text>';
       return '';
     }).join('');
-    var spots = sp.filter(function(s){ return s.label; }).map(function(s){
+    var spots = sp.filter(function(s){ return s.label || s.i === 0; }).map(function(s){
       var x = px(s), y = py(s);
-      var name = s.kind === 'deck' ? s.item.d.name : s.kind === 'treasure' ? (view.region ? 'Treasure cache' : 'Aquarium') : (view.region ? 'Bonus bottle' : 'Story Bottle');
-      var em = s.kind === 'deck' ? s.item.d.emoji : s.kind === 'treasure' ? '🐠' : '🍾';
-      return '<button type="button" class="r3-map-spot'+(s.kind === 'deck' ? ' ' + s.item.state : '')+'" data-r3-select="'+s.i+'" data-map-x="'+(x / W)+'" data-map-y="'+(y / H)+'" style="left:'+(x / W * 100).toFixed(1)+'%;top:'+y.toFixed(0)+'px" aria-label="Select '+esc(name)+'" aria-pressed="false">' +
+      var isDock = s.i === 0;
+      var name = isDock ? 'Harbor Dock (Sail)' : s.kind === 'deck' ? s.item.d.name : s.kind === 'treasure' ? (view.region ? 'Treasure cache' : 'Aquarium') : (view.region ? 'Bonus bottle' : 'Story Bottle');
+      var em = isDock ? '⚓' : s.kind === 'deck' ? s.item.d.emoji : s.kind === 'treasure' ? '🐠' : '🍾';
+      return '<button type="button" class="r3-map-spot'+(isDock ? ' ready' : s.kind === 'deck' ? ' ' + s.item.state : '')+'" data-r3-select="'+s.i+'" data-map-x="'+(x / W)+'" data-map-y="'+(y / H)+'" style="left:'+(x / W * 100).toFixed(1)+'%;top:'+y.toFixed(0)+'px" aria-label="Select '+esc(name)+'" aria-pressed="false">' +
         '<span class="r3-map-em" aria-hidden="true">'+em+'</span></button>';
     }).join('');
     var me = sp[view.at];
@@ -811,13 +811,19 @@
     var sea = reefCourseOn() || !!view.region;   // the sea chart also links back from each region
     var seaId = view.region ? ({ patterns:'reef', captain:'deck' }[view.region.id] || view.region.id) : 'cove';
     var mapName = view.region ? view.region.name : 'Coral Cove';
-    ov.innerHTML = '<div class="r3-map-card"><div class="r3-map-head"><b>'+esc(mapName)+' map</b><button type="button" class="r3-map-close" data-r3-close aria-label="Close the map">'+ccIcon('close')+'</button></div>' +
-      (sea ? '<div class="r3-map-tabs" role="tablist"><button type="button" role="tab" class="r3-map-tab on" aria-selected="true" data-sea-tab="cove">'+esc(mapName)+'</button><button type="button" role="tab" class="r3-map-tab" aria-selected="false" data-sea-tab="sea">The sea</button></div>' : '') +
+    var atDock = (view.at === 0);
+    ov.innerHTML = '<div class="r3-map-card"><div class="r3-map-head"><b>'+esc(mapName)+'</b><button type="button" class="r3-map-close" data-r3-close aria-label="Close the map">'+ccIcon('close')+'</button></div>' +
+      (sea ? '<div class="r3-map-tabs" role="tablist"><button type="button" role="tab" class="r3-map-tab on" aria-selected="true" data-sea-tab="cove">This island</button><button type="button" role="tab" class="r3-map-tab" aria-selected="false" data-sea-tab="sea">⚓ Sail (' + (atDock ? 'At Dock' : '8 islands') + ')</button></div>' : '') +
       '<div class="r3-map-cove" role="tabpanel">' +
-      '<p class="r3-map-hint">Choose a place, then swim there.</p>' + reef3dVoyageHTML(view) +
-      '<div class="r3-map-info" aria-live="polite">Choose a place on the map.</div>' +
+      '<div class="r3-map-info" aria-live="polite">' +
+        (atDock && sea ? '<b>⚓ At the Harbor Dock!</b><button type="button" class="r3-btn main" data-sea-tab="sea">Sail to another island →</button>'
+          : 'Tap any stop to fast-travel here, or head to <b>⚓ Harbor Dock</b> to sail away.') +
+      '</div>' +
       '<div class="r3-map-board" style="height:'+H+'px"><svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true">' +
-        '<path d="'+d+'" fill="none" stroke="#b5452f" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>' + dots + '</svg>' + spots +
+        '<defs><radialGradient id="coveMapBg" cx="50%" cy="48%" r="62%"><stop offset="0%" stop-color="#48c6d2"/><stop offset="58%" stop-color="#1d8da8"/><stop offset="100%" stop-color="#135e7c"/></radialGradient></defs>' +
+        '<rect width="'+W+'" height="'+H+'" rx="14" fill="url(#coveMapBg)"/>' +
+        '<path d="'+d+'" fill="none" stroke="rgba(255,244,210,.32)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<path d="'+d+'" fill="none" stroke="#ffe49e" stroke-width="3" stroke-dasharray="3 8" stroke-linecap="round"/>' + dots + '</svg>' + spots +
         '<span class="r3-map-me" style="left:'+(px(me) / W * 100).toFixed(1)+'%;top:'+py(me).toFixed(0)+'px" aria-hidden="true">'+reefGuideMini(view.night)+'</span>' +
       '</div></div>' + (sea ? reefSeaHTML(view) : '') + '</div>';
     var cleanupMap = function(){};
@@ -838,11 +844,17 @@
       var card = ov.querySelector('.r3-map-card'); if(card) card.scrollTop = 0;
     }
     function selectPlace(i){
-      var s = sp.find(function(place){ return place.i === i && place.label; }); if(!s) return;
-      var name = s.kind === 'deck' ? s.item.d.name : s.kind === 'treasure' ? (view.region ? 'Treasure cache' : 'Aquarium') : (view.region ? 'Bonus bottle' : 'Story Bottle');
+      var s = sp.find(function(place){ return place.i === i && (place.label || place.i === 0); }); if(!s) return;
+      var isDock = s.i === 0;
+      var name = isDock ? 'Harbor Dock' : s.kind === 'deck' ? s.item.d.name : s.kind === 'treasure' ? (view.region ? 'Treasure cache' : 'Aquarium') : (view.region ? 'Bonus bottle' : 'Story Bottle');
       ov.querySelectorAll('[data-r3-select]').forEach(function(b){ var picked = +b.dataset.r3Select === i; b.classList.toggle('picked', picked); b.setAttribute('aria-pressed', String(picked)); });
-      ov.querySelector('.r3-map-info').innerHTML = '<b>'+esc(name)+'</b><button type="button" class="r3-btn main" data-r3-go="'+i+'">Swim to '+esc(name)+'</button>';
-      ov.querySelector('[data-r3-go]').focus();
+      if(isDock && view.at === 0 && sea){
+        ov.querySelector('.r3-map-info').innerHTML = '<b>⚓ Harbor Dock</b><button type="button" class="r3-btn main" data-sea-tab="sea">Sail to another island →</button>';
+      } else {
+        ov.querySelector('.r3-map-info').innerHTML = '<b>'+esc(name)+'</b><button type="button" class="r3-btn main" data-r3-go="'+i+'">'+(isDock ? 'Go to ⚓ Dock' : 'Swim to '+esc(name))+'</button>';
+      }
+      var goBtn = ov.querySelector('[data-r3-go], [data-sea-tab="sea"]');
+      if(goBtn) goBtn.focus();
     }
     ov.addEventListener('click', function(e){
       var go = e.target.closest('[data-r3-go]');
@@ -861,7 +873,10 @@
       var current = REEF_REGIONS.find(function(r){ return r.id === seaId; }), marker = ov.querySelector('.r3-sea-me');
       if(current && marker){ marker.style.left = (current.x / 300 * 100).toFixed(1) + '%'; marker.style.top = ((current.y - 30) / 390 * 100).toFixed(1) + '%'; }
     }
-    var meEl = ov.querySelector('.r3-map-me'); if(meEl) meEl.scrollIntoView({ block: 'center' });
+    if(initialTab === 'sea' && sea) tab('sea');
+    else {
+      var meEl = ov.querySelector('.r3-map-me'); if(meEl) meEl.scrollIntoView({ block: 'center' });
+    }
     ov.querySelector('[data-r3-close]').focus();
   }
 
@@ -1036,23 +1051,39 @@
         try { Sound.bubbles(3); } catch(err){}
         return reef3dEmote(view, 'giggle');
       }
-      // A resident's exact mesh hit takes priority over the companion's generous
-      // nearby-tap area, which can overlap a person when the player walks up.
-      var personHit = ray.intersectObjects(view.hitables, true).find(function(h){ return h.object.userData.regionPerson != null; });
-      if(personHit) return regionPeopleApproach(view, personHit.object.userData.regionPerson);
-      // the crab or a school of fish near the tap reacts; otherwise the tap moves Shelly as before
+      // Single raycast pass: prioritize Harbor Dock boat & direct tile faces over overlapping "?" blocks,
+      // decorative props, swimming fish, or Kiko's nearby aura so nothing ever blocks tapping a tile!
+      var allHits = ray.intersectObjects(view.hitables, true);
+      var dockHit = allHits.find(function(h){ return h.object.userData.isDockBoat; });
+      if(dockHit){
+        if(view.at === 0) return reef3dMap(view, false, 'sea');
+        return reef3dGoTo(view, 0);
+      }
+      var tileHit = allHits.find(function(h){ return h.object.userData.isTileFace && h.object.userData.space != null && h.object.userData.space !== view.at; });
+      var sameDockHit = view.at === 0 && allHits.find(function(h){ return h.object.userData.isTileFace && h.object.userData.space === 0; });
+      var personHit = allHits.find(function(h){ return h.object.userData.regionPerson != null; });
+      if(personHit && (!tileHit || personHit.distance < tileHit.distance)) return regionPeopleApproach(view, personHit.object.userData.regionPerson);
+      if(tileHit) return reef3dGoTo(view, tileHit.object.userData.space);
+      if(sameDockHit) return reef3dMap(view, false, 'sea');
+      // Direct tap on a "?" block or space prop (when no different tile disc lies behind it)
+      var propHit = allHits.find(function(h){ return h.object.userData.space != null && h.object.userData.space !== view.at; });
+      if(propHit) return reef3dGoTo(view, propHit.object.userData.space);
+      // Otherwise: Kiko or a nearby school of fish reacts; or fall back to the nearest reachable board tile
       if(view.crab && !view.leaving && !view.crab.userData.entering &&
-         (ray.intersectObject(view.crab, true).length || reef3dTapDist(view, view.crab.position.clone().setY(.45), e, rc) < 60)) return reef3dCrabTap(view);
-      var near = null, nd = 70;
+         (ray.intersectObject(view.crab, true).length || reef3dTapDist(view, view.crab.position.clone().setY(.45), e, rc) < 46)) return reef3dCrabTap(view);
+      var near = null, nd = 54;
       view.schools.forEach(function(sc){ sc.fish.forEach(function(f){ var d = reef3dTapDist(view, f.position, e, rc); if(d < nd){ nd = d; near = sc; } }); });
       if(near) return reef3dScatter(view, near);
-      var hit = ray.intersectObjects(view.hitables, true).find(function(h){ return h.object.userData.regionPerson != null || h.object.userData.space != null; });
-      if(hit && hit.object.userData.regionPerson != null) return regionPeopleApproach(view, hit.object.userData.regionPerson);
-      if(hit) return reef3dGoTo(view, hit.object.userData.space);
-      // otherwise: the board space nearest to where the tap meets the sand (tile edges, bevels)
+      var anyTile = allHits.find(function(h){ return h.object.userData.space != null; });
+      if(anyTile && anyTile.object.userData.space !== view.at) return reef3dGoTo(view, anyTile.object.userData.space);
+      // Ground-plane fallback: pick the nearest tile (preferring a tile Shelly isn't already standing on)
       var p = new THREE.Vector3(); if(!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -.3), p)) return;
-      var best = null, bd = 2.2;
-      view.spaces.forEach(function(s){ var d = Math.hypot(s.x - p.x, s.z - p.z); if(d < bd){ bd = d; best = s; } });
+      var best = null, bd = 2.4;
+      view.spaces.forEach(function(s){
+        if(s.i === view.at) return;
+        var d = Math.hypot(s.x - p.x, s.z - p.z);
+        if(d < bd){ bd = d; best = s; }
+      });
       if(best) reef3dGoTo(view, best.i);
     });
     view.wrap.querySelector('.r3-labels').addEventListener('click', function(e){

@@ -38,7 +38,7 @@
       { at:'.r3-mapbtn', say:'Echo Caves is open on the treasure map. Hear tricky Korean sounds apart, then say them like the voice.' }
     ] },
     { id:'pattern-reef', date:'2026-11-05', need:'course', steps:[
-      { at:'.r3-mapbtn', say:'Pattern Reef is open on the treasure map. Learn Korean sentence patterns one at a time.' }
+      { at:'.r3-mapbtn', say:'Pattern Pier is open on the treasure map. Learn Korean sentence patterns one at a time.' }
     ] },
     { id:'bottle-beach', date:'2026-11-05', need:'course', steps:[
       { at:'.r3-mapbtn', say:'Bottle Beach is open on the treasure map. Write back to your friend Jisu in Korean.' }

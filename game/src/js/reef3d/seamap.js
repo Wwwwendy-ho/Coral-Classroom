@@ -16,8 +16,8 @@
       about:'The sounds you mix up, the sound rules of Korean, and shadowing the voice with your pitch shown beside it.' },
     { id:'town', say:'Harbor Town, for conversation.', name:'Harbor Town', teaches:'Conversation', x:52, y:252, open:true, go:'openTown', icon:'talk',
       about:'Townsfolk for each part of your trip: a cafe, a taxi, a shop, the hotel and a new friend. Listen, then answer in Korean.' },
-    { id:'reef', say:'Pattern Reef, for grammar.', name:'Pattern Reef', teaches:'Grammar', x:248, y:252, open:true, go:'openPatterns', icon:'sentence',
-      about:'One sentence pattern at a time: build it, break it and rebuild it.' },
+    { id:'reef', say:'Pattern Pier, for grammar.', name:'Pattern Pier', teaches:'Grammar', x:248, y:252, open:true, go:'openPatterns', icon:'sentence',
+      about:'A painted wooden pier over harbor water. Build Korean sentence patterns one piece at a time.' },
     { id:'beach', say:'Bottle Beach, for writing.', name:'Bottle Beach', teaches:'Writing', x:92, y:340, open:true, go:'openBeach', icon:'bottle',
       about:'Messages in bottles, a travel journal, and a pen-pal who writes back.' },
     { id:'light', say:'The Lighthouse, for culture and real life.', name:'The Lighthouse', teaches:'Culture and real life', x:210, y:340, open:true, go:'openLight', icon:'lighthouse', openAs:'the Lighthouse',
@@ -57,28 +57,48 @@
     }).join('') + '</div>';
   }
   function reefSeaHTML(view){
-    var W = 300, H = 390, c = REEF_REGIONS[0];
+    var W = 320, H = 410, c = REEF_REGIONS[0];
+    var sx = function(x){ return x * (W / 300); }, sy = function(y){ return y * (H / 390); };
     var here = view.region ? ({ patterns:'reef', captain:'deck' }[view.region.id] || view.region.id) : 'cove';
     var focus = reefSeaFocus(), recReg = focus && focus.recommended ? ({ patterns:'reef' }[focus.recommended] || focus.recommended) : null;
+    var defs = '<defs>' +
+      '<radialGradient id="seaOcean" cx="50%" cy="46%" r="65%"><stop offset="0%" stop-color="#3bc0cf"/><stop offset="52%" stop-color="#1b8ea8"/><stop offset="100%" stop-color="#115d7a"/></radialGradient>' +
+      '<radialGradient id="seaShoal" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#8ff3eb" stop-opacity=".72"/><stop offset="62%" stop-color="#58d7dc" stop-opacity=".35"/><stop offset="100%" stop-color="#58d7dc" stop-opacity="0"/></radialGradient>' +
+      '<linearGradient id="seaSand" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#fff4d2"/><stop offset="100%" stop-color="#e4c283"/></linearGradient>' +
+      '</defs>';
+    // Illustrated ocean canvas + subtle nautical rhumb lines & bathymetry rings
+    var ocean = '<rect width="' + W + '" height="' + H + '" fill="url(#seaOcean)"/>' +
+      '<circle cx="' + sx(c.x).toFixed(1) + '" cy="' + sy(c.y).toFixed(1) + '" r="88" fill="none" stroke="rgba(255,255,255,.11)" stroke-width="1"/>' +
+      '<circle cx="' + sx(c.x).toFixed(1) + '" cy="' + sy(c.y).toFixed(1) + '" r="148" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="1" stroke-dasharray="4 6"/>' +
+      '<path d="M0 ' + sy(c.y).toFixed(0) + 'H' + W + 'M' + sx(c.x).toFixed(0) + ' 0V' + H + '" stroke="rgba(255,255,255,.08)" stroke-width="1"/>';
     var routes = REEF_REGIONS.slice(1).map(function(r){
-      var mx = (c.x + r.x) / 2 + (r.y - c.y) * .18, my = (c.y + r.y) / 2 - (r.x - c.x) * .18;   // a gentle curve, not a ruler line
-      return '<path d="M' + c.x + ' ' + c.y + 'Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + r.x + ' ' + r.y + '" fill="none" stroke="#b5452f" stroke-width="2.4" stroke-dasharray="2 8" stroke-linecap="round" opacity=".75"/>';
+      var cx0 = sx(c.x), cy0 = sy(c.y), rx = sx(r.x), ry = sy(r.y);
+      var mx = (cx0 + rx) / 2 + (ry - cy0) * .16, my = (cy0 + ry) / 2 - (rx - cx0) * .16;
+      return '<path d="M' + cx0.toFixed(1) + ' ' + cy0.toFixed(1) + 'Q' + mx.toFixed(1) + ' ' + my.toFixed(1) + ' ' + rx.toFixed(1) + ' ' + ry.toFixed(1) + '" fill="none" stroke="rgba(255,244,210,.55)" stroke-width="2.2" stroke-dasharray="2 7" stroke-linecap="round"/>';
     }).join('');
     var isles = REEF_REGIONS.map(function(r){
-      return '<g transform="translate(' + r.x + ' ' + (r.y - 4) + ')"><ellipse cx="0" cy="14" rx="34" ry="13" fill="#e9d29c" stroke="#a8814f" stroke-width="1.6"/>' +
-        '<ellipse cx="0" cy="16" rx="42" ry="17" fill="none" stroke="#7fbdb8" stroke-width="1.4" opacity=".7"/>' + SEA_ART[r.id] + '</g>';
+      var rx = sx(r.x), ry = sy(r.y) - 4;
+      var isHere = r.id === here;
+      return '<g transform="translate(' + rx.toFixed(1) + ' ' + ry.toFixed(1) + ')">' +
+        '<ellipse cx="0" cy="12" rx="46" ry="22" fill="url(#seaShoal)"/>' +
+        (isHere ? '<ellipse cx="0" cy="12" rx="39" ry="17" fill="none" stroke="#ffe17d" stroke-width="2.4" stroke-dasharray="4 3"/>' : '') +
+        '<ellipse cx="0" cy="13" rx="31" ry="12" fill="url(#seaSand)" stroke="#b38448" stroke-width="1.4"/>' +
+        '<g transform="scale(.92)">' + SEA_ART[r.id] + '</g></g>';
     }).join('');
-    // waves and a compass, so the chart reads as sea
-    var waves = [[24, 44], [262, 46], [118, 290], [196, 268], [30, 196], [270, 186], [150, 372], [252, 372]].map(function(p){
-      return '<path d="M' + p[0] + ' ' + p[1] + 'q5-5 10 0t10 0" fill="none" stroke="#7fbdb8" stroke-width="1.6" stroke-linecap="round"/>'; }).join('');
-    var compass = '<g transform="translate(274 300)" opacity=".8"><circle r="13" fill="none" stroke="#a8814f" stroke-width="1.2"/><path d="M0-17L4 0 0 17-4 0z" fill="#b5452f"/><path d="M-17 0L0 3 17 0 0-3z" fill="#a8814f"/><text y="-20" text-anchor="middle" font-size="9" font-weight="800" fill="#7a4f22">N</text></g>';
+    var waves = [[28, 36], [282, 42], [116, 306], [212, 286], [26, 204], [286, 198], [158, 392]].map(function(p){
+      return '<path d="M' + p[0] + ' ' + p[1] + 'q6-4 12 0t12 0" fill="none" stroke="rgba(218,252,255,.35)" stroke-width="1.6" stroke-linecap="round"/>'; }).join('');
+    var compass = '<g transform="translate(288 370)" opacity=".88"><circle r="16" fill="rgba(14,72,96,.45)" stroke="rgba(255,236,184,.72)" stroke-width="1.3"/><path d="M0-14L3.5 0 0 14-3.5 0z" fill="#ffdf7a"/><path d="M-14 0L0 3 14 0 0-3z" fill="rgba(255,250,235,.75)"/><text y="-18" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff4d2">N</text></g>';
+    var shortNames = { cove:'Coral Cove', deck:'Captain’s Deck', lagoon:'Story Lagoon', caves:'Echo Caves', town:'Harbor Town', reef:'Pattern Pier', beach:'Bottle Beach', light:'Lighthouse' };
     var labels = REEF_REGIONS.map(function(r){
       var isRec = recReg === r.id && r.id !== here;
-      return '<button type="button" class="r3-sea-isle' + (r.open ? ' open' : '') + (isRec ? ' rec' : '') + '" data-sea="' + r.id + '" style="left:' + (r.x / W * 100).toFixed(1) + '%;top:' + (r.y / H * 100).toFixed(1) + '%" aria-label="' + esc(r.name) + ': ' + esc(r.teaches) + (isRec ? ', recommended next' : '') + (r.id === here ? ', you are here' : r.open ? '' : ', opening soon') + '" aria-pressed="false"></button>';
+      var isHere = r.id === here;
+      return '<button type="button" class="r3-sea-isle' + (r.open ? ' open' : '') + (isRec ? ' rec' : '') + (isHere ? ' here' : '') + '" data-sea="' + r.id + '" style="left:' + (r.x / 300 * 100).toFixed(1) + '%;top:' + (r.y / 390 * 100).toFixed(1) + '%" aria-label="' + esc(r.name) + ': ' + esc(r.teaches) + (isRec ? ', recommended next' : '') + (isHere ? ', you are here' : '') + '" aria-pressed="false">' +
+        '<span class="r3-sea-tag">' + esc(shortNames[r.id] || r.name) + '</span></button>';
     }).join('');
-    return '<div class="r3-sea" role="tabpanel" aria-label="The sea"><p class="r3-map-hint">Choose an island to explore.</p><div class="r3-sea-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + waves + routes + compass + isles +
-      '</svg>' + labels + '<span class="r3-sea-me" style="left:' + (c.x / W * 100).toFixed(1) + '%;top:' + ((c.y - 30) / H * 100).toFixed(1) + '%" aria-hidden="true">' + reefGuideMini(view.night) + '</span></div>' +
-      '<div class="r3-sea-side">' + reefSeaSkillsHTML(focus) + '<div class="r3-sea-info" aria-live="polite"></div></div></div>';
+    var hasDue = !!(focus && focus.byChannel && Object.keys(focus.byChannel).some(function(k){ return focus.byChannel[k] > 0; }));
+    return '<div class="r3-sea" role="tabpanel" aria-label="The sea"><div class="r3-sea-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">' + defs + ocean + waves + routes + compass + isles +
+      '</svg>' + labels + '<span class="r3-sea-me" style="left:' + (c.x / 300 * 100).toFixed(1) + '%;top:' + ((c.y - 26) / 390 * 100).toFixed(1) + '%" aria-hidden="true">' + reefGuideMini(view.night) + '</span></div>' +
+      '<div class="r3-sea-side"><div class="r3-sea-info" aria-live="polite"></div>' + (hasDue ? reefSeaSkillsHTML(focus) : '') + '</div></div>';
   }
   function reefSeaInfo(ov, id, focusAction){
     var r = REEF_REGIONS.find(function(x){ return x.id === id; }), box = ov.querySelector('.r3-sea-info'); if(!r || !box) return;

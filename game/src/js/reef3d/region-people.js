@@ -4,7 +4,7 @@
     town: { stall:'Harbor stall', hello:'Welcome to Harbor Town! Find a conversation along the piers.', about:'Tap a numbered conversation space to visit a townsperson and practice talking.', activity:'Try a conversation', colors:['#cf7958','#f5dba8','#75513f'], icon:'talk' },
     lagoon: { stall:'Reed stall', hello:'Welcome to Story Lagoon! Every stop has a short story to explore.', about:'Follow the numbered story spaces. Open one to read and practice its conversation.', activity:'Read a story', colors:['#65b7a1','#f4e5ae','#6a7254'], icon:'story' },
     caves: { stall:'Crystal counter', hello:'Welcome to Echo Caves! Listen closely as the sounds bounce around.', about:'The numbered spaces lead to sound pairs, shadowing, and sound rules. Try listening before you echo.', activity:'Practice a sound', colors:['#718ca5','#b7edf1','#45546b'], icon:'sound' },
-    patterns: { stall:'Coral boutique', hello:'Welcome to Pattern Reef! Build a sentence one piece at a time.', about:'Each numbered space is a sentence pattern. Visit one to practice using it.', activity:'Build a sentence', colors:['#e398a5','#f5dab8','#937194'], icon:'sentence' },
+    patterns: { stall:'Pier boutique', hello:'Welcome to Pattern Pier! Build a sentence one piece at a time.', about:'Each numbered space is a sentence pattern. Visit one to practice using it.', activity:'Build a sentence', colors:['#e85a5a','#f5dab8','#2ec4b6'], icon:'sentence' },
     beach: { stall:'Driftwood stall', hello:'Welcome to Bottle Beach! There are letters waiting along the shore.', about:'Open a numbered bottle space to read Jisu’s letter and write your reply.', activity:'Open a letter', colors:['#bc8b62','#f8ddb0','#6e8f9b'], icon:'bottle' },
     light: { stall:'Lantern kiosk', hello:'Welcome to the Lighthouse! Look for useful signs on your way.', about:'The numbered spaces lead to signs and everyday manners. Explore one to see what it means.', activity:'Read a sign', colors:['#aab5a0','#f7df96','#536a70'], icon:'lighthouse' },
     captain: { stall:'Naval stores', hello:'Welcome aboard! Check your course, plan, and progress here.', about:'The numbered spaces open today’s plan, your course, and what you can do.', activity:'See the plan', colors:['#708da0','#f0d99c','#384f62'], icon:'anchor' }
@@ -1039,7 +1039,7 @@
           if(!best || scS<best.score) best={x:sx2,z:sz2,side:outD>=0?1:-1,score:scS,boardYaw:sYaw};
         });
       });
-      if(best){ best.boardYOffset=(actId==='cafe' ? -.22 : -.312)-stMinY; return best; }
+      if(best){ best.boardYOffset=(actId==='cafe' ? -.16 : -.312)-stMinY; return best; }
     }
     // The Lighthouse Host (Giant Spiral Lighthouse & fallback): seat Keeper Hana at true 3D space.y
     // directly over her elevated cantilevered crystal tidepool balcony (spaces.lighthouse.hanaLanding), zero floating or floor-sinking.
@@ -1308,8 +1308,8 @@
         var capDelta=Math.atan2(Math.sin(capToShelly-capToCam),Math.cos(capToShelly-capToCam));
         best.boardYaw=capToCam+capDelta*.35;
         var capMinY=(bounds.centerY||0)-(bounds.height||0)*.5;
-        // Seat Captain Bay's belly & flippers solidly on the -0.12 wooden deck planks (accounting for space.y elevation).
-        best.boardYOffset=-.118-capMinY-(space.y||0);
+        // Seat Captain Bay's belly & flippers solidly flush on the -0.12 wooden deck planks (zero shadow hover!).
+        best.boardYOffset=-.192-capMinY-(space.y||0);
         return best;
       }
     }
@@ -3023,9 +3023,34 @@
             extraShadows.push(phBasin);
             root.add(phBasin);
           }
+        } else if(isLoopBoard && person.id==='cafe'){
+          // Grounded terracotta-and-brass café fountain basin on the -0.310 cobblestones so Café Seahorse swims naturally instead of floating!
+          var cfT=window.THREE;
+          if(cfT){
+            var cfBasin=new cfT.Group();
+            cfBasin.position.set(where.x,-0.310,where.z);
+            var cfSh=new cfT.Mesh(new cfT.CircleGeometry(0.92,20),new cfT.MeshBasicMaterial({color:'#1d1712',transparent:true,opacity:0.52,depthWrite:false}));
+            cfSh.rotation.x=-Math.PI/2; cfSh.position.y=0.004; cfBasin.add(cfSh);
+            var cfPed=new cfT.Mesh(new cfT.CylinderGeometry(0.72,0.80,0.16,22),new cfT.MeshToonMaterial({color:'#c87454',gradientMap:view.kit&&view.kit.grad}));
+            cfPed.position.y=0.08; cfBasin.add(cfPed);
+            var cfBrass=new cfT.Mesh(new cfT.TorusGeometry(0.74,0.026,6,22),new cfT.MeshToonMaterial({color:'#e0b254',gradientMap:view.kit&&view.kit.grad}));
+            cfBrass.rotation.x=Math.PI/2; cfBrass.position.y=0.09; cfBasin.add(cfBrass);
+            var cfRim=new cfT.Mesh(new cfT.TorusGeometry(0.72,0.075,8,22),new cfT.MeshToonMaterial({color:'#e8cfb0',gradientMap:view.kit&&view.kit.grad}));
+            cfRim.rotation.x=Math.PI/2; cfRim.position.y=0.165; cfBasin.add(cfRim);
+            var cfPool=new cfT.Mesh(new cfT.CircleGeometry(0.68,22),new cfT.MeshBasicMaterial({color:'#44c8d0',transparent:true,opacity:0.92}));
+            cfPool.rotation.x=-Math.PI/2; cfPool.position.y=0.168; cfBasin.add(cfPool);
+            var cfRip=new cfT.Mesh(new cfT.TorusGeometry(0.42,0.020,6,20),new cfT.MeshBasicMaterial({color:'#bdfbff',transparent:true,opacity:0.86}));
+            cfRip.rotation.x=Math.PI/2; cfRip.position.y=0.174; cfBasin.add(cfRip);
+            cfBasin.userData.isContactShadow=true;
+            cfBasin.userData.isFixedBasin=true;
+            npc.userData.contactShadow=cfBasin;
+            regionPeopleSyncShadow(npc);
+            extraShadows.push(cfBasin);
+            root.add(cfBasin);
+          }
         } else if(isLoopBoard){
           // Crisp grounded contact shadow disc beneath every Harbor Town street resident on the cobblestones.
-          addStreetShadow(npc,-.310,person.id==='cafe'?.62:.54,person.id==='cafe'?{shadowScale:[1.18,1.08]}:undefined);
+          addStreetShadow(npc,-.310,.54);
         }
         npc.traverse(function(o){ if(o.isMesh) o.userData.regionPerson='town:'+person.id; });
         view.hitables.push(npc); towns.push({ object:npc, space:s, meta:person, skin:skinState });
@@ -3047,7 +3072,14 @@
       if(typeof markerWhere.boardYaw==='number') marker.userData.boardYaw=markerWhere.boardYaw;
       if(typeof markerWhere.boardPitch==='number') marker.userData.boardPitch=markerWhere.boardPitch;
       if(typeof markerWhere.boardPitchYaw==='number') marker.userData.boardPitchYaw=markerWhere.boardPitchYaw;
-      if(typeof markerWhere.boardYOffset==='number') marker.userData.boardYOffset=markerWhere.boardYOffset;
+      if(typeof markerWhere.boardYOffset==='number'){
+        marker.userData.boardYOffset=markerWhere.boardYOffset;
+        // Seat procedural fallback meshes (Captain Bay on deck, Jisu on beach sand) flush onto the floor so they NEVER hover above their shadow!
+        if(id==='captain' || id==='beach'){
+          var procShift=id==='captain' ? Math.min(-.10, markerWhere.boardYOffset * .85) : Math.min(-.26, markerWhere.boardYOffset);
+          marker.children.forEach(function(ch){ if(ch && ch.position && !ch.userData.isContactShadow) ch.position.y += procShift; });
+        }
+      }
       if(id==='beach' && isLoopBoard){
         var jisuEncY=(typeof markerWhere.boardYOffset==='number' ? markerWhere.boardYOffset : -.44) - 0.035;
         marker.userData.encounterPose={yLift:jisuEncY,allowOutdoor:true};
@@ -3113,8 +3145,8 @@
           hostShadow.raycast=function(){};
           hostShadow.userData.isContactShadow=true;
           if(id==='captain'){
-            hostShadow.userData.shadowScale=[1.26,.94];
-            hostShadow.userData.shadowFwd=.44;
+            hostShadow.userData.shadowScale=[1.22,.92];
+            hostShadow.userData.shadowFwd=.06;
           } else if(id==='beach'){
             hostShadow.userData.shadowScale=[1.15,.95];
           }
