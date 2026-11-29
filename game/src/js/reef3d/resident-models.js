@@ -38,7 +38,7 @@
   // geometry, texture, performance and cast review. Drafts stay dormant.
   var REGION_RESIDENT_VALIDATED_IDS = ['cafe-seahorse','jisu','shop-octopus','mira','echo','pip','hana','captain-bay','bok','restaurant-otter','hotel-whale','pharmacy-shrimp','subway-ray','friend-seal'];
   REGION_RESIDENT_VALIDATED_IDS.forEach(regionResidentEnable);
-  var regionResidentInFlightCount=0, REGION_RESIDENT_MAX_INFLIGHT=2;
+  var regionResidentInFlightCount=0, REGION_RESIDENT_MAX_INFLIGHT=1;
   var regionResidentInFlight=false;
   var REGION_RESIDENT_BYTES=Object.create(null);
 

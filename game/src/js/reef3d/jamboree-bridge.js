@@ -178,7 +178,7 @@
       addHidden('data-jmb-showtime', 'Showtime minigame', function(){
         if(typeof R3 !== 'undefined' && R3 && R3.view && window.JamboreePlay && JamboreePlay.startShowtime){
           var rid = regionIdOf(R3.view);
-          var g = rid === 'caves' ? 'echoChoir' : (rid === 'beach' ? 'tideScoop' : 'bistroRush');
+          var g = rid === 'caves' ? 'echo' : (rid === 'beach' ? 'tide' : 'bistro');
           JamboreePlay.startShowtime(R3.view, g);
         }
       });

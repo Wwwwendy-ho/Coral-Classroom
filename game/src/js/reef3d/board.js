@@ -993,9 +993,10 @@
         var c1 = Math.pow(Math.max(0, 1 - f1 * .78), 3.2);
         var c2 = Math.pow(Math.max(0, 1 - f2 * .74), 3.6);
         var shimmer = Math.pow(.5 + .5 * Math.sin(wu * 2.0 - wv * 1.0), 4.0) * .22;
-        var val = Math.min(1, c1 * .72 + c2 * .52 + shimmer);
+        var glint = Math.pow(Math.max(0, c1 * c2), 1.6) * .42;
+        var val = Math.min(1, c1 * .72 + c2 * .52 + shimmer + glint);
         var idx = (y * S + x) * 4;
-        d[idx]     = Math.round((rid === 'caves' ? 168 : 220) * val);
+        d[idx]     = Math.round((rid === 'caves' ? 174 : 232) * val);
         d[idx + 1] = Math.round(252 * val);
         d[idx + 2] = Math.round(255 * val);
         d[idx + 3] = Math.round(255 * Math.min(1, val * 1.1));
@@ -1523,7 +1524,7 @@
         if(!g.attributes.normal) g.computeVertexNormals();
         reef3dBakeGeo(g, pc.mat, rig);
         var ground = !!(m.userData && m.userData.reefGround);
-        var surfaced = (ground || typeof R3 === 'undefined' || R3.q < 2) && typeof reef3dSurfaceGeometry === 'function' && reef3dSurfaceGeometry(g, m, pc.mat);
+        var surfaced = typeof reef3dSurfaceGeometry === 'function' && reef3dSurfaceGeometry(g, m, pc.mat);
         Object.keys(g.attributes).forEach(function(n){ if(n !== 'position' && n !== 'color' && !(n === 'uv' && (pc.mat.map || surfaced)) && !(n === 'reefSurface' && surfaced)) g.deleteAttribute(n); });
         g.morphAttributes = {}; g.groups = [];
         g.computeBoundingBox(); g.boundingBox.getCenter(ctr);
@@ -2209,7 +2210,7 @@
       if(cTex){
         var shY = ridW === 'captain' ? -1.06 : -.605;
         var shCol = ridW === 'caves' ? (night ? '#58c8e8' : '#7ce6f8') : (night ? '#68c8dc' : '#e8fffc');
-        var shOp = ridW === 'caves' ? (night ? .16 : .20) : ridW === 'town' ? (night ? .12 : .24) : (night ? .11 : .21);
+        var shOp = ridW === 'caves' ? (night ? .16 : .20) : ridW === 'town' ? (night ? .14 : .28) : ridW === 'lagoon' ? (night ? .14 : .25) : (night ? .12 : .23);
         var wMat = new THREE.MeshBasicMaterial({ map: cTex, color: shCol, transparent: true, opacity: shOp, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
         waterShimmer = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), wMat);
         waterShimmer.rotation.x = -Math.PI / 2;

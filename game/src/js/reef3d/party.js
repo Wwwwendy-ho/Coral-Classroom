@@ -469,10 +469,17 @@
   }
   function reef3dGames(view){ reefGamesFor(function(games){ if(document.body.contains(view.wrap)) reef3dGamesOpen(view, games); }); }
   function reef3dGamesOpen(view, games){
+    var hasShowtime = !!(window.JamboreePlay && typeof window.JamboreePlay.startShowtime === 'function');
+    var showtimeHTML = hasShowtime ? (
+      '<li><button type="button" class="r3-btn" data-showtime="bistro"><span aria-hidden="true">🍜</span> Bistro Rush</button></li>' +
+      '<li><button type="button" class="r3-btn" data-showtime="tide"><span aria-hidden="true">🌊</span> Tide Scoop</button></li>'
+    ) : '';
     var el = reef3dPanel(view, 'r3-corner', '<div class="r3-panel-e" aria-hidden="true">' + ccIcon('games', 'r3-gameic') + '</div><h3>Minigame corner</h3><p>Play any minigame, as many times as you like.</p>' +
-      '<ul class="r3-games' + (games !== REEF_GAMES ? ' two' : '') + '">' + games.map(function(g){ return '<li><button type="button" class="r3-btn" data-game="' + g.id + '"><span aria-hidden="true">' + reefGameIcon(g) + '</span> ' + esc(g.name) + '</button></li>'; }).join('') + '</ul>' +
+      '<ul class="r3-games' + (games !== REEF_GAMES || hasShowtime ? ' two' : '') + '">' + games.map(function(g){ return '<li><button type="button" class="r3-btn" data-game="' + g.id + '"><span aria-hidden="true">' + reefGameIcon(g) + '</span> ' + esc(g.name) + '</button></li>'; }).join('') + showtimeHTML + '</ul>' +
       '<div class="r3-panel-row"><button type="button" class="r3-btn" data-shop>🦀 Visit the shop</button><button type="button" class="r3-btn" data-close>Close</button></div>');
     el.addEventListener('click', function(e){
+      var st = e.target.closest('[data-showtime]');
+      if(st && window.JamboreePlay && typeof window.JamboreePlay.startShowtime === 'function'){ el.remove(); window.JamboreePlay.startShowtime(view, st.dataset.showtime); return; }
       var g = e.target.closest('[data-game]');
       if(g){ el.remove(); reef3dMinigame(view, g.dataset.game, true); }
       else if(e.target.closest('[data-shop]')){ el.remove(); reef3dShop(view, null, true); }

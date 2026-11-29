@@ -19,6 +19,23 @@
   function lagoonWords(line){
     return String(line[3] || '').split(';').map(function(p){ var b = p.split('='); return { ko: b[0], en: b[1] || '', base: b[2] || '' }; });
   }
+  function lagoonWarmupWords(s, deck){
+    var skip = { '네': 1, '아니요': 1, '감사합니다': 1, '안녕하세요': 1, '여기요': 1 };
+    var seen = {}, out = [];
+    (s && s.lines || []).forEach(function(line){
+      lagoonWords(line).forEach(function(w){
+        if(out.length >= 5) return;
+        var clean = String(w.ko || '').replace(/[.?!~]+$/, '').trim();
+        if(!clean || skip[clean] || clean.replace(/[^가-힣]/g, '').length < 2 || !w.en) return;
+        var k = typeof learnerKey === 'function' ? learnerKey(clean) : clean;
+        if(!k || seen[k]) return;
+        seen[k] = 1;
+        if(lagoonKnows({ ko: clean, base: w.base }, deck)) return;
+        out.push({ ko: clean, en: w.en, base: w.base || '' });
+      });
+    });
+    return out;
+  }
   function lagoonStory(id){ return LAGOON_STORIES.find(function(s){ return s.id === id; }) || null; }
   function lagoonDoneKey(){ return 'cc-lagoon-done-' + (S.profile && S.profile.id || 'guest'); }
   function lagoonDone(){ try { var d = safeJsonParse(localStorage.getItem(lagoonDoneKey()), null); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; } catch(e){ return {}; } }
@@ -113,7 +130,10 @@
     var s = lagoonStory(id); if(!s) return;
     try { Speech.stop(); } catch(e){}
     var L = S.lagoon || (S.lagoon = {});
+    var wu = lagoonWarmupWords(s, L.deck);
+    var lb = false; try { lb = !!safeJsonParse(localStorage.getItem('cc-listen-first'), false); } catch(e){}
     L.id = id; L.phase = 'listen'; L.playing = -1; L.slow = !!L.slow; L.showEn = {}; L.word = null; L.q = 0; L.picked = null; L.right = 0; L.graded = {}; L.heard = false;
+    L.warmup = wu; L.warmupDone = !wu.length; L.warmupChecked = {}; L.listenBlind = lb; L.revealed = {};
     S.view = 'lagoonRead';
     try { Sound.bloop(560); } catch(e){}
     render(); window.scrollTo(0, 0);
@@ -163,9 +183,22 @@
   }
   function lagoonLinesHTML(s, L){
     var listen = L.phase === 'listen';
+    var warmupHTML = '';
+    if(listen && L.warmup && L.warmup.length && !L.warmupDone){
+      warmupHTML = '<section class="tw-warmup lg-warmup" aria-label="Quick word warm-up">' +
+        '<div class="tw-wu-head"><b>✨ Quick word warm-up · Tap to hear</b><button type="button" class="lg-mini" data-lg-wu-skip>Start →</button></div>' +
+        '<div class="tw-wu-grid">' + L.warmup.map(function(w, wi){
+          var ok = !!(L.warmupChecked && L.warmupChecked[wi]);
+          return '<div class="tw-wu-card' + (ok ? ' done' : '') + '">' +
+            '<button type="button" class="tw-wu-say" data-lg-wu-say="' + wi + '"><b lang="ko">' + esc(w.ko) + '</b><small>' + esc(w.en) + '</small></button>' +
+            '<button type="button" class="lg-mini tw-wu-ok" data-lg-wu-ok="' + wi + '" aria-label="Got ' + esc(w.ko) + '" aria-pressed="' + ok + '">' + (ok ? '✓' : 'Got it') + '</button></div>';
+        }).join('') + '</div></section>';
+    }
     var lines = s.lines.map(function(l, i){
       var who = s.cast[l[0]] || ['', ''];
-      var words = listen ? '<span class="lg-ko" lang="ko">' + esc(l[1]) + '</span>' :
+      var masked = !!(listen && L.listenBlind && !(L.revealed && L.revealed[i]));
+      var words = masked ? '<button type="button" class="tw-mask-btn" data-lg-reveal="' + i + '">👂 Listening… Tap to reveal Hangul</button>'
+        : listen ? '<span class="lg-ko" lang="ko">' + esc(l[1]) + '</span>' :
         '<span class="lg-ko" lang="ko">' + l[1].split(/\s+/).map(function(tok, wi){
           return '<button type="button" class="lg-w' + (L.word && L.word[0] === i && L.word[1] === wi ? ' on' : '') + '" data-lg-w="' + i + ':' + wi + '">' + esc(tok) + '</button>'; }).join(' ') + '</span>';
       return '<li class="lg-line' + (l[0] ? ' lg-me' : '') + (L.playing === i ? ' playing' : '') + '" data-lg-line="' + i + '">' +
@@ -189,8 +222,9 @@
     var bar = '<div class="lg-bar">' +
       '<button type="button" class="btn ' + (listen && !L.heard ? 'btn-primary' : 'btn-ghost') + ' lg-play" data-lg-play>' + (L.playing >= 0 ? ccIcon('sound-off') + ' Stop' : ccIcon(L.heard ? 'replay' : 'headphones') + (L.heard ? ' Listen again' : ' Listen')) + '</button>' +
       '<button type="button" class="btn btn-ghost lg-slow" data-lg-slow aria-pressed="' + !!L.slow + '">' + ccIcon('turtle') + (L.slow ? ' Slower: on' : ' Slower') + '</button>' +
+      (listen ? '<button type="button" class="btn btn-ghost" data-lg-blind aria-pressed="' + !!L.listenBlind + '">👂 ' + (L.listenBlind ? 'Show Hangul' : 'Hide Hangul') + '</button>' : '') +
       '<button type="button" class="btn ' + (L.heard || !listen ? 'btn-primary' : 'btn-ghost') + ' lg-next" data-lg-next>' + (listen ? 'Now read it' : 'Questions') + '</button></div>';
-    return hint + '<ol class="lg-lines">' + lines + '</ol>' + wordBox + bar;
+    return warmupHTML + hint + '<ol class="lg-lines">' + lines + '</ol>' + wordBox + bar;
   }
   function lagoonQuizHTML(s, L){
     var q = s.qs[L.q]; if(!q) return '';
@@ -280,4 +314,19 @@
     on('[data-lg-qnext]', function(){ if(L.q + 1 < s.qs.length){ L.q++; L.picked = null; L.qEn = false; renderLagoonRead(); try { Speech.speak(s.qs[L.q].q); } catch(e){} } else lagoonFinish(s, L); });
     on('[data-lg-open]', function(b){ lagoonOpenStory(b.dataset.lgOpen); });
     on('[data-lg-again]', function(){ lagoonOpenStory(s.id); });
+    on('[data-lg-blind]', function(){
+      L.listenBlind = !L.listenBlind;
+      try { localStorage.setItem('cc-listen-first', JSON.stringify(L.listenBlind)); } catch(e){}
+      renderLagoonRead();
+    });
+    on('[data-lg-reveal]', function(b){ L.revealed = L.revealed || {}; L.revealed[+b.dataset.lgReveal] = true; renderLagoonRead(); });
+    on('[data-lg-wu-skip]', function(){ L.warmupDone = true; renderLagoonRead(); });
+    on('[data-lg-wu-say]', function(b){ var w = L.warmup && L.warmup[+b.dataset.lgWuSay]; if(w) try { Speech.speak(w.ko); } catch(x){} });
+    on('[data-lg-wu-ok]', function(b){
+      var idx = +b.dataset.lgWuOk, w = L.warmup && L.warmup[idx]; if(!w) return;
+      L.warmupChecked = L.warmupChecked || {}; L.warmupChecked[idx] = true;
+      try { Learner.record(w.ko, 'read', 'good', { mode: 'warmup' }); Learner.record(w.ko, 'hear', 'good', { mode: 'warmup' }); } catch(e){}
+      if(L.warmup.every(function(_x, i){ return L.warmupChecked[i]; })) L.warmupDone = true;
+      renderLagoonRead();
+    });
   }

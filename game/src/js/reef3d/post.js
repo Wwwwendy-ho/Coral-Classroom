@@ -58,8 +58,8 @@
     function blur(src, tmp, w, h, spread){ mBlur.uniforms.tSrc.value = src.texture; mBlur.uniforms.dir.value.set(spread / w, 0); pass(mBlur, tmp);
       mBlur.uniforms.tSrc.value = tmp.texture; mBlur.uniforms.dir.value.set(0, spread / h); pass(mBlur, src); }
     P.look = function(isNight){   // the grade for day or night
-      if(isNight){ mBright.uniforms.thr.value = .74; mBright.uniforms.knee.value = .1; U.bloomK.value = 1; U.tint.value.set(.96, 1.02, 1.05); U.sat.value = 1.12; U.contrast.value = 1.07; U.vig.value = .34; }
-      else { mBright.uniforms.thr.value = .93; mBright.uniforms.knee.value = .05; U.bloomK.value = .3; U.tint.value.set(1.035, 1.0, .955); U.sat.value = 1.1; U.contrast.value = 1.05; U.vig.value = .2; }
+      if(isNight){ mBright.uniforms.thr.value = .72; mBright.uniforms.knee.value = .11; U.bloomK.value = 1.08; U.tint.value.set(.95, 1.025, 1.065); U.sat.value = 1.15; U.contrast.value = 1.075; U.vig.value = .30; }
+      else { mBright.uniforms.thr.value = .89; mBright.uniforms.knee.value = .07; U.bloomK.value = .38; U.tint.value.set(1.038, 1.004, .958); U.sat.value = 1.12; U.contrast.value = 1.055; U.vig.value = .18; }
     };
     P.look(night);
     P.render = function(scene, cam){

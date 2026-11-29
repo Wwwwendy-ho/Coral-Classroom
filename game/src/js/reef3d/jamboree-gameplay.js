@@ -578,12 +578,25 @@
     pool.sort(function(a, b){ return (b.boost - a.boost) || (Math.random() - 0.5); });
     var picked = pool.slice(0, 6);
     var ch = gameId === 'tide' ? 'hear' : 'recall';
+    function pairScore(a, b){
+      var s = 0;
+      if(a.ko.length >= 2 && b.ko.length >= 2 && a.ko.slice(-2) === b.ko.slice(-2)) s += 4;
+      if(Math.abs(a.ko.length - b.ko.length) <= 2) s += 3;
+      if(a.ko.split(/\s+/).length === b.ko.split(/\s+/).length) s += 1;
+      for(var i = 0; i < a.ko.length; i++){
+        var chA = a.ko.charAt(i);
+        if(/[가-힣]/.test(chA) && b.ko.indexOf(chA) >= 0){ s += 2; break; }
+      }
+      return s;
+    }
     var mapped = picked.map(function(target){
       var others = pool.filter(function(x){ return x.ko !== target.ko && x.en !== target.en; });
       if(others.length < 2) others = pool.filter(function(x){ return x.ko !== target.ko; });
       if(others.length < 2) return null;
-      others.sort(function(){ return Math.random() - 0.5; });
-      var opts = [target.ko, others[0].ko, others[1].ko];
+      others.sort(function(a, b){ return pairScore(target, b) - pairScore(target, a); });
+      var top = others.slice(0, Math.min(5, others.length));
+      top.sort(function(){ return Math.random() - 0.5; });
+      var opts = [target.ko, top[0].ko, top[1].ko];
       var ansIdx = Math.floor(Math.random() * 3);
       if(ansIdx !== 0){ var tmp = opts[0]; opts[0] = opts[ansIdx]; opts[ansIdx] = tmp; }
       return {
@@ -679,7 +692,7 @@
       var promptText = item.prompt || 'Match!';
       if(gid === 'bistro'){
         var m = promptText.match(/\(([^)]+)\)/);
-        body.textContent = m ? ('Order: ' + m[1]) : ('Order: ' + promptText);
+        body.textContent = m ? ('Order: ' + m[1]) : (/^Order:\s*/i.test(promptText) ? promptText : ('Order: ' + promptText));
       } else {
         body.textContent = promptText;
       }

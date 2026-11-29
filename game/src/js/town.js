@@ -20,14 +20,54 @@
     if(T && T.tier === 2 && f && f.tier2) return f.tier2;
     return { start: f.start, nodes: f.nodes };
   }
+  function townWarmupWords(f, tier, deck){
+    var act = townActiveNodes(f, { tier: tier }), nodes = (act && act.nodes) || {};
+    var skip = { '네': 1, '아니요': 1, '감사합니다': 1, '안녕하세요': 1, '여기요': 1 };
+    var seen = {}, out = [];
+    function tryAdd(gloss){
+      townWords(gloss).forEach(function(w){
+        if(out.length >= 5) return;
+        var clean = String(w.ko || '').replace(/[.?!~]+$/, '').trim();
+        if(!clean || skip[clean] || clean.replace(/[^가-힣]/g, '').length < 2 || !w.en) return;
+        var k = typeof learnerKey === 'function' ? learnerKey(clean) : clean;
+        if(!k || seen[k]) return;
+        seen[k] = 1;
+        if(typeof lagoonKnows === 'function' && lagoonKnows({ ko: clean, base: w.base }, deck)) return;
+        out.push({ ko: clean, en: w.en, base: w.base || '' });
+      });
+    }
+    Object.keys(nodes).forEach(function(nid){
+      var nd = nodes[nid];
+      if(nd && nd.t && nd.t[2]) tryAdd(nd.t[2]);
+      (nd && nd.c || []).forEach(function(c){ if(c.g === 'best' && c.w) tryAdd(c.w); });
+    });
+    return out;
+  }
+  function townBuildChunks(n){
+    if(!n || !n.c) return [];
+    var best = townBest(n) || n.c[0];
+    if(!best || !best.ko) return [];
+    var tokens = best.ko.replace(/[.?!~]+$/, '').trim().split(/\s+/).filter(Boolean);
+    var inBest = {}; tokens.forEach(function(t){ inBest[t] = 1; });
+    var decoys = [];
+    n.c.forEach(function(c){
+      if(c === best || !c.ko) return;
+      c.ko.replace(/[.?!~]+$/, '').trim().split(/\s+/).forEach(function(tok){
+        if(tok && !inBest[tok] && decoys.indexOf(tok) === -1 && decoys.length < 2) decoys.push(tok);
+      });
+    });
+    var all = tokens.concat(decoys).map(function(txt, idx){ return { id: idx, text: txt }; });
+    for(var i = all.length - 1; i > 0; i--){
+      var j = (i * 7 + tokens.length * 3) % (i + 1);
+      var tmp = all[i]; all[i] = all[j]; all[j] = tmp;
+    }
+    return all;
+  }
   function townDiagnoseTypedSlip(text){
     var raw = String(text || '').trim();
     if(!raw || !/[가-힣]/.test(raw)) return '';
     if(/(하나|둘|셋|넷)\s*(명|잔|개|병|권|번)/.test(raw)){
       return 'Before counters like 명/잔/개/번, 하나/둘/셋/넷 shorten to 한/두/세/네.';
-    }
-    if(/있어요[.?!~\s]*$/.test(raw) && !/(어디|누가|뭐|얼마|시간|약|열|이름)/.test(raw)){
-      return '있어요 means "there is". To ask for something, use 주세요 (please give me).';
     }
     var skipP = {
       '은': /^(작은|좋은|같은|많은|다른|큰|높은|낮은|넓은|좁은|짧은|깊은|밝은|어두운|추운|더운|매운|쉬운|어려운|가까운|새로운|즐거운|반가운|고마운|아름다운|귀여운|차가운|뜨거운)$/,
@@ -50,6 +90,9 @@
       if(p === '가' && hasBatchim) return 'After a final consonant (batchim), use 이 instead of 가 (try ' + stem + '이).';
       if(p === '을' && !hasBatchim) return 'After a vowel, use 를 instead of 을 (try ' + stem + '를).';
       if(p === '를' && hasBatchim) return 'After a final consonant (batchim), use 을 instead of 를 (try ' + stem + '을).';
+    }
+    if(/(?:^|\s)있어요[.?!~\s]*$/.test(raw) && !/(어디|누가|뭐|얼마|시간|약|열|이름)/.test(raw)){
+      return '있어요 means "there is". To ask for something, use 주세요 (please give me).';
     }
     return '';
   }
@@ -128,7 +171,13 @@
     var done = townDone();
     var tier = tierOverride || (done[id] && f.tier2 ? 2 : 1);
     var act = townActiveNodes(f, { tier: tier });
+    var wu = townWarmupWords(f, tier, T.deck);
+    var lf = false; try { lf = !!safeJsonParse(localStorage.getItem('cc-listen-first'), false); } catch(e){}
     T.id = id; T.tier = tier; T.node = act.start; T.log = []; T.tried = {}; T.turns = {}; T.showEn = {}; T.word = null; T.typed = ''; T.typeMsg = '';
+    T.warmup = wu; T.warmupDone = !wu.length; T.warmupChecked = {};
+    T.inputMode = tier === 2 ? 'build' : 'choices';
+    T.chunks = {}; T.pickedChunks = {};
+    T.listenFirst = lf; T.revealed = {};
     T.choiceEn = false; T.phase = 'talk'; T.speaking = false; T.waiting = false; T.debrief = null; T.pat = {};
     S.view = 'townTalk';
     try { Sound.bloop(560); } catch(e){}
@@ -206,6 +255,8 @@
     if(!c || T.phase !== 'talk' || T.waiting || (T.tried[id] || []).indexOf(i) !== -1) return;
     townStop();
     T.word = null; T.typeMsg = ''; T.typed = '';
+    T.revealed = T.revealed || {};
+    T.log.forEach(function(e, li){ if(e.who === 'them') T.revealed[li] = true; });
     var turn = T.turns[id] || (T.turns[id] = { slipped: false, hints: [] });
     T.log.push({ who: 'me', ko: c.ko, en: c.en, w: c.w, g: c.g, typed: typed || '' });
     var mine = T.log.length - 1;
@@ -233,9 +284,9 @@
     renderTownTalk(); townScrollEnd();
     Speech.speakThen(c.ko, function(){ if(token === T.token && S.view === 'townTalk'){ T.speaking = false; townSay(f, c.to); } });
   }
-  function townTyped(f){
+  function townTyped(f, overrideText){
     var T = S.town, n = townActiveNodes(f, T).nodes[T.node], inp = app.querySelector('#twType');
-    var text = inp ? inp.value : '';
+    var text = typeof overrideText === 'string' ? overrideText : (inp ? inp.value : '');
     if(!text.trim() || !n || !n.c) return;
     var tried = T.tried[T.node] || [];
     // a mistake she has already made is out of the running, so typing it again isn't matched to it
@@ -296,18 +347,34 @@
   }
   function townChatHTML(f, T){
     var n = townActiveNodes(f, T).nodes[T.node];
-    var tierBar = f.tier2 ? ('<div class="tw-tier-bar" role="group" aria-label="Conversation visit" style="display:flex;gap:6px;margin-bottom:6px">' +
-      '<button type="button" class="lg-mini' + (T.tier !== 2 ? ' on' : '') + '" data-tw-tier="1" aria-pressed="' + (T.tier !== 2) + '">Visit 1</button>' +
-      '<button type="button" class="lg-mini' + (T.tier === 2 ? ' on' : '') + '" data-tw-tier="2" aria-pressed="' + (T.tier === 2) + '">Visit 2 · Regular</button>' +
-    '</div>') : '';
+    var tierBar = '<div class="tw-tier-bar" role="group" aria-label="Conversation controls">' +
+      (f.tier2 ? ('<button type="button" class="lg-mini' + (T.tier !== 2 ? ' on' : '') + '" data-tw-tier="1" aria-pressed="' + (T.tier !== 2) + '">Visit 1</button>' +
+        '<button type="button" class="lg-mini' + (T.tier === 2 ? ' on' : '') + '" data-tw-tier="2" aria-pressed="' + (T.tier === 2) + '">Visit 2 · Regular</button>') : '') +
+      '<button type="button" class="lg-mini' + (T.listenFirst ? ' on' : '') + '" data-tw-listen aria-pressed="' + !!T.listenFirst + '">👂 Listen first</button>' +
+      (T.warmup && T.warmup.length && T.warmupDone ? '<button type="button" class="lg-mini" data-tw-wu-open>✨ Warm-up</button>' : '') +
+    '</div>';
+    var warmupHTML = '';
+    if(T.warmup && T.warmup.length && !T.warmupDone){
+      warmupHTML = '<section class="tw-warmup" aria-label="Quick word warm-up">' +
+        '<div class="tw-wu-head"><b>✨ Quick word warm-up · Tap to hear</b><button type="button" class="lg-mini" data-tw-wu-skip>Start →</button></div>' +
+        '<div class="tw-wu-grid">' + T.warmup.map(function(w, wi){
+          var ok = !!(T.warmupChecked && T.warmupChecked[wi]);
+          return '<div class="tw-wu-card' + (ok ? ' done' : '') + '">' +
+            '<button type="button" class="tw-wu-say" data-tw-wu-say="' + wi + '"><b lang="ko">' + esc(w.ko) + '</b><small>' + esc(w.en) + '</small></button>' +
+            '<button type="button" class="lg-mini tw-wu-ok" data-tw-wu-ok="' + wi + '" aria-label="Got ' + esc(w.ko) + '" aria-pressed="' + ok + '">' + (ok ? '✓' : 'Got it') + '</button></div>';
+        }).join('') + '</div></section>';
+    }
     var hasMic = typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    var lastThem = -1;
+    T.log.forEach(function(e, i){ if(e.who === 'them') lastThem = i; });
     var log = T.log.map(function(e, i){
       if(e.who === 'hint') return '<li class="tw-hint" role="status">' + ccIcon('bulb') + '<span>' + esc(e.text) + '</span></li>';
       if(e.who === 'note') return '<li class="tw-hint tw-note" role="status">' + ccIcon('sparkle') + '<span>That works. You could also say <b lang="ko">' + esc(e.ko) + '</b> (' + esc(e.en) + ').</span></li>';
       var me = e.who === 'me';
+      var masked = !!(T.listenFirst && !me && i === lastThem && !(T.revealed && T.revealed[i]));
       return '<li class="lg-line' + (me ? ' lg-me' : '') + (me && e.g === 'oops' ? ' tw-oops' : '') + (T.speaking === i ? ' playing' : '') + '" data-tw-line="' + i + '">' +
         '<span class="lg-who">' + esc(me ? 'You' : f.en) + '</span>' +
-        '<div class="lg-bubble">' + townWordsHTML(e, i) +
+        '<div class="lg-bubble">' + (masked ? '<button type="button" class="tw-mask-btn" data-tw-reveal="' + i + '">👂 Listen first · Tap to show Hangul</button>' : townWordsHTML(e, i)) +
           (e.typed ? '<span class="tw-typed">You typed: ' + esc(e.typed) + '</span>' : '') +
           (T.showEn[i] ? '<span class="lg-en">' + esc(e.en) + '</span>' : '') +
           '<span class="lg-tools"><button type="button" class="lg-mini" data-tw-say="' + i + '" aria-label="Hear this line">' + ccIcon('sound') + '</button>' +
@@ -328,13 +395,36 @@
       turn = '<div class="tw-turn"><div class="lg-bar"><button type="button" class="btn btn-primary" data-tw-finish>' + ccIcon('check') + ' Finish</button></div></div>';
     } else if(!T.waiting && n && n.c){
       var tried = T.tried[T.node] || [];
-      var opts = n.c.map(function(c, i){
-        var off = tried.indexOf(i) !== -1;
-        return '<li><button type="button" class="lg-opt tw-opt' + (off ? ' wrong' : '') + '" data-tw-opt="' + i + '"' + (off ? ' disabled aria-disabled="true"' : '') + '><span lang="ko">' + esc(c.ko) + '</span>' +
-          (T.choiceEn || off ? '<small>' + esc(c.en) + '</small>' : '') + '</button></li>'; }).join('');
+      var mode = T.inputMode === 'build' ? 'build' : 'choices';
+      var bodyHTML = '';
+      if(mode === 'build'){
+        var chunks = (T.chunks && T.chunks[T.node]) || ((T.chunks = T.chunks || {})[T.node] = townBuildChunks(n));
+        var picked = (T.pickedChunks && T.pickedChunks[T.node]) || ((T.pickedChunks = T.pickedChunks || {})[T.node] = []);
+        var trayHTML = picked.length
+          ? picked.map(function(ci, pi){ var ch = chunks[ci]; return ch ? '<button type="button" class="tw-chip on" data-tw-unpick="' + pi + '" lang="ko">' + esc(ch.text) + '</button>' : ''; }).join('')
+          : '<span class="tw-tray-hint">Tap Korean chunks below to build your reply</span>';
+        var bankHTML = chunks.map(function(ch, ci){
+          var used = picked.indexOf(ci) !== -1;
+          return '<button type="button" class="tw-chip' + (used ? ' used' : '') + '" data-tw-chunk="' + ci + '"' + (used ? ' disabled' : '') + ' lang="ko">' + esc(ch.text) + '</button>';
+        }).join('');
+        bodyHTML = '<div class="tw-builder">' +
+          '<div class="tw-tray" aria-live="polite">' + trayHTML + '</div>' +
+          '<div class="tw-bank">' + bankHTML + '</div>' +
+          '<div class="tw-build-bar"><button type="button" class="btn btn-ghost" data-tw-chunk-clear' + (!picked.length ? ' disabled' : '') + '>Clear</button>' +
+            '<button type="button" class="btn btn-primary" data-tw-chunk-send' + (!picked.length ? ' disabled' : '') + '>Send reply</button></div></div>';
+      } else {
+        var opts = n.c.map(function(c, i){
+          var off = tried.indexOf(i) !== -1;
+          return '<li><button type="button" class="lg-opt tw-opt' + (off ? ' wrong' : '') + '" data-tw-opt="' + i + '"' + (off ? ' disabled aria-disabled="true"' : '') + '><span lang="ko">' + esc(c.ko) + '</span>' +
+            (T.choiceEn || off ? '<small>' + esc(c.en) + '</small>' : '') + '</button></li>'; }).join('');
+        bodyHTML = '<ul class="lg-opts">' + opts + '</ul>';
+      }
       turn = '<div class="tw-turn" role="group" aria-label="Your answer">' +
-        '<div class="tw-turn-head"><b>Your turn</b><button type="button" class="lg-mini" data-tw-cen aria-pressed="' + !!T.choiceEn + '">' + (T.choiceEn ? 'Hide English' : 'English') + '</button></div>' +
-        '<ul class="lg-opts">' + opts + '</ul>' +
+        '<div class="tw-turn-head"><b>Your turn</b>' +
+          '<div class="tw-mode-pills"><button type="button" class="lg-mini' + (mode === 'choices' ? ' on' : '') + '" data-tw-mode="choices" aria-pressed="' + (mode === 'choices') + '">Choices</button>' +
+          '<button type="button" class="lg-mini' + (mode === 'build' ? ' on' : '') + '" data-tw-mode="build" aria-pressed="' + (mode === 'build') + '">Build</button>' +
+          (mode === 'choices' ? '<button type="button" class="lg-mini" data-tw-cen aria-pressed="' + !!T.choiceEn + '">' + (T.choiceEn ? 'Hide English' : 'English') + '</button>' : '') +
+        '</div></div>' + bodyHTML +
         '<form class="tw-type" data-tw-form autocomplete="off"><label for="twType">Or type your answer, in Korean or in English letters (like <i>gamsahamnida</i>)</label>' +
           '<span class="tw-type-row"><input id="twType" type="text" lang="ko" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Type your answer" value="' + esc(T.typed || '') + '">' +
           (hasMic ? '<button type="button" class="btn btn-ghost" data-tw-mic aria-label="Speak Korean answer" title="Speak Korean">🎙️</button>' : '') +
@@ -342,7 +432,7 @@
           (T.typeMsg ? '<span class="tw-type-msg" role="status">' + esc(T.typeMsg) + '</span>' : '') + '</form></div>';
     }
     var bar = '<div class="lg-bar tw-bar"><button type="button" class="btn btn-ghost lg-slow" data-tw-slow aria-pressed="' + !!T.slow + '">' + ccIcon('turtle') + (T.slow ? ' Slower: on' : ' Slower') + '</button></div>';
-    return tierBar + '<p class="lg-hint">' + ccIcon('talk') + ' Listen, then answer. Tap any word to see what it means.</p>' +
+    return tierBar + warmupHTML + '<p class="lg-hint">' + ccIcon('talk') + ' Listen, then answer. Tap any word to see what it means.</p>' +
       '<ol class="lg-lines tw-log">' + log + '</ol>' + turn + wordBox + bar;
   }
   function townDebriefHTML(f, T){
@@ -421,6 +511,44 @@
     on('[data-tw-finish]', function(){ townFinish(f); });
     on('[data-tw-open]', function(b){ townOpenTalk(b.dataset.twOpen); });
     on('[data-tw-tier]', function(b){ var want = +b.dataset.twTier; if(want !== T.tier) townOpenTalk(f.id, want); });
+    on('[data-tw-listen]', function(){
+      T.listenFirst = !T.listenFirst;
+      try { localStorage.setItem('cc-listen-first', JSON.stringify(T.listenFirst)); } catch(e){}
+      renderTownTalk();
+    });
+    on('[data-tw-reveal]', function(b){ T.revealed = T.revealed || {}; T.revealed[+b.dataset.twReveal] = true; renderTownTalk(); });
+    on('[data-tw-wu-open]', function(){ T.warmupDone = false; renderTownTalk(); });
+    on('[data-tw-wu-skip]', function(){ T.warmupDone = true; renderTownTalk(); });
+    on('[data-tw-wu-say]', function(b){ var w = T.warmup && T.warmup[+b.dataset.twWuSay]; if(w) try { Speech.speak(w.ko); } catch(x){} });
+    on('[data-tw-wu-ok]', function(b){
+      var idx = +b.dataset.twWuOk, w = T.warmup && T.warmup[idx]; if(!w) return;
+      T.warmupChecked = T.warmupChecked || {}; T.warmupChecked[idx] = true;
+      try { Learner.record(w.ko, 'read', 'good', { mode: 'warmup' }); Learner.record(w.ko, 'hear', 'good', { mode: 'warmup' }); } catch(e){}
+      if(T.warmup.every(function(_x, i){ return T.warmupChecked[i]; })) T.warmupDone = true;
+      renderTownTalk();
+    });
+    on('[data-tw-mode]', function(b){ T.inputMode = b.dataset.twMode === 'build' ? 'build' : 'choices'; renderTownTalk(); });
+    on('[data-tw-chunk]', function(b){
+      var ci = +b.dataset.twChunk;
+      T.pickedChunks = T.pickedChunks || {};
+      var arr = T.pickedChunks[T.node] || (T.pickedChunks[T.node] = []);
+      if(arr.indexOf(ci) === -1) arr.push(ci);
+      var ch = T.chunks && T.chunks[T.node] && T.chunks[T.node][ci];
+      if(ch) try { Speech.speak(ch.text); } catch(e){}
+      renderTownTalk();
+    });
+    on('[data-tw-unpick]', function(b){
+      var pi = +b.dataset.twUnpick, arr = T.pickedChunks && T.pickedChunks[T.node];
+      if(arr && pi >= 0 && pi < arr.length) arr.splice(pi, 1);
+      renderTownTalk();
+    });
+    on('[data-tw-chunk-clear]', function(){ if(T.pickedChunks) T.pickedChunks[T.node] = []; renderTownTalk(); });
+    on('[data-tw-chunk-send]', function(){
+      var chunks = T.chunks && T.chunks[T.node], arr = T.pickedChunks && T.pickedChunks[T.node];
+      if(!chunks || !arr || !arr.length) return;
+      var txt = arr.map(function(ci){ return chunks[ci] ? chunks[ci].text : ''; }).filter(Boolean).join(' ');
+      if(txt) townTyped(f, txt);
+    });
     on('[data-tw-mic]', function(b){
       var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if(!SR) return;

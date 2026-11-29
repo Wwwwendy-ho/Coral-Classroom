@@ -19,8 +19,8 @@
         [0, '좋은 여행 되세요.', 'Have a good trip.', '좋은=good;여행=trip=여행;되세요=have (may it be)']
       ],
       qs:[
-        { q:'안나는 왜 한국에 왔어요?', en:'Why did Anna come to Korea?', o:[['여행 왔어요.', 'To travel.'], ['일하러 왔어요.', 'To work.'], ['공부하러 왔어요.', 'To study.']], a:0, at:[2, 3] },
-        { q:'며칠 동안 있을 거예요?', en:'How many days will she stay?', o:[['사흘 동안요.', 'Three days.'], ['일주일 동안요.', 'A week.'], ['한 달 동안요.', 'A month.']], a:1, at:[4, 5] }
+        { q:'안나는 왜 한국에 왔어요?', en:'Why did Anna come to Korea?', o:[['여행하러 한국에 왔어요.', 'She came to Korea to travel.'], ['일하러 한국에 왔어요.', 'She came to Korea to work.'], ['공부하러 한국에 왔어요.', 'She came to Korea to study.']], a:0, at:[2, 3] },
+        { q:'며칠 동안 있을 거예요?', en:'How many days will she stay?', o:[['사흘 동안 있을 거예요.', 'She will stay for three days.'], ['일주일 동안 있을 거예요.', 'She will stay for a week.'], ['한 달 동안 있을 거예요.', 'She will stay for a month.']], a:1, at:[4, 5] }
       ] },
     { id:'hotel', en:'The hotel', ko:'호텔에서', cast:[['Front desk','직원'], ['Anna','안나']],
       lines:[
@@ -64,8 +64,8 @@
         [1, '여기요, 물 좀 주세요.', 'Excuse me, some water, please.', '여기요=excuse me (to call staff)=여기;물=water=물;좀=some, please;주세요=please give me=주세요']
       ],
       qs:[
-        { q:'몇 명이 왔어요?', en:'How many people came?', o:[['한 명이요.', 'One.'], ['두 명이요.', 'Two.'], ['세 명이요.', 'Three.']], a:1, at:[1] },
-        { q:'뭐가 매워요?', en:'What is spicy?', o:[['비빔밥이요.', 'The bibimbap.'], ['김치찌개요.', 'The kimchi stew.'], ['물이요.', 'The water.']], a:1, at:[4] }
+        { q:'몇 명이 왔어요?', en:'How many people came?', o:[['한 명이 식당에 왔어요.', 'One person came to the restaurant.'], ['두 명이 식당에 왔어요.', 'Two people came to the restaurant.'], ['세 명이 식당에 왔어요.', 'Three people came to the restaurant.']], a:1, at:[1] },
+        { q:'뭐가 매워요?', en:'What is spicy?', o:[['비빔밥이 조금 매워요.', 'The bibimbap is a little spicy.'], ['김치찌개가 조금 매워요.', 'The kimchi stew is a little spicy.'], ['불고기가 조금 매워요.', 'The bulgogi is a little spicy.']], a:1, at:[4] }
       ] },
     { id:'shopping', en:'Shopping', ko:'옷 가게에서', cast:[['Clerk','직원'], ['Anna','안나']],
       lines:[
@@ -79,7 +79,7 @@
       ],
       qs:[
         { q:'처음 티셔츠는 얼마예요?', en:'How much is the first T-shirt?', o:[['만 원이에요.', 'Ten thousand won.'], ['만 오천 원이에요.', 'Fifteen thousand won.'], ['이만 원이에요.', 'Twenty thousand won.']], a:2, at:[0, 1] },
-        { q:'안나는 무슨 색을 사요?', en:'What color does Anna buy?', o:[['흰색이요.', 'White.'], ['파란색이요.', 'Blue.'], ['빨간색이요.', 'Red.']], a:1, at:[5, 6] }
+        { q:'안나는 무슨 색을 사요?', en:'What color does Anna buy?', o:[['흰색 티셔츠로 주세요.', 'The white T-shirt, please.'], ['파란색 티셔츠로 주세요.', 'The blue T-shirt, please.'], ['빨간색 티셔츠로 주세요.', 'The red T-shirt, please.']], a:1, at:[5, 6] }
       ] },
     { id:'subway', en:'The subway', ko:'지하철 타기', cast:[['A local','시민'], ['Anna','안나']],
       lines:[
@@ -106,7 +106,7 @@
         [0, '만 이천 원이에요.', 'That is twelve thousand won.', '만=ten thousand;이천=two thousand;원이에요=won it is=원']
       ],
       qs:[
-        { q:'안나는 어디로 가요?', en:'Where is Anna going?', o:[['서울역이요.', 'Seoul Station.'], ['공항이요.', 'The airport.'], ['호텔이요.', 'The hotel.']], a:0, at:[1] },
+        { q:'안나는 어디로 가요?', en:'Where is Anna going?', o:[['서울역으로 가 주세요.', 'To Seoul Station, please.'], ['공항으로 가 주세요.', 'To the airport, please.'], ['호텔로 가 주세요.', 'To the hotel, please.']], a:0, at:[1] },
         { q:'얼마나 걸려요?', en:'How long does it take?', o:[['십 분쯤 걸려요.', 'About ten minutes.'], ['삼십 분쯤 걸려요.', 'About thirty minutes.'], ['한 시간쯤 걸려요.', 'About an hour.']], a:1, at:[3, 4] }
       ] },
     { id:'way', en:'Asking the way', ko:'길 묻기', cast:[['A local','시민'], ['Anna','안나']],
@@ -149,8 +149,8 @@
         [0, '내일은 날씨가 좋아요.', 'Tomorrow the weather is nice.', '내일은=tomorrow=내일;날씨가=the weather=날씨;좋아요=is good, nice']
       ],
       qs:[
-        { q:'오늘 날씨가 어때요?', en:'What is the weather like today?', o:[['더워요.', 'It is hot.'], ['추워요.', 'It is cold.'], ['따뜻해요.', 'It is warm.']], a:1, at:[1] },
-        { q:'안나는 우산을 어디에서 사요?', en:'Where will Anna buy an umbrella?', o:[['편의점에서 사요.', 'At a convenience store.'], ['시장에서 사요.', 'At the market.'], ['호텔에서 사요.', 'At the hotel.']], a:0, at:[4, 5] }
+        { q:'오늘 날씨가 어때요?', en:'What is the weather like today?', o:[['오늘은 좀 더워요.', 'It is a little hot today.'], ['오늘은 좀 추워요.', 'It is a little cold today.'], ['오늘은 좀 따뜻해요.', 'It is a little warm today.']], a:1, at:[1] },
+        { q:'안나는 우산을 어디에서 사요?', en:'Where will Anna buy an umbrella?', o:[['편의점에서 우산을 사요.', 'She buys an umbrella at a convenience store.'], ['시장에서 우산을 사요.', 'She buys an umbrella at the market.'], ['호텔에서 우산을 사요.', 'She buys an umbrella at the hotel.']], a:0, at:[4, 5] }
       ] },
     { id:'market', en:'At the market', ko:'시장에서', cast:[['Seller','사장님'], ['Anna','안나']],
       lines:[
@@ -163,8 +163,8 @@
         [0, '감사합니다. 또 오세요.', 'Thank you. Come again.', '감사합니다=thank you;또=again;오세요=please come=와요']
       ],
       qs:[
-        { q:'사과 다섯 개에 얼마예요?', en:'How much are five apples?', o:[['오천 원이에요.', 'Five thousand won.'], ['만 원이에요.', 'Ten thousand won.'], ['이만 원이에요.', 'Twenty thousand won.']], a:1, at:[1] },
-        { q:'귤은 어때요?', en:'What are the tangerines like?', o:[['달아요.', 'Sweet.'], ['매워요.', 'Spicy.'], ['비싸요.', 'Expensive.']], a:0, at:[3] }
+        { q:'사과 다섯 개에 얼마예요?', en:'How much are five apples?', o:[['다섯 개에 오천 원이에요.', 'Five for five thousand won.'], ['다섯 개에 만 원이에요.', 'Five for ten thousand won.'], ['다섯 개에 이만 원이에요.', 'Five for twenty thousand won.']], a:1, at:[1] },
+        { q:'귤은 어때요?', en:'What are the tangerines like?', o:[['이 귤은 아주 달아요.', 'These tangerines are very sweet.'], ['이 귤은 아주 매워요.', 'These tangerines are very spicy.'], ['이 귤은 아주 비싸요.', 'These tangerines are very expensive.']], a:0, at:[3] }
       ] },
     { id:'goodbye', en:'Saying goodbye', ko:'다음에 또 만나요', cast:[['Minsu','민수'], ['Anna','안나']],
       lines:[
@@ -177,7 +177,7 @@
         [0, '잘 가요. 건강하세요!', 'Goodbye. Take care!', '잘=well, safely;가요=go=가요;건강하세요=stay healthy, take care']
       ],
       qs:[
-        { q:'안나는 언제 캐나다로 돌아가요?', en:'When does Anna go back to Canada?', o:[['오늘 돌아가요.', 'Today.'], ['내일 돌아가요.', 'Tomorrow.'], ['다음 주에 돌아가요.', 'Next week.']], a:1, at:[0] },
-        { q:'한국 여행은 어땠어요?', en:'How was the trip to Korea?', o:[['재미있었어요.', 'It was fun.'], ['심심했어요.', 'It was boring.'], ['무서웠어요.', 'It was scary.']], a:0, at:[3] }
+        { q:'안나는 언제 캐나다로 돌아가요?', en:'When does Anna go back to Canada?', o:[['오늘 캐나다로 돌아가요.', 'She goes back to Canada today.'], ['내일 캐나다로 돌아가요.', 'She goes back to Canada tomorrow.'], ['다음 주에 캐나다로 돌아가요.', 'She goes back to Canada next week.']], a:1, at:[0] },
+        { q:'한국 여행은 어땠어요?', en:'How was the trip to Korea?', o:[['한국 여행은 정말 재미있었어요.', 'The trip to Korea was really fun.'], ['한국 여행은 정말 심심했어요.', 'The trip to Korea was really boring.'], ['한국 여행은 정말 무서웠어요.', 'The trip to Korea was really scary.']], a:0, at:[3] }
       ] }
   ];
