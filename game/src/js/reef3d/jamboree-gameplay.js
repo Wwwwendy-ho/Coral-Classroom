@@ -527,6 +527,14 @@
       var a = (i / 4) * Math.PI * 2 + 0.4;
       g.add(jpMesh(new THREE.SphereGeometry(0.09, 8, 6), bodyMat, Math.cos(a) * 0.22, 0.09, Math.sin(a) * 0.22));
     }
+    // Translucent turquoise ripple aura ring beneath active buddy
+    var aura = jpMesh(
+      new THREE.TorusGeometry(0.42, 0.035, 8, 20),
+      jpMat('#48cae4', { transparent: true, opacity: 0.55, emissive: '#2ec4b6', emissiveIntensity: 0.45 }),
+      0, 0.03, 0
+    );
+    aura.rotation.x = Math.PI / 2;
+    g.add(aura);
     return g;
   }
 
@@ -1049,11 +1057,46 @@
     }
     if(!show) return;
     var parcel = new window.THREE.Group();
-    parcel.add(jpMesh(new window.THREE.BoxGeometry(0.28, 0.22, 0.28), jpMat('#f4a261'), 0, 0, 0));
+    parcel.add(jpMesh(new window.THREE.BoxGeometry(0.28, 0.22, 0.28), jpMat('#f4a261', { emissive: '#f4a261', emissiveIntensity: 0.14 }), 0, 0, 0));
     parcel.add(jpMesh(new window.THREE.BoxGeometry(0.3, 0.05, 0.08), jpMat('#e63946'), 0, 0, 0));
-    parcel.position.set(0.45, 0.56, 0.1);
+    parcel.add(jpMesh(new window.THREE.BoxGeometry(0.08, 0.05, 0.3), jpMat('#e63946'), 0, 0, 0));
+    parcel.add(jpMesh(new window.THREE.SphereGeometry(0.06, 8, 6), jpMat('#ffd166', { emissive: '#ffd166', emissiveIntensity: 0.35 }), 0, 0.14, 0));
+    parcel.position.set(0.58, 0.72, -0.35);
+    parcel.userData.baseY = 0.72;
     view.guide.add(parcel);
     ctx.parcelGroup = parcel;
+  }
+
+  function jpSyncParcel(view){
+    if(!view) return;
+    var ws = window.WorldState && typeof window.WorldState.get === 'function' ? window.WorldState.get() : null;
+    var jp = jpState();
+    var hasParcel = Boolean((ws && ws.errands && ws.errands.carriedParcel) || (jp && jp.errand && jp.errand.active));
+    jpAttachParcel(view, hasParcel);
+  }
+
+  function jpHeartBurst(view){
+    var ctx = jpEnsureCtx(view);
+    if(!ctx || !ctx.root || !window.THREE || !view || !view.guide) return;
+    var gp = view.guide.position;
+    var colors = ['#ff7aa2', '#ffd166', '#fff3b0'];
+    for(var i = 0; i < 12; i++){
+      var a = (i / 12) * Math.PI * 2;
+      var mesh = jpMesh(
+        new window.THREE.SphereGeometry(0.075, 8, 6),
+        jpMat(colors[i % colors.length], { transparent: true, opacity: 0.95, emissive: colors[i % colors.length], emissiveIntensity: 0.5 }),
+        gp.x + Math.cos(a) * 0.35, (gp.y || 0) + 0.65, gp.z + Math.sin(a) * 0.35
+      );
+      ctx.root.add(mesh);
+      ctx.particles.push({
+        mesh: mesh,
+        vx: Math.cos(a) * 0.85,
+        vy: 1.45 + (i % 3) * 0.35,
+        vz: Math.sin(a) * 0.85,
+        life: 0,
+        maxLife: 1.05
+      });
+    }
   }
 
   function jpAdvanceErrand(view, venueId){
@@ -1267,8 +1310,8 @@
     jpBuildCounterProps(view);
     jpApplyCosmetics(view);
     jpSyncHomeIsland(view);
+    jpSyncParcel(view);
     var jp = jpState();
-    if(jp.errand && jp.errand.active) jpAttachParcel(view, true);
     if(jp.buddy && (jp.buddyTurns || 0) > 0){
       var ctx = view._jp;
       if(ctx && ctx.root && window.THREE && !ctx.buddyGroup){
@@ -1370,6 +1413,10 @@
     ctx.lanterns.forEach(function(lan){
       lan.position.y = lan.userData.baseY + (calm ? 0.1 : Math.sin(t * 1.4 + lan.userData.phase) * 0.25 + (t % 4) * 0.15);
     });
+    if(ctx.parcelGroup && !calm){
+      ctx.parcelGroup.position.y = (ctx.parcelGroup.userData.baseY || 0.72) + Math.sin(t * 3.1) * 0.06;
+      ctx.parcelGroup.rotation.y += step * 0.9;
+    }
   }
 
   function jpDispose(view){
@@ -1406,6 +1453,9 @@
     applyCosmetics: jpApplyCosmetics,
     triggerFlashEvent: jpTriggerFlashEvent,
     advanceErrand: jpAdvanceErrand,
+    syncParcel: jpSyncParcel,
+    heartBurst: jpHeartBurst,
+    showBanner: jpShowBanner,
     openShellCamera: jpOpenShellCamera,
     openHomeDecorator: jpOpenHomeDecorator,
     triggerLanternFestival: jpTriggerLanternFestival,

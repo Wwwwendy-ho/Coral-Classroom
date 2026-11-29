@@ -6034,6 +6034,12 @@
 
     // Venue-matched soft light cones (pendants, sconces, or Subway train headlights!)
     var coneMat = regionInteriorGlowConeMat();
+    if(kind === 'cafe' || kind === 'restaurant' || kind === 'shop' || kind === 'hotel' || kind === 'friend'){
+      coneMat = coneMat.clone();
+      coneMat.color.setHex(0xffe7b8);
+      coneMat.opacity = Math.max(coneMat.opacity || 0.08, 0.14);
+      disposables.push(coneMat);
+    }
     if(kind === 'cafe'){
       [-2.04, -0.44].forEach(function(lx){
         var cone = new T.Mesh(new T.CylinderGeometry(0.12, 0.72, 1.32, 16, 1, true), coneMat);

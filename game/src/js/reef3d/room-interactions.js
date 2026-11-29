@@ -1110,7 +1110,12 @@
       var st = getState(view);
       if(!st) return;
       if(mood === 'curious') triggerPoliteness(view, 'casual_slip');
-      else celebrate(view, st.kind);
+      else {
+        celebrate(view, st.kind);
+        if(typeof window !== 'undefined' && window.JamboreePlay && typeof window.JamboreePlay.heartBurst === 'function'){
+          try { window.JamboreePlay.heartBurst(view); } catch(_e){}
+        }
+      }
     }
 
     window.JamboreeRooms = {

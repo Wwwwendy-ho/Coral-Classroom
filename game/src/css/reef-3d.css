@@ -1019,3 +1019,48 @@ body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; t
 .jp-banner-en{ font-size:.78rem; opacity:.92; }
 .r3-prize-ko{ margin:4px 0; font-size:.95rem; font-weight:800; pointer-events:auto; }
 .r3-prize-say{ border:none; background:rgba(28,140,147,.16); border-radius:99px; padding:2px 7px; cursor:pointer; font-size:13px; }
+
+/* ---- Milestone 3: Friends & Errands Drawer (Zero-Overflow Compact Grid) ---- */
+.rf-modal{ position:fixed; inset:0; z-index:9400; display:flex; align-items:center; justify-content:center; padding:10px; background:rgba(8,24,42,.48); }
+.rf-card{ width:min(94vw, 620px); max-height:calc(100vh - 20px); display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:20px; background:#fffcf4; color:#2b1f12; border:2px solid #d9c08c; box-shadow:0 16px 40px rgba(8,24,42,.34); overflow:hidden; }
+.rf-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.rf-head h3{ margin:0; font:800 1.15rem 'Baloo 2',sans-serif; color:#135d63; }
+.rf-sub{ font-size:.72rem; font-weight:700; color:#7a6042; }
+.rf-close{ width:30px; height:30px; border:none; border-radius:99px; background:#efe5cb; color:#4f3212; font-size:16px; font-weight:800; cursor:pointer; }
+.rf-tabs{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+.rf-tab{ border:1.5px solid #dfd1b0; border-radius:11px; padding:6px 6px; background:#faf2df; color:#5a4429; font-weight:800; font-size:.78rem; cursor:pointer; white-space:nowrap; }
+.rf-tab.on{ background:#1c8c93; color:#fff; border-color:#157076; }
+.rf-active{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 10px; border-radius:12px; background:#e7f7f6; border:1.5px solid #9bd7d4; font-size:.80rem; }
+.rf-active-info{ min-width:0; flex:1; }
+.rf-active-ko{ font-size:.82rem; line-height:1.35; margin-top:2px; }
+.rf-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.rf-grid-2{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+.rf-item{ display:flex; flex-direction:column; justify-content:space-between; gap:5px; padding:8px 9px; border-radius:13px; background:#ffffff; border:1.5px solid #e6dac0; }
+.rf-item.active{ border-color:#1c8c93; background:#f0fbfb; }
+.rf-item.done{ border-color:#91cfa9; background:#f4fcf7; }
+.rf-item-top{ display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:.80rem; }
+.rf-item-sub{ font-size:.70rem; font-weight:700; color:#7a6042; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rf-badge{ font-size:.70rem; font-weight:800; color:#115d59; background:#e2f6f4; padding:1px 6px; border-radius:99px; }
+.rf-hearts{ font-size:.78rem; color:#d94862; letter-spacing:1px; }
+.rf-item-acts{ display:flex; gap:5px; }
+.rf-btn{ border:none; border-radius:9px; padding:5px 9px; font-size:.75rem; font-weight:800; cursor:pointer; background:#efe5cb; color:#4f3212; }
+.rf-btn.main{ background:#1c8c93; color:#fff; }
+.rf-btn.good{ background:#2f8f6b; color:#fff; }
+.rf-btn:disabled{ opacity:.42; cursor:default; }
+.rf-pager{ display:flex; align-items:center; justify-content:space-between; font-size:.76rem; font-weight:800; color:#6b5539; }
+.rf-quiz{ display:flex; flex-direction:column; gap:8px; }
+.rf-quiz-head{ display:flex; align-items:center; justify-content:space-between; font-size:.86rem; font-weight:800; color:#135d63; }
+.rf-pill{ padding:2px 8px; border-radius:99px; background:#ffeaa7; color:#744800; font-size:.74rem; }
+.rf-ko-box{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 11px; border-radius:12px; background:#f4f9fa; border:1.5px solid #bfe3e6; font-size:.92rem; line-height:1.4; }
+.rf-say{ border:none; background:#e2f6f4; border-radius:99px; width:30px; height:30px; cursor:pointer; flex:none; }
+.rf-fb{ font-size:.78rem; font-weight:800; color:#b8432b; background:#fff0ec; padding:5px 9px; border-radius:9px; }
+.rf-choices{ display:flex; flex-direction:column; gap:6px; }
+.rf-choice{ display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 9px; border-radius:11px; border:1.5px solid #d9cbb0; background:#fff; font-size:.86rem; line-height:1.35; }
+.rf-choice-ko{ flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:2px; }
+.rf-choice-pick{ flex:none; }
+.rf-foot{ display:flex; justify-content:flex-end; }
+@media (max-width:640px){
+  .rf-card{ width:min(96vw, 410px); padding:10px 11px; gap:7px; }
+  .rf-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .rf-tab{ font-size:.72rem; padding:5px 4px; }
+}

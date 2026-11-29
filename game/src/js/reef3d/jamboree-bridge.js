@@ -185,6 +185,11 @@
       addHidden('data-jmb-special', 'Region activity', function(){
         if(typeof R3 !== 'undefined' && R3 && R3.view) triggerSpecial(R3.view);
       });
+      addHidden('data-jmb-friends', 'Friends & errands', function(){
+        if(typeof R3 !== 'undefined' && R3 && R3.view && window.ReefFriends && ReefFriends.openDrawer){
+          ReefFriends.openDrawer(R3.view);
+        }
+      });
       var tb = addHidden('data-jmb-theme', 'Theme', function(){ toggleTheme(tb); });
       var mode = (window.WorldState && WorldState.get().cultureMode) || 'oceanic';
       tb.setAttribute('data-jmb-theme-mode', mode);
