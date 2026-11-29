@@ -9,7 +9,7 @@
 
   var STORAGE_PREFIX = 'cc-world-state:';
   var VALID_MODES = { oceanic: true, culture: true };
-  var VALID_WEATHER = { morning: true, golden: true, starlight: true, aurora: true };
+  var VALID_WEATHER = { morning: true, golden: true, sunset: true, rain: true, starlight: true, aurora: true };
   var VALID_TIDES = { low: true, mid: true, high: true };
   var VALID_BOK_ITEMS = { doubleDice: true, compassDice: true, currentWhistle: true };
 

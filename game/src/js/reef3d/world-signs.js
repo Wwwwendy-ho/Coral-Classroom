@@ -188,6 +188,14 @@
       keywords: ['가게', '얼마', '주세요'], color: '#b85442'
     },
     {
+      id: 'cove-bulletin', region: 'cove', matchTarget: 'bulletin',
+      en: 'Reef Daily', ko: '산호 신문',
+      phrase: '오늘의 산호 신문을 읽어 보세요!',
+      phraseEn: 'Read today\'s Reef Daily newspaper!',
+      gloss: '오늘의=today\'s=오늘;산호=coral=산호;신문을=newspaper=신문;읽어=read=읽다;보세요=try=보다',
+      keywords: ['신문', '오늘', '읽다'], color: '#1b6e8c'
+    },
+    {
       id: 'beach-dock', region: 'beach', matchTarget: 'dock',
       en: 'Bottle Beach', ko: '유리병 해변',
       phrase: '바다에 편지를 띄워 보세요!',
@@ -288,6 +296,7 @@
     var spaces = view && view.spaces;
     if(!spaces || !spaces.length) return null;
     if(def.matchTarget === 'dock') return spaces[0] || null;
+    if(def.matchTarget === 'bulletin') return spaces[Math.min(spaces.length - 1, 2)] || spaces[0] || null;
     if(def.matchTarget === 'shop'){
       return spaces.find(function(s){ return s.kind === 'shop'; }) || null;
     }

@@ -1090,3 +1090,10 @@ body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; t
   .cc-studio-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
   .cc-studio-tab{ font-size:.71rem; padding:5px 4px; }
 }
+
+/* ---- Checkpoint B Contrast Guards (prevent Midnight Reef button white-on-white inside light modals) ---- */
+.sl-card button, .rn-card button, .cs-card button{ color:#2b1f12; }
+.sl-choice, .sl-btn, .sl-close, .cs-close, .rn-btn, .rn-close{ color:#2b1f12 !important; }
+.sl-say, .rn-say{ color:#135d63 !important; }
+.cs-tab.on, .cs-play, .cs-next{ color:#ffffff !important; }
+.sl-choice.good, .sl-choice.bad{ color:#173247 !important; }

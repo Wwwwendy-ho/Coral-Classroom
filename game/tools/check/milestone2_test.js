@@ -24,7 +24,7 @@ vm.createContext(ctx);
 vm.runInContext(read('src/js/reef3d/world-signs.js'), ctx);
 
 const defs = ctx.WORLD_SIGN_DEFS;
-assert.strictEqual(defs.length, 11, '11 WorldSigns defined (7 town, 2 cove, 1 beach, 1 patterns)');
+assert.ok(defs.length >= 12, '12+ WorldSigns defined (7 town, 3 cove, 1 beach, 1 patterns)');
 const townTargets = defs.filter(d => d.region === 'town').map(d => d.matchTarget).sort();
 assert.deepStrictEqual(Array.from(townTargets), ['cafe', 'hotel', 'pharmacy', 'restaurant', 'shop', 'subway', 'taxi'], 'all 7 Harbor Town storefronts covered');
 

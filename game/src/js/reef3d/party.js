@@ -1104,6 +1104,9 @@
         return reef3dGoTo(view, 0);
       }
       var signHit = allHits.find(function(h){ return h.object.userData && h.object.userData.worldSignId; });
+      if(signHit && signHit.object.userData.worldSignId === 'cove-bulletin' && window.ReefNewspaper && typeof window.ReefNewspaper.open === 'function'){
+        return window.ReefNewspaper.open();
+      }
       if(signHit && window.WorldSigns && typeof window.WorldSigns.openSignCard === 'function'){
         return window.WorldSigns.openSignCard(view, signHit.object.userData.worldSignId);
       }

@@ -98,7 +98,8 @@
       row('rules', 'Sound rules', '발음 규칙', 'Why 한국어 is said [한구거]: the changes you can hear.',
         '<span class="lg-meter" role="img" aria-label="' + rulesDone + ' of ' + CAVES_RULES.length + ' rules checked"><i style="width:' + pct + '%"></i></span><small>' + rulesDone + ' of ' + CAVES_RULES.length + ' checked</small>',
         rulesDone === CAVES_RULES.length ? ccIcon('check') + ' Done' : '');
-    return '<div class="lg-intro"><h2>Hear the sounds, then say them</h2><p>Korean sounds that English doesn\'t have, practiced by ear first and then out loud. Recordings stay on this device.</p></div>' +
+    return '<div class="lg-intro"><h2>Hear the sounds, then say them</h2><p>Korean sounds that English doesn\'t have, practiced by ear first and then out loud. Recordings stay on this device.</p>' +
+      (window.ConnectedSpeechDojo ? '<p style="margin-top:8px"><button type="button" class="tw-tier" data-cv-dojo>🔗 Connected-Speech Dojo (연음)</button></p>' : '') + '</div>' +
       '<ul class="lg-list cv-secs">' + rows + '</ul>' + cavesTrickyHTML(tricky);
   }
   function cavesTrickyHTML(tricky){
@@ -499,5 +500,6 @@
     on('[data-cv-rule]', function(b){ cavesOpenRule(b.dataset.cvRule); });
     on('[data-cv-rules]', function(){ cavesStopAll(); C.rule = null; renderCaves(); window.scrollTo(0, 0); });
     on('[data-cv-ropt]', function(b){ cavesRuleAnswer(+b.dataset.cvRopt); });
+    on('[data-cv-dojo]', function(){ if(window.ConnectedSpeechDojo && ConnectedSpeechDojo.open) ConnectedSpeechDojo.open(); });
     if(C.line) cavesPaintPitch();
   }

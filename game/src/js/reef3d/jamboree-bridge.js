@@ -29,6 +29,12 @@
         try { if(window.CoveCustomizer && CoveCustomizer.applyHats) CoveCustomizer.applyHats(view); } catch(e){}
         try { if(window.CoveCustomizer && CoveCustomizer.syncDecor) CoveCustomizer.syncDecor(view); } catch(e){}
         try { if(window.CoveCustomizer && CoveCustomizer.applyMasteryFestival) CoveCustomizer.applyMasteryFestival(view); } catch(e){}
+        try {
+          if(window.WorldState && window.JamboreeVisuals && JamboreeVisuals.setWeather){
+            var savedW = WorldState.get().lighthouseWeather;
+            if(savedW && savedW !== 'morning') JamboreeVisuals.setWeather(view, savedW);
+          }
+        } catch(e){}
         if(view.wrap && !view._jmbPtr && typeof view.wrap.addEventListener === 'function'){
           view._jmbPtr = function(ev){
             if(!view.encounter || !view.encounter.interior) return;
@@ -128,14 +134,20 @@
         JamboreeRegions.openSignRepair(view);
       } else if(rid === 'beach' && window.JamboreePlay && JamboreePlay.startClamShellGame){
         JamboreePlay.startClamShellGame(view);
-      } else if(rid === 'caves' && window.JamboreeRegions && JamboreeRegions.triggerEchoWave){
-        JamboreeRegions.triggerEchoWave(view, 0.92);
+      } else if(rid === 'caves'){
+        if(window.JamboreeRegions && JamboreeRegions.triggerEchoWave) JamboreeRegions.triggerEchoWave(view, 0.92);
+        if(window.ConnectedSpeechDojo && typeof ConnectedSpeechDojo.open === 'function') ConnectedSpeechDojo.open();
       } else if(rid === 'light' && window.JamboreeVisuals && JamboreeVisuals.setWeather){
-        var modes = ['morning', 'golden', 'starlight', 'aurora'];
-        var cur = (window.WorldState && WorldState.get().lighthouseWeather) || 'morning';
+        var modes = ['morning', 'sunset', 'rain', 'starlight', 'aurora'];
+        var ws = window.WorldState ? WorldState.get() : null;
+        var cur = (ws && ws.lighthouseWeather) || 'morning';
         var next = modes[(modes.indexOf(cur) + 1) % modes.length];
         if(window.WorldState && WorldState.setLighthouseWeather) WorldState.setLighthouseWeather(next);
         JamboreeVisuals.setWeather(view, next);
+        if(window.WeatherChatter && typeof WeatherChatter.getChatter === 'function' && window.JamboreePlay && JamboreePlay.showBanner){
+          var ch = WeatherChatter.getChatter(next, (ws && ws.tidePhase) || 'mid');
+          if(ch) JamboreePlay.showBanner(view, ch.en, 3200, { ko: ch.ko, gloss: ch.w });
+        }
       } else if(window.JamboreePlay && JamboreePlay.openHomeDecorator){
         JamboreePlay.openHomeDecorator(view);
       }
@@ -198,6 +210,11 @@
       addHidden('data-jmb-decor', 'Wardrobe & decor', function(){
         if(typeof R3 !== 'undefined' && R3 && R3.view && window.CoveCustomizer && CoveCustomizer.openStudio){
           CoveCustomizer.openStudio(R3.view);
+        }
+      });
+      addHidden('data-jmb-news', 'Reef Daily', function(){
+        if(window.ReefNewspaper && typeof ReefNewspaper.open === 'function'){
+          ReefNewspaper.open();
         }
       });
       var tb = addHidden('data-jmb-theme', 'Theme', function(){ toggleTheme(tb); });

@@ -12801,10 +12801,12 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     ['[data-act="open-library"]', 'library', 'All decks', 'learn'],
     ['[data-act="open-stats"]', 'progress', 'Progress', 'learn'],
     ['[data-act="toggle-edit-mode"]', 'edit', 'Edit decks', 'learn'],
+    ['[data-jmb-news]', 'story', 'Reef Daily', 'learn'],
     ['[data-jmb-shop]', 'bag', 'Item shop', 'play'],
     ['[data-r3-games]', 'games', 'Minigames', 'play'],
     ['[data-jmb-friends]', 'heart', 'Friends & errands', 'play'],
     ['[data-jmb-decor]', 'island', 'Wardrobe & decor', 'play'],
+    ['[data-jmb-special]', 'sun', function(){ return (typeof R3 !== 'undefined' && R3.view && R3.view.region && R3.view.region.id === 'light') ? 'Cycle weather' : 'Island activity'; }, 'play'],
     ['[data-jmb-cam]', 'sparkle', 'Shell camera', 'play'],
     ['#askBtn', 'ask', function(b){ return b.getAttribute('aria-label') || 'Ask Shelly'; }, 'play'],
     ['[data-act="open-settings"]', 'settings', 'Settings', 'util'],
@@ -12830,6 +12832,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       '[data-r3-games]': 't-plum',
       '[data-jmb-friends]': 't-rose',
       '[data-jmb-decor]': 't-amber',
+      '[data-jmb-news]': 't-teal',
       '[data-jmb-camera]': 't-mint',
       '#askBtn': 't-sky',
       '[data-r3-voy]': 't-gold',
@@ -14496,7 +14499,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
 
   var STORAGE_PREFIX = 'cc-world-state:';
   var VALID_MODES = { oceanic: true, culture: true };
-  var VALID_WEATHER = { morning: true, golden: true, starlight: true, aurora: true };
+  var VALID_WEATHER = { morning: true, golden: true, sunset: true, rain: true, starlight: true, aurora: true };
   var VALID_TIDES = { low: true, mid: true, high: true };
   var VALID_BOK_ITEMS = { doubleDice: true, compassDice: true, currentWhistle: true };
 
@@ -17089,10 +17092,13 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     }).join('');
     app.innerHTML = '<div class="nav-row"><button class="back-btn" data-act="tw-home">⟵ Reef</button><span class="nav-title">' + ccIcon('talk') + ' Harbor Town</span></div>' +
       '<div class="lg-page">' +
-        '<div class="lg-intro"><h2>Talk with the townsfolk</h2><p>Jump straight into a conversation whenever you like. Your next suggested conversation is at the top.</p></div>' +
+        '<div class="lg-intro"><h2>Talk with the townsfolk</h2><p>Jump straight into a conversation whenever you like. Your next suggested conversation is at the top.</p>' +
+        (window.SpeechLevels ? '<p style="margin-top:8px"><button type="button" class="lg-mini" data-tw-banter>🎧 Overheard Banter</button></p>' : '') + '</div>' +
         '<ul class="lg-list">' + rows + '</ul>' +
       '</div>';
     app.querySelector('[data-act="tw-home"]').addEventListener('click', function(){ goHome(); });
+    var bBtn = app.querySelector('[data-tw-banter]');
+    if(bBtn) bBtn.addEventListener('click', function(){ if(window.SpeechLevels && SpeechLevels.openBanter) SpeechLevels.openBanter(); });
     app.querySelectorAll('[data-tw-open]').forEach(function(b){ b.addEventListener('click', function(){ townOpenTalk(b.dataset.twOpen); }); });
   }
 
@@ -17226,7 +17232,14 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     if(i == null){
       T.typed = text;
       var slip = townPatCheck(T, text, { typed: true })[0];
-      var diag = !slip ? townDiagnoseTypedSlip(text) : '';
+      var regDiag = '';
+      if(!slip && window.SpeechLevels && typeof window.SpeechLevels.diagnoseRegister === 'function'){
+        var regMap = { cafe: 'cafe-seahorse', restaurant: 'restaurant-otter', shop: 'shop-octopus', taxi: 'taxi-squid', subway: 'subway-ray', hotel: 'hotel-whale', pharmacy: 'pharmacy-shrimp', friend: 'friend-seal' };
+        var regInfo = window.SpeechLevels.canUseBanmal ? window.SpeechLevels.canUseBanmal(regMap[f.id] || f.id) : null;
+        var rd = window.SpeechLevels.diagnoseRegister(text, (regInfo && regInfo.allowed) ? 'casual' : 'polite');
+        if(rd && rd.slip && rd.messageEn) regDiag = rd.messageEn + (rd.suggestion ? ' ' + rd.suggestion : '');
+      }
+      var diag = !slip ? (regDiag || townDiagnoseTypedSlip(text)) : '';
       T.typeMsg = 'I did not quite catch that. ' + (slip ? 'Check ' + slip.word + ': ' + slip.why + ' ' : diag ? (diag + ' ') : '') + 'Try again, or tap one of the answers.';
       renderTownTalk();
       var again = app.querySelector('#twType'); if(again){ again.focus(); }
@@ -17279,10 +17292,15 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
   }
   function townChatHTML(f, T){
     var n = townActiveNodes(f, T).nodes[T.node];
+    var regMap2 = { cafe: 'cafe-seahorse', restaurant: 'restaurant-otter', shop: 'shop-octopus', taxi: 'taxi-squid', subway: 'subway-ray', hotel: 'hotel-whale', pharmacy: 'pharmacy-shrimp', friend: 'friend-seal' };
+    var wsNow = window.WorldState && typeof window.WorldState.get === 'function' ? window.WorldState.get() : null;
+    var banmalInfo = (window.SpeechLevels && typeof window.SpeechLevels.canUseBanmal === 'function') ? window.SpeechLevels.canUseBanmal(regMap2[f.id] || f.id, wsNow) : null;
+    var banmalOk = !!(banmalInfo && banmalInfo.allowed);
     var tierBar = '<div class="tw-tier-bar" role="group" aria-label="Conversation controls">' +
       (f.tier2 ? ('<button type="button" class="lg-mini' + (T.tier !== 2 ? ' on' : '') + '" data-tw-tier="1" aria-pressed="' + (T.tier !== 2) + '">Visit 1</button>' +
         '<button type="button" class="lg-mini' + (T.tier === 2 ? ' on' : '') + '" data-tw-tier="2" aria-pressed="' + (T.tier === 2) + '">Visit 2 · Regular</button>') : '') +
       '<button type="button" class="lg-mini' + (T.listenFirst ? ' on' : '') + '" data-tw-listen aria-pressed="' + !!T.listenFirst + '">👂 Listen first</button>' +
+      (banmalOk ? '<span class="lg-mini on" title="4+ hearts peer casual speech unlocked">말 놓을까요? (4♥)</span>' : '') +
       (T.warmup && T.warmup.length && T.warmupDone ? '<button type="button" class="lg-mini" data-tw-wu-open>✨ Warm-up</button>' : '') +
     '</div>';
     var warmupHTML = '';
@@ -18505,6 +18523,1673 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
   };
 })();
 /* end of src/js/errands-and-hearts.js */
+/* from src/js/weather-chatter.js */
+/* ============================================================================
+   weather-chatter.js — M5 Weather & Tide Korean Chatter
+   Exposes window.WeatherChatter = { WEATHERS, TIDES, CHATTER, getChatter }
+   ============================================================================ */
+(function(root){
+  'use strict';
+
+  var WEATHERS = {
+    morning: {
+      id: 'morning',
+      ko: '상쾌한 아침',
+      en: 'Fresh morning',
+      w: '상쾌한=fresh, crisp=상쾌해요;아침=morning=아침'
+    },
+    sunset: {
+      id: 'sunset',
+      ko: '붉은 노을',
+      en: 'Crimson sunset',
+      w: '붉은=crimson, red=붉어요;노을=sunset glow=노을'
+    },
+    rain: {
+      id: 'rain',
+      ko: '촉촉한 비',
+      en: 'Gentle rain',
+      w: '촉촉한=moist, gentle=촉촉해요;비=rain=비'
+    },
+    starlight: {
+      id: 'starlight',
+      ko: '별빛 밤',
+      en: 'Starlit night',
+      w: '별빛=starlight=별빛;밤=night=밤'
+    },
+    aurora: {
+      id: 'aurora',
+      ko: '바다 오로라',
+      en: 'Ocean aurora',
+      w: '바다=sea, ocean=바다;오로라=aurora=오로라'
+    }
+  };
+
+  var TIDES = {
+    low: {
+      id: 'low',
+      ko: '썰물',
+      en: 'Low tide',
+      w: '썰물=low tide (ebb tide)=썰물'
+    },
+    mid: {
+      id: 'mid',
+      ko: '중간 물때',
+      en: 'Mid tide',
+      w: '중간=middle=중간;물때=tide time=물때'
+    },
+    high: {
+      id: 'high',
+      ko: '밀물',
+      en: 'High tide',
+      w: '밀물=high tide (rising tide)=밀물'
+    }
+  };
+
+  var CHATTER = [
+    // Morning
+    {
+      id: 'morn_1',
+      weather: 'morning',
+      tide: null,
+      speaker: 'Shelly',
+      ko: '아침 공기가 정말 상쾌해요.',
+      en: 'The morning air is really fresh.',
+      w: '아침=morning=아침;공기가=air=공기;정말=really=정말;상쾌해요=is refreshing=상쾌해요',
+      special: '오늘의 첫 인사예요!'
+    },
+    {
+      id: 'morn_2',
+      weather: 'morning',
+      tide: null,
+      speaker: 'Lumi',
+      ko: '해가 뜨니까 바다가 반짝여요.',
+      en: 'Since the sun is rising, the sea is sparkling.',
+      w: '해가=the sun=해;뜨니까=since it rises=뜨다;바다가=the sea=바다;반짝여요=sparkles=반짝여요',
+      special: '아침 산책하기 좋은 시간이에요.'
+    },
+    {
+      id: 'morn_3',
+      weather: 'morning',
+      tide: 'low',
+      speaker: 'Harbor Baker',
+      ko: '아침 썰물 때 조개가 잘 보여요.',
+      en: 'At morning low tide, you can see shells clearly.',
+      w: '아침=morning=아침;썰물=low tide=썰물;때=time=때;조개가=shells=조개;잘=well=잘;보여요=are visible=보여요',
+      special: '모래사장을 천천히 걸어 보세요.'
+    },
+
+    // Sunset
+    {
+      id: 'sun_1',
+      weather: 'sunset',
+      tide: null,
+      speaker: 'Shelly',
+      ko: '하늘의 노을이 정말 예뻐요.',
+      en: 'The sunset glow in the sky is really pretty.',
+      w: '하늘의=of the sky=하늘;노을이=sunset glow=노을;정말=really=정말;예뻐요=is pretty=예뻐요',
+      special: '사진을 한 장 찍어 볼까요?'
+    },
+    {
+      id: 'sun_2',
+      weather: 'sunset',
+      tide: null,
+      speaker: 'Cafe Owner',
+      ko: '해 질 녘에 따뜻한 차가 최고예요.',
+      en: 'Warm tea is the best at sunset.',
+      w: '해=sun=해;질=setting=지다;녘에=around the time=녘;따뜻한=warm=따뜻해요;차가=tea=차;최고예요=is the best=최고',
+      special: '유자차 한 잔 어때요?'
+    },
+    {
+      id: 'sun_3',
+      weather: 'sunset',
+      tide: 'high',
+      speaker: 'Lumi',
+      ko: '밀물 위로 붉은 빛이 비쳐요.',
+      en: 'Red light reflects over the high tide.',
+      w: '밀물=high tide=밀물;위로=above, over=위;붉은=red=붉어요;빛이=light=빛;비쳐요=shines, reflects=비쳐요',
+      special: '파도 소리가 아주 부드러워요.'
+    },
+
+    // Rain
+    {
+      id: 'rain_1',
+      weather: 'rain',
+      tide: null,
+      speaker: 'Shelly',
+      ko: '밖에 비가 와요. 우산 챙기세요.',
+      en: 'It is raining outside. Please take an umbrella.',
+      w: '밖에=outside=밖;비가=rain=비;와요=comes (falls)=와요;우산=umbrella=우산;챙기세요=please pack, take=챙기다',
+      special: '빗소리를 들으면서 쉬어요.'
+    },
+    {
+      id: 'rain_2',
+      weather: 'rain',
+      tide: null,
+      speaker: 'Restaurant Server',
+      ko: '비 오는 날에는 파전이 맛있어요.',
+      en: 'On rainy days, savory pancakes are delicious.',
+      w: '비=rain=비;오는=coming=오다;날에는=on days=날;파전이=scallion pancake=파전;맛있어요=is delicious=맛있어요',
+      special: '따뜻한 국물 요리도 좋아요.'
+    },
+    {
+      id: 'rain_3',
+      weather: 'rain',
+      tide: 'mid',
+      speaker: 'Lumi',
+      ko: '빗방울이 바다 위에 동그랗게 떨어져요.',
+      en: 'Raindrops fall in circles onto the sea.',
+      w: '빗방울이=raindrops=빗방울;바다=sea=바다;위에=on top of=위;동그랗게=roundly=동그랗다;떨어져요=fall=떨어져요',
+      special: '촉촉한 바다 냄새가 나요.'
+    },
+
+    // Starlight
+    {
+      id: 'star_1',
+      weather: 'starlight',
+      tide: null,
+      speaker: 'Lumi',
+      ko: '밤하늘에 별이 정말 많아요.',
+      en: 'There are really many stars in the night sky.',
+      w: '밤하늘에=in the night sky=밤하늘;별이=stars=별;정말=really=정말;많아요=are many=많아요',
+      special: '별자리를 같이 찾아봐요.'
+    },
+    {
+      id: 'star_2',
+      weather: 'starlight',
+      tide: null,
+      speaker: 'Shelly',
+      ko: '조용한 밤바다가 마음을 편하게 해 줘요.',
+      en: 'The quiet night sea puts my mind at ease.',
+      w: '조용한=quiet=조용해요;밤바다가=night sea=밤바다;마음을=mind, heart=마음;편하게=comfortably=편해요;해=make, do=하다;줘요=gives (for me)=주다',
+      special: '등불 축제 준비도 잘 되고 있어요.'
+    },
+    {
+      id: 'star_3',
+      weather: 'starlight',
+      tide: 'low',
+      speaker: 'Pier Guide',
+      ko: '밤 썰물에는 모래길이 넓게 열려요.',
+      en: 'At night low tide, the sand path opens wide.',
+      w: '밤=night=밤;썰물에는=at low tide=썰물;모래길이=sand path=모래길;넓게=widely=넓어요;열려요=opens=열려요',
+      special: '작은 등불을 들고 걸어요.'
+    },
+
+    // Aurora
+    {
+      id: 'aur_1',
+      weather: 'aurora',
+      tide: null,
+      speaker: 'Lumi',
+      ko: '하늘에서 초록빛 오로라가 춤춰요.',
+      en: 'Green aurora light dances in the sky.',
+      w: '하늘에서=in the sky=하늘;초록빛=green light=초록빛;오로라가=the aurora=오로라;춤춰요=dances=춤춰요',
+      special: '아주 드문 행운의 밤이에요!'
+    },
+    {
+      id: 'aur_2',
+      weather: 'aurora',
+      tide: null,
+      speaker: 'Shelly',
+      ko: '이런 밤은 평생 기억에 남을 거예요.',
+      en: 'A night like this will stay in memory forever.',
+      w: '이런=like this=이런;밤은=night=밤;평생=for a lifetime=평생;기억에=in memory=기억;남을=remain=남다;거예요=will=거예요',
+      special: '소원을 하나 빌어 보세요.'
+    },
+    {
+      id: 'aur_3',
+      weather: 'aurora',
+      tide: 'high',
+      speaker: 'Subway Friend',
+      ko: '밀물 거울에 오로라가 두 배로 보여요.',
+      en: 'The aurora shows twice in the high-tide mirror.',
+      w: '밀물=high tide=밀물;거울에=in the mirror=거울;오로라가=the aurora=오로라;두=two=둘;배로=times (fold)=배;보여요=is seen=보여요',
+      special: '숨을 크게 들이마셔 보세요.'
+    },
+
+    // Tide-focused reactions (any weather)
+    {
+      id: 'tide_low_1',
+      weather: null,
+      tide: 'low',
+      speaker: 'Shelly',
+      ko: '지금은 썰물이에요. 갯벌이 넓어요.',
+      en: 'It is low tide now. The mudflat is wide.',
+      w: '지금은=now=지금;썰물이에요=it is low tide=썰물;갯벌이=mudflat=갯벌;넓어요=is wide=넓어요',
+      special: '작은 게들이 인사하고 있어요.'
+    },
+    {
+      id: 'tide_mid_1',
+      weather: null,
+      tide: 'mid',
+      speaker: 'Lumi',
+      ko: '지금은 물이 서서히 바뀌는 때예요.',
+      en: 'Now is the time when the water slowly changes.',
+      w: '지금은=now=지금;물이=the water=물;서서히=slowly=서서히;바뀌는=changing=바뀌다;때예요=is the time=때',
+      special: '배를 타기 딱 좋은 물때예요.'
+    },
+    {
+      id: 'tide_high_1',
+      weather: null,
+      tide: 'high',
+      speaker: 'Shelly',
+      ko: '지금은 밀물이에요. 파도가 가까이 와요.',
+      en: 'It is high tide now. The waves come close.',
+      w: '지금은=now=지금;밀물이에요=it is high tide=밀물;파도가=waves=파도;가까이=close, near=가까이;와요=come=와요',
+      special: '부두 끝에서 시원한 바람이 불어요.'
+    }
+  ];
+
+  function getChatter(weather, tide, options){
+    var opts = options || {};
+    var wKey = typeof weather === 'string' && WEATHERS[weather] ? weather : null;
+    var tKey = typeof tide === 'string' && TIDES[tide] ? tide : null;
+
+    var exact = [];
+    var weatherOnly = [];
+    var tideOnly = [];
+
+    for(var i = 0; i < CHATTER.length; i++){
+      var item = CHATTER[i];
+      if(wKey && tKey && item.weather === wKey && item.tide === tKey){
+        exact.push(item);
+      } else if(wKey && item.weather === wKey && item.tide === null){
+        weatherOnly.push(item);
+      } else if(tKey && item.tide === tKey && item.weather === null){
+        tideOnly.push(item);
+      }
+    }
+
+    var pool = exact.concat(weatherOnly).concat(tideOnly);
+    if(!pool.length) pool = CHATTER.slice();
+
+    if(opts.all) return pool.slice();
+    var idx = typeof opts.index === 'number' ? Math.abs(Math.floor(opts.index)) % pool.length : 0;
+    return pool[idx];
+  }
+
+  root.WeatherChatter = {
+    WEATHERS: WEATHERS,
+    TIDES: TIDES,
+    CHATTER: CHATTER,
+    getChatter: getChatter
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+/* end of src/js/weather-chatter.js */
+/* from src/js/newspaper.js */
+/* ============================================================================
+   newspaper.js — M6 Reef Daily Newspaper (산호 신문)
+   Exposes window.ReefNewspaper = { generate, renderHTML, open, close }
+   ============================================================================ */
+(function(){
+  'use strict';
+
+  var root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this);
+
+  function rnEsc(s){
+    if(typeof esc === 'function') return esc(s);
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function rnSpeak(ko){
+    if(!ko) return;
+    try {
+      if(typeof Sound !== 'undefined' && Sound && typeof Sound.isEnabled === 'function' && !Sound.isEnabled()) return;
+      if(typeof Speech !== 'undefined' && Speech && typeof Speech.speak === 'function'){
+        Speech.speak(ko);
+      }
+    } catch(_e){}
+  }
+
+  function renderTokens(ko, gloss, extraCls){
+    if(root.WorldWords && typeof root.WorldWords.render === 'function'){
+      return root.WorldWords.render(ko, gloss, extraCls);
+    }
+    var text = String(ko || '').trim();
+    if(!text) return '';
+    var tokens = text.split(/\s+/);
+    var entries = String(gloss || '').split(';').filter(Boolean).map(function(seg){
+      var p = seg.split('=');
+      return { ko: (p[0] || '').trim(), en: (p[1] || '').trim(), base: (p[2] || '').trim() };
+    });
+    var cls = extraCls ? (' ' + rnEsc(extraCls)) : '';
+    return tokens.map(function(tok, idx){
+      var clean = tok.replace(/[.,!?~]+$/, '');
+      var g = entries[idx] || null;
+      var wKo = (g && g.ko) || clean || tok;
+      var wEn = (g && g.en) || '';
+      var wBase = (g && g.base) || '';
+      return '<button type="button" class="ww-tok' + cls + '" lang="ko" data-ww-ko="' + rnEsc(wKo) + '" data-ww-en="' + rnEsc(wEn) + '" data-ww-base="' + rnEsc(wBase) + '">' + rnEsc(tok) + '</button>';
+    }).join(' ');
+  }
+
+  var REGION_STORIES = {
+    town: {
+      icon: '☕',
+      tag: 'Coral Town',
+      ko: '오늘 산호 마을 카페에서 따뜻한 커피를 마셨어요.',
+      en: 'Today I drank warm coffee at the Coral Town cafe.',
+      gloss: '오늘=today;산호=coral;마을=town;카페에서=at the cafe=카페;따뜻한=warm=따뜻하다;커피를=coffee=커피;마셨어요=drank=마시다',
+      newWord: { ko: '따뜻한', en: 'warm', note: 'from 따뜻하다 (to be warm)' }
+    },
+    beach: {
+      icon: '🏖️',
+      tag: 'Sunny Beach',
+      ko: '맑은 바다에서 작은 조개를 많이 찾았어요.',
+      en: 'I found many small shells at the clear beach.',
+      gloss: '맑은=clear=맑다;바다에서=at the sea=바다;작은=small=작다;조개를=shells=조개;많이=many;찾았어요=found=찾다',
+      newWord: { ko: '조개', en: 'seashell', note: 'noun · beach treasure' }
+    },
+    caves: {
+      icon: '🎶',
+      tag: 'Echo Caves',
+      ko: '동굴 안에서 신나는 노래를 크게 불렀어요.',
+      en: 'Inside the cave, we sang an exciting song loudly.',
+      gloss: '동굴=cave;안에서=inside=안;신나는=exciting=신나다;노래를=song=노래;크게=loudly=크다;불렀어요=sang=부르다',
+      newWord: { ko: '신나는', en: 'exciting', note: 'from 신나다 (to be excited)' }
+    },
+    lagoon: {
+      icon: '📖',
+      tag: 'Story Lagoon',
+      ko: '조용한 호수에서 재미있는 책을 천천히 읽었어요.',
+      en: 'At the quiet lagoon, I slowly read an interesting book.',
+      gloss: '조용한=quiet=조용하다;호수에서=at the lagoon=호수;재미있는=interesting=재미있다;책을=book=책;천천히=slowly;읽었어요=read=읽다',
+      newWord: { ko: '천천히', en: 'slowly', note: 'adverb · great for reading pace' }
+    },
+    light: {
+      icon: '🗼',
+      tag: 'Lighthouse',
+      ko: '높은 등대 위에서 반짝이는 별을 보았어요.',
+      en: 'From the tall lighthouse, I saw sparkling stars.',
+      gloss: '높은=tall=높다;등대=lighthouse;위에서=from above=위;반짝이는=sparkling=반짝이다;별을=stars=별;보았어요=saw=보다',
+      newWord: { ko: '반짝이는', en: 'sparkling', note: 'from 반짝이다 (to sparkle)' }
+    },
+    patterns: {
+      icon: '🧩',
+      tag: 'Pattern Reef',
+      ko: '예쁜 산호 길을 걸으면서 새 말을 배웠어요.',
+      en: 'Walking along the pretty coral path, I learned new words.',
+      gloss: '예쁜=pretty=예쁘다;산호=coral;길을=path=길;걸으면서=while walking=걷다;새=new;말을=words=말;배웠어요=learned=배우다',
+      newWord: { ko: '걸으면서', en: 'while walking', note: '-면서 means "while doing"' }
+    }
+  };
+
+  function getStatsSnapshot(opts){
+    opts = opts || {};
+    var knownCount = 0;
+    var learningCount = 0;
+    if(opts.learnerSummary){
+      var ls = opts.learnerSummary;
+      knownCount = (ls.read && ls.read.known) || 0;
+      learningCount = (ls.read && ls.read.learning) || 0;
+    } else if(typeof Learner !== 'undefined' && Learner && typeof Learner.summary === 'function'){
+      try {
+        var sum = Learner.summary();
+        knownCount = (sum.read && sum.read.known) || 0;
+        learningCount = (sum.read && sum.read.learning) || 0;
+      } catch(_e){}
+    }
+
+    var myWordsList = Array.isArray(opts.myWords)
+      ? opts.myWords
+      : (typeof S !== 'undefined' && S && Array.isArray(S.myWords) ? S.myWords : []);
+
+    var visited = Array.isArray(opts.visitedIslands) ? opts.visitedIslands.slice() : [];
+    if(!visited.length && typeof WorldState !== 'undefined' && WorldState && typeof WorldState.getState === 'function'){
+      try {
+        var ws = WorldState.getState();
+        if(ws && Array.isArray(ws.visitedRegions)) visited = ws.visitedRegions.slice();
+      } catch(_e){}
+    }
+    if(!visited.length){
+      visited = ['town', 'beach', 'caves'];
+    }
+
+    return {
+      knownCount: knownCount,
+      learningCount: learningCount,
+      myWords: myWordsList,
+      myWordsCount: myWordsList.length,
+      visited: visited
+    };
+  }
+
+  function buildWordSentence(myWordsList){
+    var sample = null;
+    for(var i = 0; i < myWordsList.length; i++){
+      var w = myWordsList[i];
+      if(w && w.text && /^[\uAC00-\uD7A3]+$/.test(String(w.text).trim()) && String(w.text).trim().length <= 6){
+        sample = { ko: String(w.text).trim(), en: String(w.en || w.meaning || 'favorite word').trim() };
+        break;
+      }
+    }
+    if(!sample){
+      return {
+        icon: '⭐',
+        tag: 'My Words',
+        ko: '오늘도 새로운 한국어 단어를 열심히 연습했어요.',
+        en: 'Today again, I practiced new Korean words diligently.',
+        gloss: '오늘도=today too=오늘;새로운=new=새롭다;한국어=Korean;단어를=words=단어;열심히=diligently;연습했어요=practiced=연습하다',
+        newWord: { ko: '열심히', en: 'diligently / hard', note: 'common encouragement adverb' }
+      };
+    }
+    return {
+      icon: '⭐',
+      tag: 'My Words',
+      ko: '오늘은 ' + sample.ko + ' 단어를 다시 복습했어요.',
+      en: 'Today I reviewed the word "' + sample.en + '" again.',
+      gloss: '오늘은=today=오늘;' + sample.ko + '=' + sample.en.replace(/[;=]/g, ' ') + ';단어를=word=단어;다시=again;복습했어요=reviewed=복습하다',
+      newWord: { ko: '복습했어요', en: 'reviewed', note: 'from 복습하다 (to review)' }
+    };
+  }
+
+  function generate(opts){
+    opts = opts || {};
+    var now = opts.now ? new Date(opts.now) : new Date();
+    var dateStr = now.getFullYear() + '.' + String(now.getMonth() + 1).padStart(2, '0') + '.' + String(now.getDate()).padStart(2, '0');
+    var snap = getStatsSnapshot(opts);
+    var readerName = String(opts.profileName || (typeof S !== 'undefined' && S && S.profile && S.profile.name) || '친구').trim() || '친구';
+
+    var sentences = [];
+    var newWords = [];
+
+    // 1. Opening greeting sentence (familiar)
+    sentences.push({
+      icon: '🐚',
+      tag: 'Top Story',
+      ko: '좋은 아침이에요, 오늘 바다가 정말 평화로워요.',
+      en: 'Good morning, the sea is really peaceful today.',
+      gloss: '좋은=good=좋다;아침이에요=it is morning=아침;오늘=today;바다가=the sea=바다;정말=really;평화로워요=is peaceful=평화롭다'
+    });
+    newWords.push({ ko: '평화로워요', en: 'is peaceful', note: 'from 평화롭다 (to be peaceful)' });
+
+    // 2-3. Recent island visit stories
+    var usedKeys = {};
+    for(var i = 0; i < snap.visited.length && sentences.length < 4; i++){
+      var rk = String(snap.visited[i] || '').toLowerCase();
+      if(REGION_STORIES[rk] && !usedKeys[rk]){
+        usedKeys[rk] = true;
+        var st = REGION_STORIES[rk];
+        sentences.push({
+          icon: st.icon,
+          tag: st.tag,
+          ko: st.ko,
+          en: st.en,
+          gloss: st.gloss
+        });
+        if(st.newWord && newWords.length < 3) newWords.push(st.newWord);
+      }
+    }
+    var fallbackKeys = ['town', 'beach', 'lagoon', 'caves'];
+    for(var f = 0; f < fallbackKeys.length && sentences.length < 3; f++){
+      var fk = fallbackKeys[f];
+      if(!usedKeys[fk]){
+        usedKeys[fk] = true;
+        var fst = REGION_STORIES[fk];
+        sentences.push({ icon: fst.icon, tag: fst.tag, ko: fst.ko, en: fst.en, gloss: fst.gloss });
+        if(fst.newWord && newWords.length < 3) newWords.push(fst.newWord);
+      }
+    }
+
+    // 4. My Words / FSRS study sentence
+    var wordSent = buildWordSentence(snap.myWords);
+    sentences.push({
+      icon: wordSent.icon,
+      tag: wordSent.tag,
+      ko: wordSent.ko,
+      en: wordSent.en,
+      gloss: wordSent.gloss
+    });
+    if(wordSent.newWord && newWords.length < 3) newWords.push(wordSent.newWord);
+
+    // 5. Closing weather/community sentence
+    sentences.push({
+      icon: '🌤️',
+      tag: 'Reef Weather',
+      ko: '내일도 우리 함께 즐겁게 이야기해요!',
+      en: 'Let us chat happily together tomorrow too!',
+      gloss: '내일도=tomorrow too=내일;우리=we;함께=together;즐겁게=happily=즐겁다;이야기해요=let us talk=이야기하다'
+    });
+
+    // Compute approximate familiarity (~90-95% familiar words)
+    var totalTokens = 0;
+    sentences.forEach(function(s){ totalTokens += s.ko.trim().split(/\s+/).length; });
+    var famPct = totalTokens > 0 ? Math.max(90, Math.min(95, Math.round(((totalTokens - newWords.length) / totalTokens) * 100))) : 92;
+
+    return {
+      titleKo: '산호 신문',
+      titleEn: 'Reef Daily',
+      issueDate: dateStr,
+      readerName: readerName,
+      headline: {
+        ko: '오늘의 산호초 소식',
+        en: "Today's Coral Reef Digest"
+      },
+      sentences: sentences,
+      newWords: newWords.slice(0, 3),
+      stats: {
+        knownCount: snap.knownCount,
+        learningCount: snap.learningCount,
+        myWordsCount: snap.myWordsCount,
+        familiarityPct: famPct
+      }
+    };
+  }
+
+  function renderHTML(issue, opts){
+    opts = opts || {};
+    var data = issue || generate();
+    var showEn = !!opts.showEn;
+    var newMap = {};
+    (data.newWords || []).forEach(function(nw){ newMap[nw.ko] = true; });
+
+    var rowsHtml = (data.sentences || []).map(function(s, idx){
+      var tokensHtml = renderTokens(s.ko, s.gloss, 'rn-tok');
+      return (
+        '<article class="rn-item">' +
+          '<div class="rn-item-head">' +
+            '<span class="rn-tag">' + rnEsc(s.icon || '📰') + ' ' + rnEsc(s.tag || 'News') + '</span>' +
+            '<button type="button" class="rn-say" data-rn-say="' + idx + '" aria-label="Listen to sentence ' + (idx + 1) + '">🔊</button>' +
+          '</div>' +
+          '<p class="rn-ko" lang="ko">' + tokensHtml + '</p>' +
+          '<p class="rn-en"' + (showEn ? '' : ' hidden') + '>' + rnEsc(s.en) + '</p>' +
+        '</article>'
+      );
+    }).join('');
+
+    var newWordsHtml = (data.newWords || []).map(function(nw){
+      return (
+        '<button type="button" class="rn-chip" data-rn-word="' + rnEsc(nw.ko) + '">' +
+          '<b lang="ko">' + rnEsc(nw.ko) + '</b>' +
+          '<span>' + rnEsc(nw.en) + '</span>' +
+        '</button>'
+      );
+    }).join('');
+
+    return (
+      '<div class="rn-card" role="dialog" aria-modal="true" aria-label="Reef Daily Newspaper">' +
+        '<header class="rn-head">' +
+          '<div class="rn-brand">' +
+            '<span class="rn-kicker">📰 ' + rnEsc(data.issueDate) + ' · ~' + rnEsc(data.stats.familiarityPct) + '% familiar</span>' +
+            '<h2><span lang="ko">' + rnEsc(data.titleKo) + '</span> <small>' + rnEsc(data.titleEn) + '</small></h2>' +
+          '</div>' +
+          '<div class="rn-actions">' +
+            '<button type="button" class="rn-peek" data-rn-peek aria-pressed="' + (showEn ? 'true' : 'false') + '">' + (showEn ? 'Hide EN' : 'Peek EN') + '</button>' +
+            '<button type="button" class="rn-close" data-rn-close aria-label="Close">×</button>' +
+          '</div>' +
+        '</header>' +
+        '<div class="rn-spotlight">' +
+          '<span class="rn-spot-lbl">New words today:</span>' +
+          '<div class="rn-chips">' + newWordsHtml + '</div>' +
+        '</div>' +
+        '<div class="rn-body">' + rowsHtml + '</div>' +
+      '</div>'
+    );
+  }
+
+  function ensureStyle(){
+    if(typeof document === 'undefined' || document.getElementById('reef-newspaper-style')) return;
+    var st = document.createElement('style');
+    st.id = 'reef-newspaper-style';
+    st.textContent = [
+      '#reef-newspaper-modal{position:fixed;inset:0;z-index:9990;background:rgba(8,24,38,.72);display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box}',
+      '.rn-card{width:100%;max-width:520px;max-height:calc(100dvh - 20px);background:#fdf9ef;color:#1b2a38;border-radius:18px;border:2px solid #d9c89e;box-shadow:0 16px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,sans-serif}',
+      '.rn-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:#f3e7c9;border-bottom:2px solid #dfd0a8}',
+      '.rn-kicker{display:block;font-size:11px;font-weight:700;color:#5a4b2c;letter-spacing:.02em}',
+      '.rn-head h2{margin:2px 0 0;font-size:18px;line-height:1.2} .rn-head h2 small{font-size:12px;font-weight:600;color:#5c6b78}',
+      '.rn-actions{display:flex;gap:6px;align-items:center}',
+      '.rn-peek{border:1px solid #8a7343;background:#fff;color:#3d3018;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer}',
+      '.rn-peek[aria-pressed="true"]{background:#1f6f68;color:#fff;border-color:#1f6f68}',
+      '.rn-close{width:32px;height:32px;border-radius:50%;border:1px solid #c9b88d;background:#fff;color:#1b2a38;font-size:20px;line-height:1;cursor:pointer}',
+      '.rn-spotlight{padding:8px 12px;background:#f9f3e2;border-bottom:1px solid #e6dac0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}',
+      '.rn-spot-lbl{font-size:11px;font-weight:700;color:#6b5a38}',
+      '.rn-chips{display:flex;flex-wrap:wrap;gap:6px}',
+      '.rn-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:999px;border:1px solid #d5b97a;background:#fff8e6;font-size:12px;cursor:pointer}',
+      '.rn-chip b{color:#0f524c} .rn-chip span{color:#52616f;font-size:11px}',
+      '.rn-body{padding:10px 12px;overflow-y:auto;display:grid;gap:8px}',
+      '.rn-item{background:#fff;border:1px solid #e4dcc6;border-radius:12px;padding:8px 10px}',
+      '.rn-item-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}',
+      '.rn-tag{font-size:11px;font-weight:700;color:#1f6f68}',
+      '.rn-say{border:1px solid #d5e2e0;background:#eef7f6;border-radius:999px;padding:2px 8px;font-size:13px;cursor:pointer}',
+      '.rn-ko{margin:0;font-size:15px;line-height:1.55;display:flex;flex-wrap:wrap;gap:4px}',
+      '.rn-tok{background:transparent;border:none;border-bottom:1px dashed #b9c7d4;padding:1px 2px;font-size:inherit;color:#152533;cursor:pointer;font-family:inherit}',
+      '.rn-tok:hover,.rn-tok:focus-visible{background:#e7f4f2;border-bottom-color:#1f6f68}',
+      '.rn-en{margin:5px 0 0;font-size:12px;color:#4a5c6b;line-height:1.35}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function close(){
+    if(typeof document === 'undefined') return;
+    var el = document.getElementById('reef-newspaper-modal');
+    if(el) el.remove();
+  }
+
+  function open(opts){
+    if(typeof document === 'undefined' || !document.body) return null;
+    ensureStyle();
+    close();
+    var issue = generate(opts);
+    var showEn = !!(opts && opts.showEn);
+    var wrap = document.createElement('div');
+    wrap.id = 'reef-newspaper-modal';
+    wrap.innerHTML = renderHTML(issue, { showEn: showEn });
+    document.body.appendChild(wrap);
+
+    wrap.addEventListener('click', function(ev){
+      if(ev.target === wrap || ev.target.closest('[data-rn-close]')){
+        close();
+        return;
+      }
+      var peek = ev.target.closest('[data-rn-peek]');
+      if(peek){
+        showEn = !showEn;
+        peek.setAttribute('aria-pressed', showEn ? 'true' : 'false');
+        peek.textContent = showEn ? 'Hide EN' : 'Peek EN';
+        wrap.querySelectorAll('.rn-en').forEach(function(p){ p.hidden = !showEn; });
+        return;
+      }
+      var say = ev.target.closest('[data-rn-say]');
+      if(say){
+        var idx = parseInt(say.getAttribute('data-rn-say'), 10);
+        if(issue.sentences[idx]) rnSpeak(issue.sentences[idx].ko);
+        return;
+      }
+      var chip = ev.target.closest('[data-rn-word]');
+      if(chip){
+        rnSpeak(chip.getAttribute('data-rn-word'));
+      }
+    });
+
+    return issue;
+  }
+
+  root.ReefNewspaper = {
+    generate: generate,
+    renderHTML: renderHTML,
+    open: open,
+    close: close
+  };
+})();
+/* end of src/js/newspaper.js */
+/* from src/js/connected-speech.js */
+/* ============================================================================
+   connected-speech.js — M6 Echo Caves Connected-Speech Dojo
+   Exposes window.ConnectedSpeechDojo = { RULES, buildDrill, open, close }
+   ============================================================================ */
+(function(){
+  'use strict';
+
+  var root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this);
+
+  function csEsc(s){
+    if(typeof esc === 'function') return esc(s);
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function csSpeak(ko){
+    if(!ko) return;
+    try {
+      if(typeof Sound !== 'undefined' && Sound && typeof Sound.isEnabled === 'function' && !Sound.isEnabled()) return;
+      if(typeof Speech !== 'undefined' && Speech && typeof Speech.speak === 'function'){
+        Speech.speak(ko);
+      }
+    } catch(_e){}
+  }
+
+  function csFx(ok){
+    try {
+      if(typeof Sound !== 'undefined' && Sound && typeof Sound.isEnabled === 'function' && Sound.isEnabled()){
+        if(ok && typeof Sound.correct === 'function') Sound.correct();
+        else if(!ok && typeof Sound.wrong === 'function') Sound.wrong();
+      }
+    } catch(_e){}
+  }
+
+  var RULES = {
+    liaison: {
+      id: 'liaison',
+      titleKo: '연음',
+      titleEn: 'Liaison',
+      summary: 'A final consonant slides smoothly into the next vowel syllable.',
+      items: [
+        {
+          id: 'lia-1', rule: 'liaison', written: '한국어', spoken: '한구거', en: 'Korean language',
+          tip: 'ㄱ in 국 slides into 어 -> [한구거]',
+          choices: ['한구거', '한국어', '한궁어']
+        },
+        {
+          id: 'lia-2', rule: 'liaison', written: '먹어요', spoken: '머거요', en: 'eat (polite)',
+          tip: 'ㄱ in 먹 slides into 어 -> [머거요]',
+          choices: ['머거요', '먹꺼요', '멍어요']
+        },
+        {
+          id: 'lia-3', rule: 'liaison', written: '음악', spoken: '으막', en: 'music',
+          tip: 'ㅁ in 음 slides into 악 -> [으막]',
+          choices: ['으막', '음막', '응악']
+        },
+        {
+          id: 'lia-4', rule: 'liaison', written: '집에', spoken: '지베', en: 'at home / to home',
+          tip: 'ㅂ in 집 slides into 에 -> [지베]',
+          choices: ['지베', '집페', '짐에']
+        }
+      ]
+    },
+    nasalization: {
+      id: 'nasalization',
+      titleKo: '비음화',
+      titleEn: 'Nasalization',
+      summary: 'Stop consonants (ㄱ, ㄷ, ㅂ) soften into nasals (ㅇ, ㄴ, ㅁ) before ㄴ or ㅁ.',
+      items: [
+        {
+          id: 'nas-1', rule: 'nasalization', written: '학년', spoken: '항년', en: 'school year / grade',
+          tip: 'ㄱ before ㄴ becomes ㅇ -> [항년]',
+          choices: ['항년', '학련', '한년']
+        },
+        {
+          id: 'nas-2', rule: 'nasalization', written: '국물', spoken: '궁물', en: 'broth / soup',
+          tip: 'ㄱ before ㅁ becomes ㅇ -> [궁물]',
+          choices: ['궁물', '구물', '군물']
+        },
+        {
+          id: 'nas-3', rule: 'nasalization', written: '작년', spoken: '장년', en: 'last year',
+          tip: 'ㄱ before ㄴ becomes ㅇ -> [장년]',
+          choices: ['장년', '자년', '잔년']
+        },
+        {
+          id: 'nas-4', rule: 'nasalization', written: '합니다', spoken: '함니다', en: 'do (formal polite)',
+          tip: 'ㅂ before ㄴ becomes ㅁ -> [함니다]',
+          choices: ['함니다', '합니다', '한니다']
+        }
+      ]
+    },
+    tensification: {
+      id: 'tensification',
+      titleKo: '경음화',
+      titleEn: 'Tensification',
+      summary: 'After ㄱ, ㄷ, or ㅂ, the next plain consonant tightens into a tense sound (ㄲ, ㄸ, ㅆ).',
+      items: [
+        {
+          id: 'ten-1', rule: 'tensification', written: '학교', spoken: '학꾜', en: 'school',
+          tip: 'ㄱ after ㄱ tightens to ㄲ -> [학꾜]',
+          choices: ['학꾜', '하교', '항교']
+        },
+        {
+          id: 'ten-2', rule: 'tensification', written: '식당', spoken: '식땅', en: 'restaurant',
+          tip: 'ㄷ after ㄱ tightens to ㄸ -> [식땅]',
+          choices: ['식땅', '시당', '싱당']
+        },
+        {
+          id: 'ten-3', rule: 'tensification', written: '국수', spoken: '국쑤', en: 'noodles',
+          tip: 'ㅅ after ㄱ tightens to ㅆ -> [국쑤]',
+          choices: ['국쑤', '구수', '궁수']
+        },
+        {
+          id: 'ten-4', rule: 'tensification', written: '먹고', spoken: '먹꼬', en: 'eat and...',
+          tip: 'ㄱ after ㄱ tightens to ㄲ -> [먹꼬]',
+          choices: ['먹꼬', '머고', '멍고']
+        }
+      ]
+    },
+    contractions: {
+      id: 'contractions',
+      titleKo: '축약',
+      titleEn: 'Contractions',
+      summary: 'Everyday spoken Korean blends common phrases into quick, natural contractions.',
+      items: [
+        {
+          id: 'con-1', rule: 'contractions', written: '무엇을', spoken: '뭘', en: 'what (object)',
+          tip: '무엇을 naturally shortens in speech to [뭘]',
+          choices: ['뭘', '뭥', '물']
+        },
+        {
+          id: 'con-2', rule: 'contractions', written: '어떻게 해', spoken: '어떡해', en: 'what should I do?',
+          tip: '어떻게 해 contracts in speech to [어떡해]',
+          choices: ['어떡해', '어떻해', '어덕해']
+        },
+        {
+          id: 'con-3', rule: 'contractions', written: '그것은', spoken: '그건', en: 'that thing (topic)',
+          tip: '그것은 shortens in conversation to [그건]',
+          choices: ['그건', '그것', '그걸']
+        },
+        {
+          id: 'con-4', rule: 'contractions', written: '이것은', spoken: '이건', en: 'this thing (topic)',
+          tip: '이것은 shortens in conversation to [이건]',
+          choices: ['이건', '이걸', '이것']
+        }
+      ]
+    }
+  };
+
+  function shuffleCopy(arr){
+    var a = arr.slice();
+    for(var i = a.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function buildDrill(opts){
+    opts = opts || {};
+    var ruleKey = opts.rule && RULES[opts.rule] ? opts.rule : 'all';
+    var pool = [];
+    Object.keys(RULES).forEach(function(k){
+      if(ruleKey === 'all' || ruleKey === k){
+        RULES[k].items.forEach(function(it){
+          pool.push({
+            id: it.id,
+            rule: it.rule,
+            ruleKo: RULES[k].titleKo,
+            ruleEn: RULES[k].titleEn,
+            written: it.written,
+            spoken: it.spoken,
+            en: it.en,
+            tip: it.tip,
+            choices: opts.shuffleChoices === false ? it.choices.slice() : shuffleCopy(it.choices)
+          });
+        });
+      }
+    });
+    if(opts.shuffle !== false) pool = shuffleCopy(pool);
+    if(opts.count && opts.count > 0) pool = pool.slice(0, opts.count);
+    return pool;
+  }
+
+  function ensureStyle(){
+    if(typeof document === 'undefined' || document.getElementById('connected-speech-style')) return;
+    var st = document.createElement('style');
+    st.id = 'connected-speech-style';
+    st.textContent = [
+      '#connected-speech-modal{position:fixed;inset:0;z-index:9991;background:rgba(10,18,36,.76);display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box}',
+      '.cs-card{width:100%;max-width:460px;max-height:calc(100dvh - 20px);background:#f7faff;color:#152238;border-radius:18px;border:2px solid #b8d0eb;box-shadow:0 16px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,sans-serif}',
+      '.cs-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#e4effc;border-bottom:1px solid #c3d8f2}',
+      '.cs-head h2{margin:0;font-size:16px} .cs-sub{font-size:11px;color:#3c5778;display:block}',
+      '.cs-close{width:30px;height:30px;border-radius:50%;border:1px solid #9cb9dc;background:#fff;font-size:18px;cursor:pointer}',
+      '.cs-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:8px 10px;background:#eef5fd;border-bottom:1px solid #d7e5f7}',
+      '.cs-tab{border:1px solid #bfd4ee;background:#fff;border-radius:8px;padding:5px 4px;font-size:11px;font-weight:700;cursor:pointer;color:#274466}',
+      '.cs-tab.active{background:#1d5fa7;color:#fff;border-color:#1d5fa7}',
+      '.cs-body{padding:12px;display:grid;gap:10px}',
+      '.cs-prompt{text-align:center;background:#fff;border:1px solid #d5e4f5;border-radius:14px;padding:12px}',
+      '.cs-rule-pill{display:inline-block;font-size:11px;font-weight:700;background:#e8f2fe;color:#1b4f8c;padding:3px 9px;border-radius:999px;margin-bottom:6px}',
+      '.cs-written{font-size:28px;font-weight:800;margin:4px 0;color:#0f2744}',
+      '.cs-en{font-size:13px;color:#4a607a;margin-bottom:8px}',
+      '.cs-hear{border:1px solid #1d5fa7;background:#1d5fa7;color:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer}',
+      '.cs-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}',
+      '.cs-choice{border:2px solid #c7daf0;background:#fff;border-radius:12px;padding:10px 6px;font-size:18px;font-weight:700;color:#152238;cursor:pointer}',
+      '.cs-choice.good{background:#e6f9ef;border-color:#1f9d5a;color:#0e5c33}',
+      '.cs-choice.bad{background:#fdeceb;border-color:#d64545;color:#7c1d1d}',
+      '.cs-feedback{background:#eef5fd;border-radius:10px;padding:8px 10px;font-size:12px;color:#1f3b5c;display:flex;justify-content:space-between;align-items:center;gap:8px}',
+      '.cs-next{border:none;background:#1d5fa7;color:#fff;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function close(){
+    if(typeof document === 'undefined') return;
+    var el = document.getElementById('connected-speech-modal');
+    if(el) el.remove();
+  }
+
+  function open(opts){
+    if(typeof document === 'undefined' || !document.body) return null;
+    ensureStyle();
+    close();
+
+    var activeRule = (opts && opts.rule && RULES[opts.rule]) ? opts.rule : 'all';
+    var drill = buildDrill({ rule: activeRule });
+    var idx = 0;
+    var score = 0;
+    var answered = false;
+
+    var wrap = document.createElement('div');
+    wrap.id = 'connected-speech-modal';
+    document.body.appendChild(wrap);
+
+    function render(){
+      var item = drill[idx] || drill[0];
+      var tabs = [
+        { k: 'all', lbl: 'All' },
+        { k: 'liaison', lbl: '연음' },
+        { k: 'nasalization', lbl: '비음화' },
+        { k: 'tensification', lbl: '경음화' },
+        { k: 'contractions', lbl: '축약' }
+      ].map(function(t){
+        return '<button type="button" class="cs-tab' + (activeRule === t.k ? ' active' : '') + '" data-cs-rule="' + csEsc(t.k) + '">' + csEsc(t.lbl) + '</button>';
+      }).join('');
+
+      var choicesHtml = item.choices.map(function(ch){
+        return '<button type="button" class="cs-choice" lang="ko" data-cs-choice="' + csEsc(ch) + '">' + csEsc(ch) + '</button>';
+      }).join('');
+
+      wrap.innerHTML = (
+        '<div class="cs-card" role="dialog" aria-modal="true" aria-label="Echo Caves Connected-Speech Dojo">' +
+          '<header class="cs-head">' +
+            '<div><h2>Echo Caves Sound Dojo</h2><span class="cs-sub">Card ' + (idx + 1) + ' of ' + drill.length + ' · Score ' + score + '</span></div>' +
+            '<button type="button" class="cs-close" data-cs-close aria-label="Close">×</button>' +
+          '</header>' +
+          '<div class="cs-tabs">' + tabs + '</div>' +
+          '<div class="cs-body">' +
+            '<div class="cs-prompt">' +
+              '<span class="cs-rule-pill">' + csEsc(item.ruleKo + ' · ' + item.ruleEn) + '</span>' +
+              '<div class="cs-written" lang="ko">' + csEsc(item.written) + '</div>' +
+              '<div class="cs-en">' + csEsc(item.en) + ' — How does it sound naturally?</div>' +
+              '<button type="button" class="cs-hear" data-cs-hear>🔊 Hear Natural Sound</button>' +
+            '</div>' +
+            '<div class="cs-choices">' + choicesHtml + '</div>' +
+            '<div class="cs-feedback" data-cs-fb hidden></div>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    render();
+
+    wrap.addEventListener('click', function(ev){
+      if(ev.target === wrap || ev.target.closest('[data-cs-close]')){
+        close();
+        return;
+      }
+      var tab = ev.target.closest('[data-cs-rule]');
+      if(tab){
+        activeRule = tab.getAttribute('data-cs-rule') || 'all';
+        drill = buildDrill({ rule: activeRule });
+        idx = 0;
+        answered = false;
+        render();
+        return;
+      }
+      var item = drill[idx];
+      if(!item) return;
+
+      if(ev.target.closest('[data-cs-hear]')){
+        csSpeak(item.written);
+        return;
+      }
+      var choiceBtn = ev.target.closest('[data-cs-choice]');
+      if(choiceBtn && !answered){
+        answered = true;
+        var picked = choiceBtn.getAttribute('data-cs-choice');
+        var ok = picked === item.spoken;
+        if(ok) score += 1;
+        csFx(ok);
+        csSpeak(item.written);
+
+        if(typeof Learner !== 'undefined' && Learner && typeof Learner.record === 'function'){
+          try { Learner.record(item.written, 'hear', ok ? 'good' : 'again', { mode: 'connected-dojo' }); } catch(_e){}
+        }
+
+        wrap.querySelectorAll('.cs-choice').forEach(function(b){
+          var val = b.getAttribute('data-cs-choice');
+          if(val === item.spoken) b.classList.add('good');
+          else if(b === choiceBtn && !ok) b.classList.add('bad');
+          b.disabled = true;
+        });
+
+        var fb = wrap.querySelector('[data-cs-fb]');
+        if(fb){
+          fb.hidden = false;
+          fb.innerHTML = '<span>' + csEsc((ok ? '✓ ' : '✗ ') + item.tip) + '</span>' +
+            '<button type="button" class="cs-next" data-cs-next>' + (idx + 1 < drill.length ? 'Next →' : 'Restart') + '</button>';
+        }
+        return;
+      }
+      if(ev.target.closest('[data-cs-next]')){
+        idx = (idx + 1) % drill.length;
+        answered = false;
+        render();
+      }
+    });
+
+    return drill;
+  }
+
+  root.ConnectedSpeechDojo = {
+    RULES: RULES,
+    buildDrill: buildDrill,
+    open: open,
+    close: close
+  };
+})();
+/* end of src/js/connected-speech.js */
+/* from src/js/speech-levels.js */
+/* ============================================================================
+   speech-levels.js — M6 Overheard 2-Speaker Banter + M7 Speech-Level Engine
+   Exposes window.SpeechLevels = {
+     OVERHEARD, PEER_IDS, canUseBanmal, diagnoseRegister,
+     renderBanterHTML, openBanter, closeBanter
+   }
+   ============================================================================ */
+(function(){
+  'use strict';
+
+  var root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this);
+
+  function slEsc(s){
+    if(typeof esc === 'function') return esc(s);
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function slSpeak(ko){
+    if(!ko) return;
+    try {
+      if(typeof Sound !== 'undefined' && Sound && typeof Sound.isEnabled === 'function' && !Sound.isEnabled()) return;
+      if(typeof Speech !== 'undefined' && Speech && typeof Speech.speak === 'function'){
+        Speech.speak(ko);
+      }
+    } catch(_e){}
+  }
+
+  function renderTokens(ko, gloss){
+    if(root.WorldWords && typeof root.WorldWords.render === 'function'){
+      return root.WorldWords.render(ko, gloss, 'sl-tok');
+    }
+    var text = String(ko || '').trim();
+    if(!text) return '';
+    var tokens = text.split(/\s+/);
+    var entries = String(gloss || '').split(';').filter(Boolean).map(function(seg){
+      var p = seg.split('=');
+      return { ko: (p[0] || '').trim(), en: (p[1] || '').trim(), base: (p[2] || '').trim() };
+    });
+    return tokens.map(function(tok, idx){
+      var clean = tok.replace(/[.,!?~]+$/, '');
+      var g = entries[idx] || null;
+      return '<button type="button" class="ww-tok sl-tok" lang="ko" data-ww-ko="' + slEsc((g && g.ko) || clean || tok) + '" data-ww-en="' + slEsc((g && g.en) || '') + '" data-ww-base="' + slEsc((g && g.base) || '') + '">' + slEsc(tok) + '</button>';
+    }).join(' ');
+  }
+
+  var PEER_IDS = ['bok', 'jisu', 'mira', 'echo', 'pip', 'hana', 'friend-seal'];
+
+  function canUseBanmal(residentId){
+    var id = String(residentId || '').trim();
+    var isPeer = PEER_IDS.indexOf(id) !== -1;
+    var hearts = 0;
+    if(typeof WorldState !== 'undefined' && WorldState && typeof WorldState.getFriendship === 'function'){
+      try {
+        var f = WorldState.getFriendship(id);
+        if(f && typeof f.hearts === 'number') hearts = f.hearts;
+      } catch(_e){}
+    }
+    var allowed = isPeer && hearts >= 4;
+    return {
+      allowed: allowed,
+      isPeer: isPeer,
+      hearts: hearts,
+      promptKo: allowed ? '말 놓을까요?' : '아직 존댓말이 좋아요.',
+      promptEn: allowed
+        ? 'You reached ' + hearts + '♥! Shall we switch to friendly casual speech (반말)?'
+        : (isPeer ? 'Reach 4♥ friendship to unlock casual speech (반말).' : 'Use polite speech (존댓말) with adult residents.')
+    };
+  }
+
+  function diagnoseRegister(text, expectedLevel){
+    var raw = String(text || '').trim();
+    var expected = expectedLevel === 'casual' ? 'casual' : 'polite';
+    if(!raw){
+      return {
+        ok: false,
+        detected: 'unknown',
+        expected: expected,
+        slip: false,
+        messageKo: '문장을 입력해 주세요.',
+        messageEn: 'Enter a Korean sentence to check its speech level.',
+        suggestion: ''
+      };
+    }
+
+    var clean = raw.replace(/[.!?~\s]+$/g, '');
+    var politeEnd = /(습니다|ㅂ니다|세요|십시오|해요|이에요|예요|아요|어요|여요|까요|나요|군요|네요|거든요|잖아요|요)$/.test(clean);
+    var politePronoun = /(^|\s)(저는|제가|저희|선생님|안녕하세요|감사합니다|고맙습니다|죄송합니다|미안합니다)(\s|$|[.,!?])/.test(raw);
+    var casualEnd = /(해|야|지|니|냐|가|와|자|봐|사|타|써|줘|먹어|마셔|좋아|싫어|고마워|미안해|알았어|몰라|괜찮아|있어|없어|했어|갔어|왔어|볼래|할래|줄래|안녕)$/.test(clean);
+    var casualPronoun = /(^|\s)(나는|내가|너는|네가|응|어|야)(\s|$|[.,!?])/.test(raw);
+
+    var detected = 'unknown';
+    if(politeEnd || (politePronoun && !casualEnd)) detected = 'polite';
+    else if(casualEnd || casualPronoun) detected = 'casual';
+
+    var mixedSlip = (politeEnd && casualPronoun) || (casualEnd && politePronoun);
+    var slip = mixedSlip || (detected !== 'unknown' && detected !== expected);
+
+    if(mixedSlip){
+      return {
+        ok: false,
+        detected: detected,
+        expected: expected,
+        slip: true,
+        messageKo: '높임말과 반말이 섞였어요!',
+        messageEn: 'Polite (존댓말) and casual (반말) markers are mixed in one sentence.',
+        suggestion: expected === 'polite' ? 'Use 저/제 with -아요/-어요/-요.' : 'Use 나/내 with casual endings (-아/-어/-야).'
+      };
+    }
+
+    if(slip){
+      if(expected === 'polite'){
+        return {
+          ok: false,
+          detected: 'casual',
+          expected: 'polite',
+          slip: true,
+          messageKo: '조금 더 공손한 존댓말이 좋아요.',
+          messageEn: 'That sounds casual (반말). Use polite speech (존댓말, ending in -요/-습니다) here.',
+          suggestion: 'Try adding -요 or -세요 at the end.'
+        };
+      }
+      return {
+        ok: false,
+        detected: 'polite',
+        expected: 'casual',
+        slip: true,
+        messageKo: '친구 사이니까 편하게 반말해도 돼요!',
+        messageEn: 'You used polite speech (존댓말) — with a 4–5♥ peer friend you can drop -요 (반말)!',
+        suggestion: 'Try dropping -요 for a warm casual tone.'
+      };
+    }
+
+    return {
+      ok: true,
+      detected: detected,
+      expected: expected,
+      slip: false,
+      messageKo: expected === 'polite' ? '자연스러운 존댓말이에요!' : '자연스러운 반말이에요!',
+      messageEn: expected === 'polite' ? 'Natural polite speech (존댓말)!' : 'Natural friendly casual speech (반말)!',
+      suggestion: ''
+    };
+  }
+
+  var OVERHEARD = [
+    {
+      id: 'banter-cafe-morning',
+      titleKo: '카페 아침 인사',
+      titleEn: 'Morning at the Reef Cafe',
+      region: 'town',
+      register: 'polite',
+      speakers: [
+        { id: 'cafe-seahorse', name: 'Chef Seahorse', icon: '🐴' },
+        { id: 'hana', name: 'Hana', icon: '🐢' }
+      ],
+      lines: [
+        {
+          speakerIdx: 0,
+          ko: '어서 오세요! 오늘 날씨가 정말 좋지요?',
+          en: 'Welcome! The weather is really nice today, isn’t it?',
+          gloss: '어서=quickly;오세요=come in=오다;오늘=today;날씨가=weather=날씨;정말=really;좋지요=is good=좋다'
+        },
+        {
+          speakerIdx: 1,
+          ko: '네, 따뜻한 유자차 한 잔 주세요.',
+          en: 'Yes, please give me one cup of warm yuja tea.',
+          gloss: '네=yes;따뜻한=warm=따뜻하다;유자차=yuja tea;한=one;잔=cup;주세요=please give=주다'
+        },
+        {
+          speakerIdx: 0,
+          ko: '잠시만 기다려 주세요. 금방 나와요.',
+          en: 'Please wait just a moment. It comes right out.',
+          gloss: '잠시만=just a moment=잠시;기다려=wait=기다리다;주세요=please=주다;금방=right away;나와요=comes out=나오다'
+        }
+      ],
+      question: {
+        promptEn: 'What did Hana order at the cafe?',
+        promptKo: '하나는 무엇을 주문했어요?',
+        choices: [
+          '따뜻한 유자차 한 잔을 주문했어요.',
+          '시원한 아이스 커피를 주문했어요.',
+          '달콤한 딸기 케이크를 주문했어요.'
+        ],
+        answerIdx: 0,
+        explainEn: 'Hana asked for 따뜻한 유자차 한 잔 (one cup of warm yuja tea).'
+      }
+    },
+    {
+      id: 'banter-beach-shells',
+      titleKo: '바닷가 조개 줍기',
+      titleEn: 'Shell Hunting at the Beach',
+      region: 'beach',
+      register: 'casual',
+      speakers: [
+        { id: 'pip', name: 'Pip', icon: '🦀' },
+        { id: 'mira', name: 'Mira', icon: '🐙' }
+      ],
+      lines: [
+        {
+          speakerIdx: 0,
+          ko: '미라야, 여기 반짝이는 조개 좀 봐!',
+          en: 'Mira, look at this sparkling shell here!',
+          gloss: '미라야=Mira;여기=here;반짝이는=sparkling=반짝이다;조개=seashell;좀=a bit;봐=look=보다'
+        },
+        {
+          speakerIdx: 1,
+          ko: '우와, 색깔이 정말 예쁘다!',
+          en: 'Whoa, the color is really pretty!',
+          gloss: '우와=whoa;색깔이=color=색깔;정말=really;예쁘다=is pretty'
+        },
+        {
+          speakerIdx: 0,
+          ko: '우리 하나씩 나눠 가지자.',
+          en: 'Let’s each take one and share.',
+          gloss: '우리=we;하나씩=one each=하나;나눠=share=나누다;가지자=let us keep=가지다'
+        }
+      ],
+      question: {
+        promptEn: 'What did Pip and Mira decide to do?',
+        promptKo: '핍과 미라는 무엇을 하기로 했어요?',
+        choices: [
+          '반짝이는 조개를 하나씩 나눠 가지기로 했어요.',
+          '모래성을 크게 만들고 집에 가기로 했어요.',
+          '바다에서 수영하고 점심을 먹기로 했어요.'
+        ],
+        answerIdx: 0,
+        explainEn: 'Pip suggested 하나씩 나눠 가지자 (let’s share one each).'
+      }
+    },
+    {
+      id: 'banter-caves-echo',
+      titleKo: '동굴 메아리 연습',
+      titleEn: 'Echo Cave Practice',
+      region: 'caves',
+      register: 'casual',
+      speakers: [
+        { id: 'echo', name: 'Echo', icon: '🐬' },
+        { id: 'jisu', name: 'Jisu', icon: '🐠' }
+      ],
+      lines: [
+        {
+          speakerIdx: 0,
+          ko: '지수야, 내 목소리 크게 들려?',
+          en: 'Jisu, can you hear my voice loudly?',
+          gloss: '지수야=Jisu;내=my;목소리=voice;크게=loudly=크다;들려=is heard=들리다'
+        },
+        {
+          speakerIdx: 1,
+          ko: '응! 동굴이라서 소리가 맑게 울려.',
+          en: 'Yeah! Because it is a cave, the sound rings clearly.',
+          gloss: '응=yeah;동굴이라서=because it is a cave=동굴;소리가=sound=소리;맑게=clearly=맑다;울려=echoes=울리다'
+        },
+        {
+          speakerIdx: 0,
+          ko: '그럼 같이 노래 불러 보자!',
+          en: 'Then let’s try singing a song together!',
+          gloss: '그럼=then;같이=together;노래=song;불러=sing=부르다;보자=let us try=보다'
+        }
+      ],
+      question: {
+        promptEn: 'Why did Echo’s voice ring so clearly?',
+        promptKo: '왜 에코의 목소리가 맑게 울렸어요?',
+        choices: [
+          '소리 동굴 안이라서 목소리가 맑게 울렸어요.',
+          '바닷바람이 강하게 불어서 크게 들렸어요.',
+          '마이크를 새로 사서 소리가 잘 나왔어요.'
+        ],
+        answerIdx: 0,
+        explainEn: 'Jisu explained 동굴이라서 소리가 맑게 울려 (because it’s a cave).'
+      }
+    },
+    {
+      id: 'banter-restaurant-lunch',
+      titleKo: '식당 점심 메뉴',
+      titleEn: 'Lunch at Otter Kitchen',
+      region: 'town',
+      register: 'polite',
+      speakers: [
+        { id: 'restaurant-otter', name: 'Otter Chef', icon: '🦦' },
+        { id: 'bok', name: 'Bok', icon: '🐡' }
+      ],
+      lines: [
+        {
+          speakerIdx: 0,
+          ko: '오늘 점심은 김치찌개하고 비빔밥이 맛있어요.',
+          en: 'For lunch today, kimchi stew and bibimbap are delicious.',
+          gloss: '오늘=today;점심은=lunch=점심;김치찌개하고=kimchi stew and=김치찌개;비빔밥이=bibimbap=비빔밥;맛있어요=is delicious=맛있다'
+        },
+        {
+          speakerIdx: 1,
+          ko: '저는 맵지 않은 비빔밥으로 주세요.',
+          en: 'Please give me the non-spicy bibimbap.',
+          gloss: '저는=I (polite)=저;맵지=spicy=맵다;않은=not=않다;비빔밥으로=as bibimbap=비빔밥;주세요=please give=주다'
+        },
+        {
+          speakerIdx: 0,
+          ko: '알겠습니다! 고추장은 조금만 넣을게요.',
+          en: 'Understood! I will put in just a little gochujang.',
+          gloss: '알겠습니다=understood=알다;고추장은=gochujang=고추장;조금만=just a little=조금;넣을게요=I will put in=넣다'
+        }
+      ],
+      question: {
+        promptEn: 'What kind of bibimbap did Bok ask for?',
+        promptKo: '복이는 어떤 비빔밥을 부탁했어요?',
+        choices: [
+          '맵지 않은 비빔밥을 부탁했어요.',
+          '고추장을 많이 넣은 비빔밥을 부탁했어요.',
+          '김치찌개와 같이 먹는 국수를 부탁했어요.'
+        ],
+        answerIdx: 0,
+        explainEn: 'Bok asked for 맵지 않은 비빔밥 (non-spicy bibimbap).'
+      }
+    },
+    {
+      id: 'banter-lagoon-book',
+      titleKo: '호수 책 추천',
+      titleEn: 'Book Pick at Story Lagoon',
+      region: 'lagoon',
+      register: 'casual',
+      speakers: [
+        { id: 'hana', name: 'Hana', icon: '🐢' },
+        { id: 'echo', name: 'Echo', icon: '🐬' }
+      ],
+      lines: [
+        {
+          speakerIdx: 0,
+          ko: '에코야, 지금 읽는 책 재미있어?',
+          en: 'Echo, is the book you are reading now interesting?',
+          gloss: '에코야=Echo;지금=now;읽는=reading=읽다;책=book;재미있어=is interesting=재미있다'
+        },
+        {
+          speakerIdx: 1,
+          ko: '응, 바다 여행 이야기라서 시간 가는 줄 몰라.',
+          en: 'Yeah, it’s a sea travel story so I lose track of time.',
+          gloss: '응=yeah;바다=sea;여행=travel;이야기라서=because it is a story=이야기;시간=time;가는=passing=가다;줄=way;몰라=do not know=모르다'
+        },
+        {
+          speakerIdx: 0,
+          ko: '다 읽으면 나도 빌려줘!',
+          en: 'When you finish reading it, lend it to me too!',
+          gloss: '다=all;읽으면=if you read=읽다;나도=me too=나;빌려줘=lend me=빌려주다'
+        }
+      ],
+      question: {
+        promptEn: 'What is Echo’s book about?',
+        promptKo: '에코가 읽는 책은 무슨 이야기예요?',
+        choices: [
+          '신나는 바다 여행 이야기예요.',
+          '맛있는 요리 만드는 이야기예요.',
+          '높은 산에 오르는 이야기예요.'
+        ],
+        answerIdx: 0,
+        explainEn: 'Echo said 바다 여행 이야기라서 (because it is a sea travel story).'
+      }
+    },
+    {
+      id: 'banter-subway-direction',
+      titleKo: '지하철 길 안내',
+      titleEn: 'Subway Directions',
+      region: 'town',
+      register: 'polite',
+      speakers: [
+        { id: 'mira', name: 'Mira', icon: '🐙' },
+        { id: 'subway-ray', name: 'Ray Stationmaster', icon: '🦈' }
+      ],
+      lines: [
+        {
+          speakerIdx: 0,
+          ko: '실례지만 산호 도서관은 몇 번 출구예요?',
+          en: 'Excuse me, which exit is the Coral Library?',
+          gloss: '실례지만=excuse me but=실례;산호=coral;도서관은=library=도서관;몇=which;번=number;출구예요=is the exit=출구'
+        },
+        {
+          speakerIdx: 1,
+          ko: '삼 번 출구로 나가서 오른쪽으로 가세요.',
+          en: 'Go out Exit 3 and head to the right.',
+          gloss: '삼=three;번=number;출구로=through exit=출구;나가서=go out and=나가다;오른쪽으로=to the right=오른쪽;가세요=please go=가다'
+        },
+        {
+          speakerIdx: 0,
+          ko: '친절하게 알려 주셔서 감사합니다!',
+          en: 'Thank you for telling me so kindly!',
+          gloss: '친절하게=kindly=친절하다;알려=inform=알리다;주셔서=for giving=주다;감사합니다=thank you'
+        }
+      ],
+      question: {
+        promptEn: 'How do you get to Coral Library from the station?',
+        promptKo: '산호 도서관에 가려면 어떻게 가야 해요?',
+        choices: [
+          '삼 번 출구로 나가서 오른쪽으로 가야 해요.',
+          '일 번 출구로 나가서 왼쪽으로 가야 해요.',
+          '지하철을 한 정거장 더 타고 가야 해요.'
+        ],
+        answerIdx: 0,
+        explainEn: 'Ray said 삼 번 출구로 나가서 오른쪽으로 가세요 (Exit 3, then right).'
+      }
+    },
+    {
+      id: 'banter-light-stars',
+      titleKo: '등대 별 구경',
+      titleEn: 'Stargazing at the Lighthouse',
+      region: 'light',
+      register: 'casual',
+      speakers: [
+        { id: 'jisu', name: 'Jisu', icon: '🐠' },
+        { id: 'bok', name: 'Bok', icon: '🐡' }
+      ],
+      lines: [
+        {
+          speakerIdx: 0,
+          ko: '복아, 오늘 밤 하늘에 별이 진짜 많다!',
+          en: 'Bok, there are really many stars in the night sky today!',
+          gloss: '복아=Bok;오늘=today;밤=night;하늘에=in the sky=하늘;별이=stars=별;진짜=really;많다=are many'
+        },
+        {
+          speakerIdx: 1,
+          ko: '맞아, 등대 불빛도 물 위에서 빛나네.',
+          en: 'Right, the lighthouse beam shines on the water too.',
+          gloss: '맞아=right=맞다;등대=lighthouse;불빛도=light too=불빛;물=water;위에서=on top=위;빛나네=shines=빛나다'
+        },
+        {
+          speakerIdx: 0,
+          ko: '우리 사진 한 장 같이 찍자!',
+          en: 'Let’s take a photo together!',
+          gloss: '우리=we;사진=photo;한=one;장=sheet;같이=together;찍자=let us take=찍다'
+        }
+      ],
+      question: {
+        promptEn: 'What did Jisu suggest doing at the lighthouse?',
+        promptKo: '지수는 등대에서 무엇을 하자고 했어요?',
+        choices: [
+          '같이 사진 한 장 찍자고 했어요.',
+          '배가 고프니까 식당에 가자고 했어요.',
+          '내일 아침에 다시 오자고 했어요.'
+        ],
+        answerIdx: 0,
+        explainEn: 'Jisu said 우리 사진 한 장 같이 찍자! (Let’s take a photo together!)'
+      }
+    },
+    {
+      id: 'banter-pharmacy-care',
+      titleKo: '약국 따뜻한 배려',
+      titleEn: 'Care at the Reef Pharmacy',
+      region: 'town',
+      register: 'polite',
+      speakers: [
+        { id: 'pharmacy-shrimp', name: 'Dr. Shrimp', icon: '🦐' },
+        { id: 'friend-seal', name: 'Seal', icon: '🦭' }
+      ],
+      lines: [
+        {
+          speakerIdx: 0,
+          ko: '목이 아프면 따뜻한 물을 자주 마시세요.',
+          en: 'If your throat hurts, please drink warm water often.',
+          gloss: '목이=throat=목;아프면=if it hurts=아프다;따뜻한=warm=따뜻하다;물을=water=물;자주=often;마시세요=please drink=마시다'
+        },
+        {
+          speakerIdx: 1,
+          ko: '네, 오늘 밤에는 일찍 푹 쉴게요.',
+          en: 'Yes, tonight I will rest deeply and early.',
+          gloss: '네=yes;오늘=today;밤에는=at night=밤;일찍=early;푹=deeply;쉴게요=I will rest=쉬다'
+        },
+        {
+          speakerIdx: 0,
+          ko: '내일은 금방 괜찮아질 거예요.',
+          en: 'Tomorrow you will feel better right away.',
+          gloss: '내일은=tomorrow=내일;금방=soon;괜찮아질=become okay=괜찮아지다;거예요=will be'
+        }
+      ],
+      question: {
+        promptEn: 'What advice did Dr. Shrimp give Seal?',
+        promptKo: '약사님은 물개에게 어떤 조언을 했어요?',
+        choices: [
+          '따뜻한 물을 자주 마시라고 했어요.',
+          '차가운 얼음 물을 많이 마시라고 했어요.',
+          '바닷바람을 맞으며 달리라고 했어요.'
+        ],
+        answerIdx: 0,
+        explainEn: 'Dr. Shrimp advised 따뜻한 물을 자주 마시세요 (drink warm water often).'
+      }
+    }
+  ];
+
+  function renderBanterHTML(dialogue, opts){
+    opts = opts || {};
+    var d = dialogue || OVERHEARD[0];
+    var showEn = !!opts.showEn;
+    var regBadge = d.register === 'casual' ? '💬 반말 (Casual · Peers)' : '🙇 존댓말 (Polite)';
+
+    var linesHtml = (d.lines || []).map(function(ln, idx){
+      var sp = d.speakers[ln.speakerIdx] || d.speakers[0];
+      return (
+        '<div class="sl-turn sl-s' + (ln.speakerIdx % 2) + '">' +
+          '<div class="sl-who">' +
+            '<span>' + slEsc(sp.icon) + ' <b>' + slEsc(sp.name) + '</b></span>' +
+            '<button type="button" class="sl-say" data-sl-say="' + idx + '" aria-label="Hear line ' + (idx + 1) + '">🔊</button>' +
+          '</div>' +
+          '<div class="sl-ko" lang="ko">' + renderTokens(ln.ko, ln.gloss) + '</div>' +
+          '<div class="sl-en"' + (showEn ? '' : ' hidden') + '>' + slEsc(ln.en) + '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    var q = d.question;
+    var qHtml = q ? (
+      '<div class="sl-quiz">' +
+        '<div class="sl-q-title">Check: ' + slEsc(q.promptEn) + ' <span lang="ko">(' + slEsc(q.promptKo) + ')</span></div>' +
+        '<div class="sl-q-choices">' +
+          q.choices.map(function(c, ci){
+            return '<button type="button" class="sl-q-btn" lang="ko" data-sl-ans="' + ci + '">' + slEsc(c) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div class="sl-q-fb" data-sl-fb hidden></div>' +
+      '</div>'
+    ) : '';
+
+    return (
+      '<div class="sl-card" role="dialog" aria-modal="true" aria-label="Overheard Reef Banter">' +
+        '<header class="sl-head">' +
+          '<div><span class="sl-badge">' + slEsc(regBadge) + '</span><h2><span lang="ko">' + slEsc(d.titleKo) + '</span> <small>' + slEsc(d.titleEn) + '</small></h2></div>' +
+          '<div class="sl-head-btns">' +
+            '<button type="button" class="sl-peek" data-sl-peek aria-pressed="' + (showEn ? 'true' : 'false') + '">' + (showEn ? 'Hide EN' : 'Peek EN') + '</button>' +
+            '<button type="button" class="sl-close" data-sl-close aria-label="Close">×</button>' +
+          '</div>' +
+        '</header>' +
+        '<div class="sl-body">' + linesHtml + qHtml + '</div>' +
+      '</div>'
+    );
+  }
+
+  function ensureStyle(){
+    if(typeof document === 'undefined' || document.getElementById('speech-levels-style')) return;
+    var st = document.createElement('style');
+    st.id = 'speech-levels-style';
+    st.textContent = [
+      '#speech-levels-modal{position:fixed;inset:0;z-index:9992;background:rgba(12,20,34,.74);display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box}',
+      '.sl-card{width:100%;max-width:480px;max-height:calc(100dvh - 20px);background:#fffdf9;color:#1b2836;border-radius:18px;border:2px solid #d7ccb4;box-shadow:0 16px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,sans-serif}',
+      '.sl-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:#f5efe0;border-bottom:1px solid #e1d6be}',
+      '.sl-badge{font-size:11px;font-weight:700;color:#6e4f1d;display:block}',
+      '.sl-head h2{margin:2px 0 0;font-size:16px} .sl-head h2 small{font-size:12px;color:#5a6875;font-weight:600}',
+      '.sl-head-btns{display:flex;gap:6px;align-items:center}',
+      '.sl-peek{border:1px solid #8c764c;background:#fff;border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700;cursor:pointer}',
+      '.sl-peek[aria-pressed="true"]{background:#1f6f68;color:#fff;border-color:#1f6f68}',
+      '.sl-close{width:30px;height:30px;border-radius:50%;border:1px solid #c9bc9f;background:#fff;font-size:18px;cursor:pointer}',
+      '.sl-body{padding:10px 12px;overflow-y:auto;display:grid;gap:8px}',
+      '.sl-turn{border-radius:12px;padding:8px 10px;border:1px solid #e4decb;background:#fff}',
+      '.sl-turn.sl-s1{background:#f3f9f8;border-color:#cfe6e3}',
+      '.sl-who{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px}',
+      '.sl-say{border:1px solid #d1e0de;background:#eef6f5;border-radius:999px;padding:2px 8px;cursor:pointer}',
+      '.sl-ko{font-size:15px;line-height:1.5;display:flex;flex-wrap:wrap;gap:4px}',
+      '.sl-tok{background:transparent;border:none;border-bottom:1px dashed #b9c7d4;padding:1px 2px;font-size:inherit;color:#152533;cursor:pointer;font-family:inherit}',
+      '.sl-en{margin-top:4px;font-size:12px;color:#4f5f6e}',
+      '.sl-quiz{background:#f8f5ec;border:1px solid #e2d7be;border-radius:12px;padding:10px}',
+      '.sl-q-title{font-size:12px;font-weight:700;margin-bottom:6px;color:#2b3a4a}',
+      '.sl-q-choices{display:grid;gap:6px}',
+      '.sl-q-btn{text-align:left;border:1px solid #cfc3a8;background:#fff;border-radius:10px;padding:7px 10px;font-size:13px;cursor:pointer}',
+      '.sl-q-btn.good{background:#e6f9ef;border-color:#1f9d5a;color:#0e5c33}',
+      '.sl-q-btn.bad{background:#fdeceb;border-color:#d64545;color:#7c1d1d}',
+      '.sl-q-fb{margin-top:6px;font-size:12px;color:#1f5e58;font-weight:600}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function closeBanter(){
+    if(typeof document === 'undefined') return;
+    var el = document.getElementById('speech-levels-modal');
+    if(el) el.remove();
+  }
+
+  function openBanter(idOrOpts){
+    if(typeof document === 'undefined' || !document.body) return null;
+    ensureStyle();
+    closeBanter();
+    var targetId = typeof idOrOpts === 'string' ? idOrOpts : (idOrOpts && idOrOpts.id);
+    var dialogue = OVERHEARD.find(function(x){ return x.id === targetId; }) || OVERHEARD[0];
+    var showEn = !!(idOrOpts && idOrOpts.showEn);
+
+    var wrap = document.createElement('div');
+    wrap.id = 'speech-levels-modal';
+    wrap.innerHTML = renderBanterHTML(dialogue, { showEn: showEn });
+    document.body.appendChild(wrap);
+
+    wrap.addEventListener('click', function(ev){
+      if(ev.target === wrap || ev.target.closest('[data-sl-close]')){
+        closeBanter();
+        return;
+      }
+      var peek = ev.target.closest('[data-sl-peek]');
+      if(peek){
+        showEn = !showEn;
+        peek.setAttribute('aria-pressed', showEn ? 'true' : 'false');
+        peek.textContent = showEn ? 'Hide EN' : 'Peek EN';
+        wrap.querySelectorAll('.sl-en').forEach(function(p){ p.hidden = !showEn; });
+        return;
+      }
+      var say = ev.target.closest('[data-sl-say]');
+      if(say){
+        var idx = parseInt(say.getAttribute('data-sl-say'), 10);
+        if(dialogue.lines[idx]) slSpeak(dialogue.lines[idx].ko);
+        return;
+      }
+      var ans = ev.target.closest('[data-sl-ans]');
+      if(ans && dialogue.question){
+        var picked = parseInt(ans.getAttribute('data-sl-ans'), 10);
+        var ok = picked === dialogue.question.answerIdx;
+        wrap.querySelectorAll('[data-sl-ans]').forEach(function(b){
+          var bi = parseInt(b.getAttribute('data-sl-ans'), 10);
+          if(bi === dialogue.question.answerIdx) b.classList.add('good');
+          else if(b === ans && !ok) b.classList.add('bad');
+          b.disabled = true;
+        });
+        var fb = wrap.querySelector('[data-sl-fb]');
+        if(fb){
+          fb.hidden = false;
+          fb.textContent = (ok ? '✓ ' : '✗ ') + dialogue.question.explainEn;
+        }
+      }
+    });
+
+    return dialogue;
+  }
+
+  root.SpeechLevels = {
+    OVERHEARD: OVERHEARD,
+    PEER_IDS: PEER_IDS,
+    canUseBanmal: canUseBanmal,
+    diagnoseRegister: diagnoseRegister,
+    renderBanterHTML: renderBanterHTML,
+    openBanter: openBanter,
+    closeBanter: closeBanter
+  };
+})();
+/* end of src/js/speech-levels.js */
 /* from src/js/caves-sounds.js */
   /* ---------- ECHO CAVES: the sounds, the sound rules and the pitch measure ----------
      The data for Echo Caves (caves.js), and its one piece of signal work, kept apart from the screens so the unit
@@ -18756,7 +20441,8 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       row('rules', 'Sound rules', '발음 규칙', 'Why 한국어 is said [한구거]: the changes you can hear.',
         '<span class="lg-meter" role="img" aria-label="' + rulesDone + ' of ' + CAVES_RULES.length + ' rules checked"><i style="width:' + pct + '%"></i></span><small>' + rulesDone + ' of ' + CAVES_RULES.length + ' checked</small>',
         rulesDone === CAVES_RULES.length ? ccIcon('check') + ' Done' : '');
-    return '<div class="lg-intro"><h2>Hear the sounds, then say them</h2><p>Korean sounds that English doesn\'t have, practiced by ear first and then out loud. Recordings stay on this device.</p></div>' +
+    return '<div class="lg-intro"><h2>Hear the sounds, then say them</h2><p>Korean sounds that English doesn\'t have, practiced by ear first and then out loud. Recordings stay on this device.</p>' +
+      (window.ConnectedSpeechDojo ? '<p style="margin-top:8px"><button type="button" class="tw-tier" data-cv-dojo>🔗 Connected-Speech Dojo (연음)</button></p>' : '') + '</div>' +
       '<ul class="lg-list cv-secs">' + rows + '</ul>' + cavesTrickyHTML(tricky);
   }
   function cavesTrickyHTML(tricky){
@@ -19157,6 +20843,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     on('[data-cv-rule]', function(b){ cavesOpenRule(b.dataset.cvRule); });
     on('[data-cv-rules]', function(){ cavesStopAll(); C.rule = null; renderCaves(); window.scrollTo(0, 0); });
     on('[data-cv-ropt]', function(b){ cavesRuleAnswer(+b.dataset.cvRopt); });
+    on('[data-cv-dojo]', function(){ if(window.ConnectedSpeechDojo && ConnectedSpeechDojo.open) ConnectedSpeechDojo.open(); });
     if(C.line) cavesPaintPitch();
   }
 /* end of src/js/caves.js */
@@ -64052,6 +65739,20 @@ var JamboreeVisuals = (function(){
       glintCol: 0xffe4a8, skyGlow: 0xff9f5a, skyGlowOp: 0.12,
       starOp: 0.12, auroraOp: 0.0
     },
+    sunset: {
+      hemiSky: 0xffc4a3, hemiGround: 0x874e5e, hemiInt: 0.68,
+      sunCol: 0xff8a65, sunInt: 0.94,
+      fogCol: 0xf2bda8, rayCol: 0xffb88c, rayOp: 0.25,
+      glintCol: 0xffd5b8, skyGlow: 0xff705a, skyGlowOp: 0.18,
+      starOp: 0.20, auroraOp: 0.04
+    },
+    rain: {
+      hemiSky: 0x9ec0cf, hemiGround: 0x3b5866, hemiInt: 0.56,
+      sunCol: 0xd0e6f0, sunInt: 0.52,
+      fogCol: 0x8ab0bf, rayCol: 0xb8dce8, rayOp: 0.08,
+      glintCol: 0xc2e7f2, skyGlow: 0x5c899e, skyGlowOp: 0.12,
+      starOp: 0.0, auroraOp: 0.0
+    },
     starlight: {
       hemiSky: 0x6ea8d6, hemiGround: 0x1b3344, hemiInt: 0.72,
       sunCol: 0xaee6f2, sunInt: 0.74,
@@ -64736,22 +66437,22 @@ var JamboreeVisuals = (function(){
     if(view.scene.background && view.scene.background.isColor){
       view.scene.background.setHex(target.fogCol);
     }
-    if(st.rays){
+    if(st.rays && st.rays.mat){
       st.rays.mat.color.setHex(target.rayCol);
       st.rays.mat.opacity = target.rayOp;
     }
-    if(st.ocean){
+    if(st.ocean && st.ocean.glintMat){
       st.ocean.glintMat.color.setHex(target.glintCol);
     }
-    if(st.skyRibbon){
+    if(st.skyRibbon && st.skyRibbon.mat){
       st.skyRibbon.mat.color.setHex(target.skyGlow);
       st.skyRibbon.mat.opacity = target.auroraOp;
     }
-    if(st.constellations){
+    if(st.constellations && st.constellations.starMat){
       var sop = target.starOp;
       st.constellations.starMat.opacity = sop;
-      st.constellations.lineMat.opacity = sop * 0.55;
-      for(var i = 0; i < st.constellations.glyphMats.length; i++){
+      if(st.constellations.lineMat) st.constellations.lineMat.opacity = sop * 0.55;
+      for(var i = 0; i < (st.constellations.glyphMats || []).length; i++){
         st.constellations.glyphMats[i].opacity = sop * 0.85;
       }
     }
@@ -68159,6 +69860,14 @@ window.JamboreeRegions = JamboreeRegions;
       keywords: ['가게', '얼마', '주세요'], color: '#b85442'
     },
     {
+      id: 'cove-bulletin', region: 'cove', matchTarget: 'bulletin',
+      en: 'Reef Daily', ko: '산호 신문',
+      phrase: '오늘의 산호 신문을 읽어 보세요!',
+      phraseEn: 'Read today\'s Reef Daily newspaper!',
+      gloss: '오늘의=today\'s=오늘;산호=coral=산호;신문을=newspaper=신문;읽어=read=읽다;보세요=try=보다',
+      keywords: ['신문', '오늘', '읽다'], color: '#1b6e8c'
+    },
+    {
       id: 'beach-dock', region: 'beach', matchTarget: 'dock',
       en: 'Bottle Beach', ko: '유리병 해변',
       phrase: '바다에 편지를 띄워 보세요!',
@@ -68259,6 +69968,7 @@ window.JamboreeRegions = JamboreeRegions;
     var spaces = view && view.spaces;
     if(!spaces || !spaces.length) return null;
     if(def.matchTarget === 'dock') return spaces[0] || null;
+    if(def.matchTarget === 'bulletin') return spaces[Math.min(spaces.length - 1, 2)] || spaces[0] || null;
     if(def.matchTarget === 'shop'){
       return spaces.find(function(s){ return s.kind === 'shop'; }) || null;
     }
@@ -69818,6 +71528,13 @@ window.JamboreeRegions = JamboreeRegions;
         p.position.y = p.userData.baseY + Math.sin(t * 2.2 + p.userData.phase) * 0.04;
       }
     });
+    // Showtime 2.0 animated 3D stage props
+    if(ctx.showtimeGroup && !calm){
+      ctx.showtimeGroup.children.forEach(function(prop, idx){
+        prop.rotation.y += step * 1.4;
+        prop.position.y = (prop.userData.baseY != null ? prop.userData.baseY : (prop.userData.baseY = prop.position.y)) + Math.sin(t * 3.0 + idx) * 0.06;
+      });
+    }
 
     // Update burst particles
     for(var i = ctx.particles.length - 1; i >= 0; i--){
@@ -70520,6 +72237,12 @@ window.JamboreeRegions = JamboreeRegions;
         try { if(window.CoveCustomizer && CoveCustomizer.applyHats) CoveCustomizer.applyHats(view); } catch(e){}
         try { if(window.CoveCustomizer && CoveCustomizer.syncDecor) CoveCustomizer.syncDecor(view); } catch(e){}
         try { if(window.CoveCustomizer && CoveCustomizer.applyMasteryFestival) CoveCustomizer.applyMasteryFestival(view); } catch(e){}
+        try {
+          if(window.WorldState && window.JamboreeVisuals && JamboreeVisuals.setWeather){
+            var savedW = WorldState.get().lighthouseWeather;
+            if(savedW && savedW !== 'morning') JamboreeVisuals.setWeather(view, savedW);
+          }
+        } catch(e){}
         if(view.wrap && !view._jmbPtr && typeof view.wrap.addEventListener === 'function'){
           view._jmbPtr = function(ev){
             if(!view.encounter || !view.encounter.interior) return;
@@ -70619,14 +72342,20 @@ window.JamboreeRegions = JamboreeRegions;
         JamboreeRegions.openSignRepair(view);
       } else if(rid === 'beach' && window.JamboreePlay && JamboreePlay.startClamShellGame){
         JamboreePlay.startClamShellGame(view);
-      } else if(rid === 'caves' && window.JamboreeRegions && JamboreeRegions.triggerEchoWave){
-        JamboreeRegions.triggerEchoWave(view, 0.92);
+      } else if(rid === 'caves'){
+        if(window.JamboreeRegions && JamboreeRegions.triggerEchoWave) JamboreeRegions.triggerEchoWave(view, 0.92);
+        if(window.ConnectedSpeechDojo && typeof ConnectedSpeechDojo.open === 'function') ConnectedSpeechDojo.open();
       } else if(rid === 'light' && window.JamboreeVisuals && JamboreeVisuals.setWeather){
-        var modes = ['morning', 'golden', 'starlight', 'aurora'];
-        var cur = (window.WorldState && WorldState.get().lighthouseWeather) || 'morning';
+        var modes = ['morning', 'sunset', 'rain', 'starlight', 'aurora'];
+        var ws = window.WorldState ? WorldState.get() : null;
+        var cur = (ws && ws.lighthouseWeather) || 'morning';
         var next = modes[(modes.indexOf(cur) + 1) % modes.length];
         if(window.WorldState && WorldState.setLighthouseWeather) WorldState.setLighthouseWeather(next);
         JamboreeVisuals.setWeather(view, next);
+        if(window.WeatherChatter && typeof WeatherChatter.getChatter === 'function' && window.JamboreePlay && JamboreePlay.showBanner){
+          var ch = WeatherChatter.getChatter(next, (ws && ws.tidePhase) || 'mid');
+          if(ch) JamboreePlay.showBanner(view, ch.en, 3200, { ko: ch.ko, gloss: ch.w });
+        }
       } else if(window.JamboreePlay && JamboreePlay.openHomeDecorator){
         JamboreePlay.openHomeDecorator(view);
       }
@@ -70689,6 +72418,11 @@ window.JamboreeRegions = JamboreeRegions;
       addHidden('data-jmb-decor', 'Wardrobe & decor', function(){
         if(typeof R3 !== 'undefined' && R3 && R3.view && window.CoveCustomizer && CoveCustomizer.openStudio){
           CoveCustomizer.openStudio(R3.view);
+        }
+      });
+      addHidden('data-jmb-news', 'Reef Daily', function(){
+        if(window.ReefNewspaper && typeof ReefNewspaper.open === 'function'){
+          ReefNewspaper.open();
         }
       });
       var tb = addHidden('data-jmb-theme', 'Theme', function(){ toggleTheme(tb); });
@@ -72056,6 +73790,9 @@ window.JamboreeRegions = JamboreeRegions;
         return reef3dGoTo(view, 0);
       }
       var signHit = allHits.find(function(h){ return h.object.userData && h.object.userData.worldSignId; });
+      if(signHit && signHit.object.userData.worldSignId === 'cove-bulletin' && window.ReefNewspaper && typeof window.ReefNewspaper.open === 'function'){
+        return window.ReefNewspaper.open();
+      }
       if(signHit && window.WorldSigns && typeof window.WorldSigns.openSignCard === 'function'){
         return window.WorldSigns.openSignCard(view, signHit.object.userData.worldSignId);
       }
@@ -77616,6 +79353,13 @@ body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; t
   .cc-studio-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
   .cc-studio-tab{ font-size:.71rem; padding:5px 4px; }
 }
+
+/* ---- Checkpoint B Contrast Guards (prevent Midnight Reef button white-on-white inside light modals) ---- */
+.sl-card button, .rn-card button, .cs-card button{ color:#2b1f12; }
+.sl-choice, .sl-btn, .sl-close, .cs-close, .rn-btn, .rn-close{ color:#2b1f12 !important; }
+.sl-say, .rn-say{ color:#135d63 !important; }
+.cs-tab.on, .cs-play, .cs-next{ color:#ffffff !important; }
+.sl-choice.good, .sl-choice.bad{ color:#173247 !important; }
 /* end of src/css/reef-3d.css */
 /* from src/css/region-boards.css */
 .rb-root { position:relative; min-height:100svh; isolation:isolate; background:linear-gradient(180deg,#74d9e3,#0d6077); color:#123b49; }

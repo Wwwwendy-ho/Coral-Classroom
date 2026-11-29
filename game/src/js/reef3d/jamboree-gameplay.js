@@ -1353,6 +1353,13 @@
         p.position.y = p.userData.baseY + Math.sin(t * 2.2 + p.userData.phase) * 0.04;
       }
     });
+    // Showtime 2.0 animated 3D stage props
+    if(ctx.showtimeGroup && !calm){
+      ctx.showtimeGroup.children.forEach(function(prop, idx){
+        prop.rotation.y += step * 1.4;
+        prop.position.y = (prop.userData.baseY != null ? prop.userData.baseY : (prop.userData.baseY = prop.position.y)) + Math.sin(t * 3.0 + idx) * 0.06;
+      });
+    }
 
     // Update burst particles
     for(var i = ctx.particles.length - 1; i >= 0; i--){

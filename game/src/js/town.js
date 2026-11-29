@@ -157,10 +157,13 @@
     }).join('');
     app.innerHTML = '<div class="nav-row"><button class="back-btn" data-act="tw-home">⟵ Reef</button><span class="nav-title">' + ccIcon('talk') + ' Harbor Town</span></div>' +
       '<div class="lg-page">' +
-        '<div class="lg-intro"><h2>Talk with the townsfolk</h2><p>Jump straight into a conversation whenever you like. Your next suggested conversation is at the top.</p></div>' +
+        '<div class="lg-intro"><h2>Talk with the townsfolk</h2><p>Jump straight into a conversation whenever you like. Your next suggested conversation is at the top.</p>' +
+        (window.SpeechLevels ? '<p style="margin-top:8px"><button type="button" class="lg-mini" data-tw-banter>🎧 Overheard Banter</button></p>' : '') + '</div>' +
         '<ul class="lg-list">' + rows + '</ul>' +
       '</div>';
     app.querySelector('[data-act="tw-home"]').addEventListener('click', function(){ goHome(); });
+    var bBtn = app.querySelector('[data-tw-banter]');
+    if(bBtn) bBtn.addEventListener('click', function(){ if(window.SpeechLevels && SpeechLevels.openBanter) SpeechLevels.openBanter(); });
     app.querySelectorAll('[data-tw-open]').forEach(function(b){ b.addEventListener('click', function(){ townOpenTalk(b.dataset.twOpen); }); });
   }
 
@@ -294,7 +297,14 @@
     if(i == null){
       T.typed = text;
       var slip = townPatCheck(T, text, { typed: true })[0];
-      var diag = !slip ? townDiagnoseTypedSlip(text) : '';
+      var regDiag = '';
+      if(!slip && window.SpeechLevels && typeof window.SpeechLevels.diagnoseRegister === 'function'){
+        var regMap = { cafe: 'cafe-seahorse', restaurant: 'restaurant-otter', shop: 'shop-octopus', taxi: 'taxi-squid', subway: 'subway-ray', hotel: 'hotel-whale', pharmacy: 'pharmacy-shrimp', friend: 'friend-seal' };
+        var regInfo = window.SpeechLevels.canUseBanmal ? window.SpeechLevels.canUseBanmal(regMap[f.id] || f.id) : null;
+        var rd = window.SpeechLevels.diagnoseRegister(text, (regInfo && regInfo.allowed) ? 'casual' : 'polite');
+        if(rd && rd.slip && rd.messageEn) regDiag = rd.messageEn + (rd.suggestion ? ' ' + rd.suggestion : '');
+      }
+      var diag = !slip ? (regDiag || townDiagnoseTypedSlip(text)) : '';
       T.typeMsg = 'I did not quite catch that. ' + (slip ? 'Check ' + slip.word + ': ' + slip.why + ' ' : diag ? (diag + ' ') : '') + 'Try again, or tap one of the answers.';
       renderTownTalk();
       var again = app.querySelector('#twType'); if(again){ again.focus(); }
@@ -347,10 +357,15 @@
   }
   function townChatHTML(f, T){
     var n = townActiveNodes(f, T).nodes[T.node];
+    var regMap2 = { cafe: 'cafe-seahorse', restaurant: 'restaurant-otter', shop: 'shop-octopus', taxi: 'taxi-squid', subway: 'subway-ray', hotel: 'hotel-whale', pharmacy: 'pharmacy-shrimp', friend: 'friend-seal' };
+    var wsNow = window.WorldState && typeof window.WorldState.get === 'function' ? window.WorldState.get() : null;
+    var banmalInfo = (window.SpeechLevels && typeof window.SpeechLevels.canUseBanmal === 'function') ? window.SpeechLevels.canUseBanmal(regMap2[f.id] || f.id, wsNow) : null;
+    var banmalOk = !!(banmalInfo && banmalInfo.allowed);
     var tierBar = '<div class="tw-tier-bar" role="group" aria-label="Conversation controls">' +
       (f.tier2 ? ('<button type="button" class="lg-mini' + (T.tier !== 2 ? ' on' : '') + '" data-tw-tier="1" aria-pressed="' + (T.tier !== 2) + '">Visit 1</button>' +
         '<button type="button" class="lg-mini' + (T.tier === 2 ? ' on' : '') + '" data-tw-tier="2" aria-pressed="' + (T.tier === 2) + '">Visit 2 · Regular</button>') : '') +
       '<button type="button" class="lg-mini' + (T.listenFirst ? ' on' : '') + '" data-tw-listen aria-pressed="' + !!T.listenFirst + '">👂 Listen first</button>' +
+      (banmalOk ? '<span class="lg-mini on" title="4+ hearts peer casual speech unlocked">말 놓을까요? (4♥)</span>' : '') +
       (T.warmup && T.warmup.length && T.warmupDone ? '<button type="button" class="lg-mini" data-tw-wu-open>✨ Warm-up</button>' : '') +
     '</div>';
     var warmupHTML = '';

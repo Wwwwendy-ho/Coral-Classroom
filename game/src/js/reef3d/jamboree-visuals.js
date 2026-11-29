@@ -20,6 +20,20 @@ var JamboreeVisuals = (function(){
       glintCol: 0xffe4a8, skyGlow: 0xff9f5a, skyGlowOp: 0.12,
       starOp: 0.12, auroraOp: 0.0
     },
+    sunset: {
+      hemiSky: 0xffc4a3, hemiGround: 0x874e5e, hemiInt: 0.68,
+      sunCol: 0xff8a65, sunInt: 0.94,
+      fogCol: 0xf2bda8, rayCol: 0xffb88c, rayOp: 0.25,
+      glintCol: 0xffd5b8, skyGlow: 0xff705a, skyGlowOp: 0.18,
+      starOp: 0.20, auroraOp: 0.04
+    },
+    rain: {
+      hemiSky: 0x9ec0cf, hemiGround: 0x3b5866, hemiInt: 0.56,
+      sunCol: 0xd0e6f0, sunInt: 0.52,
+      fogCol: 0x8ab0bf, rayCol: 0xb8dce8, rayOp: 0.08,
+      glintCol: 0xc2e7f2, skyGlow: 0x5c899e, skyGlowOp: 0.12,
+      starOp: 0.0, auroraOp: 0.0
+    },
     starlight: {
       hemiSky: 0x6ea8d6, hemiGround: 0x1b3344, hemiInt: 0.72,
       sunCol: 0xaee6f2, sunInt: 0.74,
@@ -704,22 +718,22 @@ var JamboreeVisuals = (function(){
     if(view.scene.background && view.scene.background.isColor){
       view.scene.background.setHex(target.fogCol);
     }
-    if(st.rays){
+    if(st.rays && st.rays.mat){
       st.rays.mat.color.setHex(target.rayCol);
       st.rays.mat.opacity = target.rayOp;
     }
-    if(st.ocean){
+    if(st.ocean && st.ocean.glintMat){
       st.ocean.glintMat.color.setHex(target.glintCol);
     }
-    if(st.skyRibbon){
+    if(st.skyRibbon && st.skyRibbon.mat){
       st.skyRibbon.mat.color.setHex(target.skyGlow);
       st.skyRibbon.mat.opacity = target.auroraOp;
     }
-    if(st.constellations){
+    if(st.constellations && st.constellations.starMat){
       var sop = target.starOp;
       st.constellations.starMat.opacity = sop;
-      st.constellations.lineMat.opacity = sop * 0.55;
-      for(var i = 0; i < st.constellations.glyphMats.length; i++){
+      if(st.constellations.lineMat) st.constellations.lineMat.opacity = sop * 0.55;
+      for(var i = 0; i < (st.constellations.glyphMats || []).length; i++){
         st.constellations.glyphMats[i].opacity = sop * 0.85;
       }
     }
