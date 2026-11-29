@@ -12807,6 +12807,8 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     ['[data-jmb-friends]', 'heart', 'Friends & errands', 'play'],
     ['[data-jmb-decor]', 'island', 'Wardrobe & decor', 'play'],
     ['[data-jmb-special]', 'sun', function(){ return (typeof R3 !== 'undefined' && R3.view && R3.view.region && R3.view.region.id === 'light') ? 'Cycle weather' : 'Island activity'; }, 'play'],
+    ['[data-jmb-radio]', 'headphones', 'Reef Radio', 'play'],
+    ['[data-jmb-festival]', 'sparkle', 'Lantern Festival', 'play'],
     ['[data-jmb-cam]', 'sparkle', 'Shell camera', 'play'],
     ['#askBtn', 'ask', function(b){ return b.getAttribute('aria-label') || 'Ask Shelly'; }, 'play'],
     ['[data-act="open-settings"]', 'settings', 'Settings', 'util'],
@@ -12833,6 +12835,8 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       '[data-jmb-friends]': 't-rose',
       '[data-jmb-decor]': 't-amber',
       '[data-jmb-news]': 't-teal',
+      '[data-jmb-radio]': 't-sky',
+      '[data-jmb-festival]': 't-coral',
       '[data-jmb-camera]': 't-mint',
       '#askBtn': 't-sky',
       '[data-r3-voy]': 't-gold',
@@ -15801,7 +15805,15 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     getSignPuzzles: getSignPuzzles,
     getShowtimePrompts: getShowtimePrompts,
     getConstellationWords: getConstellationWords,
-    getCameraStickers: getCameraStickers
+    getCameraStickers: getCameraStickers,
+    listImmersionPacks: function(){
+      var p = root.CULTURE_IMMERSION_PACKS;
+      return p ? Object.keys(p) : [];
+    },
+    getImmersionPack: function(id){
+      var p = root.CULTURE_IMMERSION_PACKS;
+      return (p && p[id]) ? cloneSafe(p[id]) : null;
+    }
   };
 })();
 /* end of src/js/culture-packs.js */
@@ -16350,10 +16362,13 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     }).join('');
     app.innerHTML = '<div class="nav-row"><button class="back-btn" data-act="lg-home">⟵ Reef</button><span class="nav-title">' + ccIcon('story') + ' Story Lagoon</span></div>' +
       '<div class="lg-page">' +
-        '<div class="lg-intro"><h2>Listen first, then read</h2><p>Short conversations for your trip. The best fit for you is at the top: most of its words you know already, and a few are new.</p></div>' +
+        '<div class="lg-intro"><h2>Listen first, then read</h2><p>Short conversations for your trip. The best fit for you is at the top: most of its words you know already, and a few are new.</p>' +
+        (window.ContentImporter ? '<p style="margin-top:8px"><button type="button" class="lg-mini" data-open-importer>+ Import Korean Text</button></p>' : '') + '</div>' +
         '<ul class="lg-list">' + rows + '</ul>' +
       '</div>';
     app.querySelector('[data-act="lg-home"]').addEventListener('click', function(){ goHome(); });
+    var impBtn = app.querySelector('[data-open-importer]');
+    if(impBtn) impBtn.addEventListener('click', function(){ if(window.ContentImporter && ContentImporter.open) ContentImporter.open(); });
     app.querySelectorAll('[data-lg-open]').forEach(function(b){ b.addEventListener('click', function(){ lagoonOpenStory(b.dataset.lgOpen); }); });
   }
 
@@ -17142,6 +17157,14 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     var T = S.town, e = T.log[i]; if(!e) return;
     var token = T.token = (T.token || 0) + 1;
     T.speaking = i; townPaint();
+    var vMap = { cafe: 'cafe-seahorse', restaurant: 'restaurant-otter', shop: 'shop-octopus', taxi: 'taxi-squid', subway: 'subway-ray', hotel: 'hotel-whale', pharmacy: 'pharmacy-shrimp', friend: 'friend-seal' };
+    if(e.who === 'them' && window.VoiceCast && typeof window.VoiceCast.speakAs === 'function' && !T.slow){
+      try {
+        window.VoiceCast.speakAs(vMap[T.id] || T.id, e.ko);
+        setTimeout(function(){ if(token === T.token){ T.speaking = false; townPaint(); } }, 900);
+        return;
+      } catch(_e){}
+    }
     Speech.speakThen(e.ko, function(){ if(token === T.token){ T.speaking = false; townPaint(); } }, e.who === 'them' ? townOpts(T) : null);
   }
   function townStop(){ var T = S.town; if(T){ T.token = (T.token || 0) + 1; T.speaking = false; } try { Speech.stop(); } catch(e){} }
@@ -18113,10 +18136,13 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     return '<span>' + escHtml(ko) + '</span>';
   }
 
-  function speakKo(ko){
+  function speakKo(ko, who){
     if(!ko) return;
     if(typeof S !== 'undefined' && S && S.muted) return;
     if(typeof reefSoundOn === 'function' && !reefSoundOn()) return;
+    if(root.VoiceCast && typeof root.VoiceCast.speakAs === 'function'){
+      try { root.VoiceCast.speakAs(who || 'mira', ko); return; } catch(e){}
+    }
     if(typeof Speech !== 'undefined' && Speech && typeof Speech.speak === 'function'){
       try { Speech.speak(ko); } catch(e){}
     }
@@ -20190,6 +20216,2099 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
   };
 })();
 /* end of src/js/speech-levels.js */
+/* from src/js/lantern-festival-data.js */
+/* ============================================================================
+   lantern-festival-data.js — M8 "The Coral Lantern Festival" (등불 축제)
+   5-Chapter Storyline + M10 Jeju/Seoul Culture Immersion Packs
+   Exposes window.LANTERN_FESTIVAL_CHAPTERS and window.CULTURE_IMMERSION_PACKS
+   ============================================================================ */
+(function(root){
+  'use strict';
+
+  var LANTERN_FESTIVAL_CHAPTERS = [
+    {
+      id: 'harbor_town',
+      chapter: 1,
+      region: 'Harbor Town',
+      regionKo: '항구 마을',
+      ko: '제1장: 종이와 대나무',
+      en: 'Chapter 1: Paper and Bamboo',
+      npc: { ko: '공방 주인', en: 'Craft Shop Owner' },
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '등불 축제가 곧 시작돼요. 같이 등불을 만들까요?',
+            'The lantern festival starts soon. Shall we make a lantern together?',
+            '등불=lantern=등불;축제가=festival=축제;곧=soon=곧;시작돼요=starts=시작되다;같이=together=같이;등불을=lantern=등불;만들까요=shall we make=만들다'
+          ],
+          c: [
+            {
+              ko: '네, 한지랑 대나무 좀 주세요.',
+              en: 'Yes, please give me some hanji paper and bamboo.',
+              w: '네=yes=네;한지랑=hanji paper and=한지;대나무=bamboo=대나무;좀=please, some=좀;주세요=please give me=주세요',
+              g: 'best',
+              to: 'b',
+              also: ['한지랑 대나무 주세요', '네, 같이 만들고 싶어요']
+            },
+            {
+              ko: '네, 등불 만드는 법을 배우고 싶어요.',
+              en: 'Yes, I want to learn how to make a lantern.',
+              w: '네=yes=네;등불=lantern=등불;만드는=making=만들다;법을=way, method=법;배우고=learn=배우다;싶어요=want to=싶어요',
+              g: 'ok',
+              to: 'b',
+              also: ['배우고 싶어요', '만드는 법 알려 주세요']
+            },
+            {
+              ko: '네, 한지랑 대나무 좀 있어요.',
+              en: 'Yes, there is some hanji paper and bamboo.',
+              w: '네=yes=네;한지랑=hanji paper and=한지;대나무=bamboo=대나무;좀=some=좀;있어요=there is=있어요',
+              g: 'oops',
+              hint: '있어요 only says "there is". To ask for materials, use 주세요 (please give me): 네, 한지랑 대나무 좀 주세요.'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '좋아요. 어떤 색 한지로 고르실래요?',
+            'Great. Which color hanji paper would you like to choose?',
+            '좋아요=great=좋아요;어떤=which=어떤;색=color=색;한지로=with hanji paper=한지;고르실래요=would you like to choose=고르다'
+          ],
+          c: [
+            {
+              ko: '따뜻한 주황색으로 고를게요.',
+              en: 'I will choose warm orange.',
+              w: '따뜻한=warm=따뜻해요;주황색으로=as orange=주황색;고를게요=I will choose=고르다',
+              g: 'best',
+              to: 'c',
+              also: ['주황색으로 할게요', '주황색 한지 주세요']
+            },
+            {
+              ko: '바다 같은 파란색으로 고를게요.',
+              en: 'I will choose sea-like blue.',
+              w: '바다=sea=바다;같은=like=같다;파란색으로=as blue=파란색;고를게요=I will choose=고르다',
+              g: 'ok',
+              to: 'c',
+              also: ['파란색으로 할게요', '파란색 주세요']
+            },
+            {
+              ko: '따뜻한 주황색으로 고르세요.',
+              en: 'Please choose warm orange.',
+              w: '따뜻한=warm=따뜻해요;주황색으로=as orange=주황색;고르세요=please choose=고르다',
+              g: 'oops',
+              hint: '고르세요 tells the owner to choose! To state your own choice, say 고를게요 (I will choose).'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '뼈대가 튼튼해요. 이제 소원을 적을까요?',
+            'The frame is sturdy. Shall we write a wish now?',
+            '뼈대가=frame=뼈대;튼튼해요=is sturdy=튼튼하다;이제=now=이제;소원을=wish=소원;적을까요=shall we write=적다'
+          ],
+          c: [
+            {
+              ko: '네, 작은 붓으로 천천히 쓸게요.',
+              en: 'Yes, I will write slowly with a small brush.',
+              w: '네=yes=네;작은=small=작아요;붓으로=with a brush=붓;천천히=slowly=천천히;쓸게요=I will write=쓰다',
+              g: 'best',
+              to: 'end',
+              also: ['붓으로 쓸게요', '천천히 적을게요']
+            },
+            {
+              ko: '네, 가족의 건강을 빌고 싶어요.',
+              en: 'Yes, I want to wish for my family\'s health.',
+              w: '네=yes=네;가족의=of family=가족;건강을=health=건강;빌고=wish=빌다;싶어요=want to=싶어요',
+              g: 'ok',
+              to: 'end',
+              also: ['건강을 빌고 싶어요']
+            },
+            {
+              ko: '네, 작은 붓으로 천천히 쓰세요.',
+              en: 'Yes, please write slowly with a small brush.',
+              w: '네=yes=네;작은=small=작아요;붓으로=with a brush=붓;천천히=slowly=천천히;쓰세요=please write=쓰다',
+              g: 'oops',
+              hint: '쓰세요 asks someone else to write. Use 쓸게요 (I will write) for yourself: 네, 작은 붓으로 천천히 쓸게요.'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '정말 멋진 산호 등불이 완성되었어요!',
+            'A really wonderful coral lantern is complete!',
+            '정말=really=정말;멋진=wonderful=멋지다;산호=coral=산호;등불이=lantern=등불;완성되었어요=was completed=완성되다'
+          ],
+          end: true
+        }
+      }
+    },
+
+    {
+      id: 'story_lagoon',
+      chapter: 2,
+      region: 'Story Lagoon',
+      regionKo: '이야기 석호',
+      ko: '제2장: 물 위의 촛불',
+      en: 'Chapter 2: Candlelight on the Water',
+      npc: { ko: '석호 이야기꾼', en: 'Lagoon Storyteller' },
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '옛날부터 이 석호에 등불을 띄웠어요. 이유를 알아요?',
+            'Since long ago, people floated lanterns on this lagoon. Do you know why?',
+            '옛날부터=since old times=옛날;이=this=이;석호에=on the lagoon=석호;등불을=lanterns=등불;띄웠어요=floated=띄우다;이유를=the reason=이유;알아요=do you know=알다'
+          ],
+          c: [
+            {
+              ko: '아니요, 옛날 이야기를 들려주세요.',
+              en: 'No, please tell me the old story.',
+              w: '아니요=no=아니요;옛날=old times=옛날;이야기를=story=이야기;들려주세요=please tell me=들려주다',
+              g: 'best',
+              to: 'b',
+              also: ['이야기 들려주세요', '무슨 이유인지 궁금해요']
+            },
+            {
+              ko: '배들의 안전을 비는 뜻이에요?',
+              en: 'Does it mean praying for the safety of boats?',
+              w: '배들의=of boats=배;안전을=safety=안전;비는=praying=빌다;뜻이에요=is the meaning=뜻',
+              g: 'ok',
+              to: 'b',
+              also: ['안전을 비는 거예요?']
+            },
+            {
+              ko: '아니요, 옛날 이야기를 들으세요.',
+              en: 'No, please listen to the old story.',
+              w: '아니요=no=아니요;옛날=old times=옛날;이야기를=story=이야기;들으세요=please listen=듣다',
+              g: 'oops',
+              hint: '들으세요 tells the storyteller to listen! Ask them to tell it with 들려주세요 (please tell me).'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '맞아요. 밤바다의 배들이 길을 잃지 않게 비추는 거예요.',
+            'Right. It shines so boats on the night sea do not lose their way.',
+            '맞아요=that is right=맞아요;밤바다의=of the night sea=밤바다;배들이=boats=배;길을=way, path=길;잃지=lose=잃다;않게=so as not to=않다;비추는=shining=비추다;거예요=it is=거예요'
+          ],
+          c: [
+            {
+              ko: '정말 따뜻한 전통이네요. 어디서 띄워요?',
+              en: 'That is a really warm tradition. Where do we float them?',
+              w: '정말=really=정말;따뜻한=warm=따뜻해요;전통이네요=tradition indeed=전통;어디서=where=어디;띄워요=do we float=띄우다',
+              g: 'best',
+              to: 'c',
+              also: ['어디서 띄워요?', '정말 멋진 전통이에요']
+            },
+            {
+              ko: '저도 작은 등불을 하나 띄우고 싶어요.',
+              en: 'I want to float one small lantern too.',
+              w: '저도=I too=저;작은=small=작아요;등불을=lantern=등불;하나=one=하나;띄우고=float=띄우다;싶어요=want to=싶어요',
+              g: 'ok',
+              to: 'c',
+              also: ['하나 띄우고 싶어요']
+            },
+            {
+              ko: '정말 따뜻한 전통이네요. 어디서 띄우세요?',
+              en: 'That is a really warm tradition. Where are you floating?',
+              w: '정말=really=정말;따뜻한=warm=따뜻해요;전통이네요=tradition indeed=전통;어디서=where=어디;띄우세요=do you float (polite)=띄우다',
+              g: 'oops',
+              hint: 'When asking generally where people float lanterns, 띄워요 sounds much more natural here.'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '조용한 부두 끝에서 조심스럽게 놓아 주세요.',
+            'Please gently place it at the quiet end of the pier.',
+            '조용한=quiet=조용해요;부두=pier=부두;끝에서=at the end=끝;조심스럽게=carefully=조심스럽다;놓아=place, put=놓다;주세요=please=주세요'
+          ],
+          c: [
+            {
+              ko: '알겠어요. 바람이 안 불 때 놓을게요.',
+              en: 'Got it. I will place it when the wind is not blowing.',
+              w: '알겠어요=got it=알겠어요;바람이=wind=바람;안=not=안;불=blow=불다;때=when=때;놓을게요=I will place=놓다',
+              g: 'best',
+              to: 'end',
+              also: ['조심해서 놓을게요', '네, 알겠어요']
+            },
+            {
+              ko: '네, 불이 꺼지지 않게 조심할게요.',
+              en: 'Yes, I will be careful so the flame does not go out.',
+              w: '네=yes=네;불이=flame, light=불;꺼지지=go out=꺼지다;않게=so not=않다;조심할게요=I will be careful=조심하다',
+              g: 'ok',
+              to: 'end',
+              also: ['조심할게요']
+            },
+            {
+              ko: '알겠어요. 바람이 안 불 때 놓으세요.',
+              en: 'Got it. Please place it when the wind is not blowing.',
+              w: '알겠어요=got it=알겠어요;바람이=wind=바람;안=not=안;불=blow=불다;때=when=때;놓으세요=please place=놓다',
+              g: 'oops',
+              hint: 'You are the one placing the lantern, so say 놓을게요 (I will place it), not 놓으세요.'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '물결을 따라 등불이 예쁘게 흘러가요.',
+            'The lantern drifts prettily along the ripples.',
+            '물결을=ripples=물결;따라=along=따라;등불이=lantern=등불;예쁘게=prettily=예뻐요;흘러가요=drifts away=흘러가다'
+          ],
+          end: true
+        }
+      }
+    },
+
+    {
+      id: 'echo_caves',
+      chapter: 3,
+      region: 'Echo Caves',
+      regionKo: '메아리 동굴',
+      ko: '제3장: 반짝이는 조개 울림',
+      en: 'Chapter 3: Sparkling Shell Echoes',
+      npc: { ko: '동굴 음악가', en: 'Cave Musician' },
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '축제 음악에 맞출 조개 종소리가 필요해요.',
+            'We need shell bell sounds to match the festival music.',
+            '축제=festival=축제;음악에=to the music=음악;맞출=to match=맞추다;조개=shell=조개;종소리가=bell sound=종소리;필요해요=is needed=필요하다'
+          ],
+          c: [
+            {
+              ko: '어떤 리듬으로 연주하면 될까요?',
+              en: 'What rhythm should I play it in?',
+              w: '어떤=what kind of=어떤;리듬으로=with rhythm=리듬;연주하면=if I play=연주하다;될까요=will it do=되다',
+              g: 'best',
+              to: 'b',
+              also: ['어떻게 연주해요?', '리듬을 알려 주세요']
+            },
+            {
+              ko: '제가 작은 소라 껍데기를 두드릴게요.',
+              en: 'I will tap the small conch shell.',
+              w: '제가=I=저;작은=small=작아요;소라=conch=소라;껍데기를=shell=껍데기;두드릴게요=I will tap=두드리다',
+              g: 'ok',
+              to: 'b',
+              also: ['제가 두드릴게요']
+            },
+            {
+              ko: '어떤 리듬으로 연주하세요?',
+              en: 'What rhythm do you play?',
+              w: '어떤=what kind of=어떤;리듬으로=with rhythm=리듬;연주하세요=do you play (polite)=연주하다',
+              g: 'oops',
+              hint: 'To ask how you should play along, say 어떤 리듬으로 연주하면 될까요? (What rhythm should I play?).'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '동굴 메아리가 크니까 천천히 세 번만 울려 보세요.',
+            'Because the cave echo is loud, try ringing it slowly just three times.',
+            '동굴=cave=동굴;메아리가=echo=메아리;크니까=since it is loud=크다;천천히=slowly=천천히;세=three=셋;번만=times only=번;울려=ring=울리다;보세요=try=보다'
+          ],
+          c: [
+            {
+              ko: '하나, 둘, 셋, 이렇게 천천히 칠게요.',
+              en: 'One, two, three, I will strike it slowly like this.',
+              w: '하나=one=하나;둘=two=둘;셋=three=셋;이렇게=like this=이렇게;천천히=slowly=천천히;칠게요=I will strike=치다',
+              g: 'best',
+              to: 'c',
+              also: ['천천히 칠게요', '하나 둘 셋 해 볼게요']
+            },
+            {
+              ko: '네, 소리가 겹치지 않게 기다릴게요.',
+              en: 'Yes, I will wait so the sounds do not overlap.',
+              w: '네=yes=네;소리가=sound=소리;겹치지=overlap=겹치다;않게=so not=않다;기다릴게요=I will wait=기다리다',
+              g: 'ok',
+              to: 'c',
+              also: ['기다릴게요']
+            },
+            {
+              ko: '삼 번만 빠르게 쳐 볼게요.',
+              en: 'I will try striking it fast three times.',
+              w: '삼=three (Sino)=삼;번만=times only=번;빠르게=fast=빠르다;쳐=strike=치다;볼게요=I will try=보다',
+              g: 'oops',
+              hint: 'Before the counter 번, use native Korean 세 (not 삼), and remember the musician asked for 천천히 (slowly)!'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '와, 동굴 벽에 빛과 소리가 함께 퍼져요!',
+            'Wow, light and sound spread together across the cave walls!',
+            '와=wow=와;동굴=cave=동굴;벽에=on the wall=벽;빛과=light and=빛;소리가=sound=소리;함께=together=함께;퍼져요=spread=퍼지다'
+          ],
+          c: [
+            {
+              ko: '이제 광장으로 소리를 가져갈까요?',
+              en: 'Shall we bring this sound to the plaza now?',
+              w: '이제=now=이제;광장으로=to the plaza=광장;소리를=sound=소리;가져갈까요=shall we take=가져가다',
+              g: 'best',
+              to: 'end',
+              also: ['광장으로 갈까요?', '축제가 기대돼요']
+            },
+            {
+              ko: '메아리가 정말 맑고 아름다워요.',
+              en: 'The echo is really clear and beautiful.',
+              w: '메아리가=echo=메아리;정말=really=정말;맑고=clear and=맑다;아름다워요=is beautiful=아름답다',
+              g: 'ok',
+              to: 'end',
+              also: ['정말 아름다워요']
+            },
+            {
+              ko: '이제 광장으로 소리를 가세요.',
+              en: 'Now please go the sound to the plaza.',
+              w: '이제=now=이제;광장으로=to the plaza=광장;소리를=sound=소리;가세요=please go=가요',
+              g: 'oops',
+              hint: 'To suggest taking something together, use 가져갈까요? (shall we bring it?).'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '완벽한 화음이에요! 다음은 패턴 부두예요.',
+            'It is a perfect harmony! Next is Pattern Pier.',
+            '완벽한=perfect=완벽하다;화음이에요=is harmony=화음;다음은=next=다음;패턴=pattern=패턴;부두예요=is the pier=부두'
+          ],
+          end: true
+        }
+      }
+    },
+
+    {
+      id: 'pattern_pier',
+      chapter: 4,
+      region: 'Pattern Pier',
+      regionKo: '패턴 부두',
+      ko: '제4장: 바람을 읽는 깃발',
+      en: 'Chapter 4: Flags That Read the Wind',
+      npc: { ko: '부두 항해사', en: 'Pier Navigator' },
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '큰 연등을 띄우기 전에 바람 방향을 확인해야 해요.',
+            'Before floating the big sky lantern, we must check the wind direction.',
+            '큰=big=커요;연등을=sky lantern=연등;띄우기=floating=띄우다;전에=before=전;바람=wind=바람;방향을=direction=방향;확인해야=must check=확인하다;해요=do=해요'
+          ],
+          c: [
+            {
+              ko: '깃발이 바다 쪽으로 흔들리고 있어요.',
+              en: 'The flag is waving toward the sea.',
+              w: '깃발이=the flag=깃발;바다=sea=바다;쪽으로=toward=쪽;흔들리고=waving=흔들리다;있어요=is=있어요',
+              g: 'best',
+              to: 'b',
+              also: ['바다 쪽으로 불어요', '바람이 약해요']
+            },
+            {
+              ko: '바람이 생각보다 잔잔해서 좋아요.',
+              en: 'The wind is calmer than expected, which is good.',
+              w: '바람이=wind=바람;생각보다=than thought=생각;잔잔해서=because it is calm=잔잔하다;좋아요=is good=좋아요',
+              g: 'ok',
+              to: 'b',
+              also: ['바람이 잔잔해요']
+            },
+            {
+              ko: '깃발을 바다 쪽으로 흔드세요.',
+              en: 'Please wave the flag toward the sea.',
+              w: '깃발을=the flag=깃발;바다=sea=바다;쪽으로=toward=쪽;흔드세요=please wave=흔들다',
+              g: 'oops',
+              hint: 'We want to describe what the flag is doing on its own: 깃발이 바다 쪽으로 흔들리고 있어요.'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '안전줄도 단단히 묶어야 해요. 도와줄 수 있어요?',
+            'We must tie the safety rope firmly too. Can you help?',
+            '안전줄도=safety rope too=안전줄;단단히=firmly=단단하다;묶어야=must tie=묶다;해요=do=해요;도와줄=help=도와주다;수=way, ability=수;있어요=can=있어요'
+          ],
+          c: [
+            {
+              ko: '네, 제가 이쪽 매듭을 꼭 묶을게요.',
+              en: 'Yes, I will tie this side\'s knot tightly.',
+              w: '네=yes=네;제가=I=저;이쪽=this side=이쪽;매듭을=knot=매듭;꼭=tightly=꼭;묶을게요=I will tie=묶다',
+              g: 'best',
+              to: 'c',
+              also: ['제가 묶을게요', '네, 도와드릴게요']
+            },
+            {
+              ko: '물론이죠. 어느 줄을 잡으면 돼요?',
+              en: 'Of course. Which rope should I hold?',
+              w: '물론이죠=of course=물론;어느=which=어느;줄을=rope=줄;잡으면=if I hold=잡다;돼요=is okay=되다',
+              g: 'ok',
+              to: 'c',
+              also: ['어느 줄을 잡아요?']
+            },
+            {
+              ko: '네, 저가 이쪽 매듭을 꼭 묶을게요.',
+              en: 'Yes, I will tie this side\'s knot tightly.',
+              w: '네=yes=네;저가=I (incorrect)=저;이쪽=this side=이쪽;매듭을=knot=매듭;꼭=tightly=꼭;묶을게요=I will tie=묶다',
+              g: 'oops',
+              hint: '저 + 가 always combines into 제가, never 저가!'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '준비 끝! 이제 산호만 광장으로 출발해요.',
+            'All ready! Now let us head to Coral Cove Plaza.',
+            '준비=preparation=준비;끝=end, done=끝;이제=now=이제;산호만=Coral Cove=산호만;광장으로=to the plaza=광장;출발해요=let us depart=출발하다'
+          ],
+          c: [
+            {
+              ko: '좋아요, 등불이 꺼지지 않게 들고 갈게요.',
+              en: 'Sounds good, I will carry the lantern so it does not go out.',
+              w: '좋아요=sounds good=좋아요;등불이=lantern=등불;꺼지지=go out=꺼지다;않게=so not=않다;들고=carrying=들다;갈게요=I will go=가요',
+              g: 'best',
+              to: 'end',
+              also: ['등불 들고 갈게요', '네, 출발해요']
+            },
+            {
+              ko: '드디어 축제의 밤이 시작되네요.',
+              en: 'The festival night is finally beginning.',
+              w: '드디어=finally=드디어;축제의=of festival=축제;밤이=night=밤;시작되네요=is beginning=시작되다',
+              g: 'ok',
+              to: 'end',
+              also: ['기대가 돼요']
+            },
+            {
+              ko: '좋아요, 등불을 꺼지게 들고 갈게요.',
+              en: 'Sounds good, I will carry the lantern so it goes out.',
+              w: '좋아요=sounds good=좋아요;등불을=lantern=등불;꺼지게=to go out=꺼지다;들고=carrying=들다;갈게요=I will go=가요',
+              g: 'oops',
+              hint: '꺼지게 means "so it goes out"! We want 꺼지지 않게 (so it does NOT go out).'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '부두 너머로 광장의 불빛이 보이기 시작해요.',
+            'Past the pier, the plaza lights are starting to appear.',
+            '부두=pier=부두;너머로=beyond=너머;광장의=of plaza=광장;불빛이=lights=불빛;보이기=to be seen=보이다;시작해요=starts=시작하다'
+          ],
+          end: true
+        }
+      }
+    },
+
+    {
+      id: 'coral_cove_finale',
+      chapter: 5,
+      region: 'Coral Cove',
+      regionKo: '산호만',
+      ko: '제5장: 밤하늘의 산호 빛',
+      en: 'Chapter 5: Coral Lights in the Night Sky',
+      npc: { ko: '셸리와 루미', en: 'Shelly and Lumi' },
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '모두가 광장에 모였어요! 하늘을 올려다보세요.',
+            'Everyone has gathered in the plaza! Look up at the sky.',
+            '모두가=everyone=모두;광장에=at the plaza=광장;모였어요=gathered=모이다;하늘을=the sky=하늘;올려다보세요=please look up=올려다보다'
+          ],
+          c: [
+            {
+              ko: '수백 개의 등불이 별처럼 빛나요.',
+              en: 'Hundreds of lanterns shine like stars.',
+              w: '수백=hundreds=수백;개의=items (counter)=개;등불이=lanterns=등불;별처럼=like stars=별;빛나요=shine=빛나다',
+              g: 'best',
+              to: 'b',
+              also: ['등불이 정말 예뻐요', '별처럼 빛나요']
+            },
+            {
+              ko: '우리가 만든 등불도 저기 떠 있어요.',
+              en: 'The lantern we made is floating over there too.',
+              w: '우리가=we=우리;만든=made=만들다;등불도=lantern too=등불;저기=over there=저기;떠=floating=뜨다;있어요=is=있어요',
+              g: 'ok',
+              to: 'b',
+              also: ['우리 등불이 보여요']
+            },
+            {
+              ko: '수백 개의 등불이 별처럼 빛나세요.',
+              en: 'Hundreds of lanterns please shine like stars.',
+              w: '수백=hundreds=수백;개의=items (counter)=개;등불이=lanterns=등불;별처럼=like stars=별;빛나세요=please shine (honorific)=빛나다',
+              g: 'oops',
+              hint: 'Do not use -세요 for objects like lanterns. Use 빛나요 (they shine).'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '함께 카운트다운하고 폭죽을 볼까요?',
+            'Shall we count down together and watch the fireworks?',
+            '함께=together=함께;카운트다운하고=count down and=카운트다운;폭죽을=fireworks=폭죽;볼까요=shall we watch=봐요'
+          ],
+          c: [
+            {
+              ko: '네, 셋, 둘, 하나! 축제 만세!',
+              en: 'Yes, three, two, one! Hooray for the festival!',
+              w: '네=yes=네;셋=three=셋;둘=two=둘;하나=one=하나;축제=festival=축제;만세=hooray=만세',
+              g: 'best',
+              to: 'c',
+              also: ['셋 둘 하나', '같이 외쳐요']
+            },
+            {
+              ko: '좋아요, 사진도 같이 찍어요.',
+              en: 'Sounds good, let us take a photo together too.',
+              w: '좋아요=sounds good=좋아요;사진도=photo too=사진;같이=together=같이;찍어요=let us take=찍다',
+              g: 'ok',
+              to: 'c',
+              also: ['사진 찍어요']
+            },
+            {
+              ko: '네, 삼, 이, 일! 축제 만세!',
+              en: 'Yes, three, two, one! Hooray for the festival!',
+              w: '네=yes=네;삼=three (Sino)=삼;이=two (Sino)=이;일=one (Sino)=일;축제=festival=축제;만세=hooray=만세',
+              g: 'oops',
+              hint: 'For a warm countdown or counting aloud in games, native Korean 셋, 둘, 하나! feels much more natural here.'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '오늘 함께 축제를 준비해 줘서 고마워요.',
+            'Thank you for helping prepare the festival together today.',
+            '오늘=today=오늘;함께=together=함께;축제를=festival=축제;준비해=prepare=준비하다;줘서=for doing=주다;고마워요=thank you=고마워요'
+          ],
+          c: [
+            {
+              ko: '저도 정말 행복했어요. 내년에도 또 와요.',
+              en: 'I was really happy too. Let us come again next year.',
+              w: '저도=I too=저;정말=really=정말;행복했어요=was happy=행복하다;내년에도=next year too=내년;또=again=또;와요=let us come=와요',
+              g: 'best',
+              to: 'end',
+              also: ['정말 즐거웠어요', '내년에도 함께해요']
+            },
+            {
+              ko: '이 밤을 오래오래 기억할 거예요.',
+              en: 'I will remember this night for a long, long time.',
+              w: '이=this=이;밤을=night=밤;오래오래=for a long time=오래오래;기억할=remember=기억하다;거예요=will=거예요',
+              g: 'ok',
+              to: 'end',
+              also: ['기억할 거예요']
+            },
+            {
+              ko: '저도 정말 행복했어요. 내년에도 또 가세요.',
+              en: 'I was really happy too. Please go again next year.',
+              w: '저도=I too=저;정말=really=정말;행복했어요=was happy=행복하다;내년에도=next year too=내년;또=again=또;가세요=please go=가요',
+              g: 'oops',
+              hint: '가세요 sounds like you are telling them to leave! Say 내년에도 또 와요 (let us come again next year).'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '산호만 등불 축제의 밤이 평화롭게 빛나요.',
+            'The night of the Coral Cove Lantern Festival shines peacefully.',
+            '산호만=Coral Cove=산호만;등불=lantern=등불;축제의=of festival=축제;밤이=night=밤;평화롭게=peacefully=평화롭다;빛나요=shines=빛나다'
+          ],
+          end: true
+        }
+      }
+    }
+  ];
+
+  var CULTURE_IMMERSION_PACKS = {
+    jeju: {
+      id: 'jeju',
+      ko: '제주도 문화 팩',
+      en: 'Jeju Island Culture Pack',
+      subtitle: 'Volcanic stone walls, haenyeo sea divers, and warm Jeju dialect',
+      greetings: [
+        {
+          ko: '혼저 옵서예.',
+          en: 'Welcome to Jeju! (Jeju dialect)',
+          w: '혼저=quickly, warmly=혼저;옵서예=please come=오세요',
+          context: 'Traditional Jeju welcome sign at markets and guesthouses.'
+        },
+        {
+          ko: '반갑수다.',
+          en: 'Nice to meet you. (Jeju dialect)',
+          w: '반갑수다=nice to meet you=반갑습니다',
+          context: 'Warm Jeju ending -수다 used with locals and elders.'
+        }
+      ],
+      dialectNotes: [
+        {
+          ko: '감저 먹어 봤어요?',
+          standardKo: '고구마 먹어 봤어요?',
+          en: 'Have you tried sweet potato? (감저 in Jeju)',
+          w: '감저=sweet potato (Jeju)=고구마;먹어=eat=먹어요;봤어요=have tried=보다',
+          note: 'In Jeju dialect, 감저 means sweet potato (whereas 감자 means potato on the mainland).'
+        },
+        {
+          ko: '하르방이 돌로 서 있어요.',
+          standardKo: '할아버지가 돌로 서 있어요.',
+          en: 'The stone grandfather stands carved from basalt.',
+          w: '하르방이=grandfather (Jeju)=할아버지;돌로=of stone=돌;서=standing=서다;있어요=is=있어요',
+          note: '돌하르방 (stone grandfathers) are carved from porous volcanic basalt to guard Jeju villages.'
+        }
+      ],
+      vocabulary: [
+        { ko: '해녀', en: 'Jeju female free-divers', w: '해녀=sea woman diver=해녀', category: 'heritage' },
+        { ko: '한라봉', en: 'Hallabong citrus fruit', w: '한라봉=Jeju tangelo citrus=한라봉', category: 'food' },
+        { ko: '올레길', en: 'Jeju coastal walking trails', w: '올레길=coastal alley trail=올레길', category: 'travel' },
+        { ko: '돌담', en: 'Black basalt stone wall', w: '돌담=stone wall=돌담', category: 'nature' }
+      ],
+      festivalCustoms: [
+        {
+          id: 'jeju_fire',
+          ko: '들불축제에서 소원을 빌어요.',
+          en: 'People make wishes at the Jeju Fire Festival.',
+          w: '들불축제에서=at the Fire Festival=들불축제;소원을=wishes=소원;빌어요=pray, wish=빌다',
+          detail: 'Held in early spring on Saebyeol Oreum to welcome good health and harvest.'
+        },
+        {
+          id: 'jeju_citrus',
+          ko: '겨울에는 귤을 나눠 먹어요.',
+          en: 'In winter, people share tangerines.',
+          w: '겨울에는=in winter=겨울;귤을=tangerines=귤;나눠=share=나누다;먹어요=eat=먹어요',
+          detail: 'Neighbors often gift boxes of sweet Jeju tangerines to friends and guests.'
+        }
+      ]
+    },
+
+    seoul: {
+      id: 'seoul',
+      ko: '서울 문화 팩',
+      en: 'Seoul City Culture Pack',
+      subtitle: 'Royal palaces, Han River nights, and modern cafe & subway etiquette',
+      greetings: [
+        {
+          ko: '실례합니다, 잠시 지나갈게요.',
+          en: 'Excuse me, I will just pass through.',
+          w: '실례합니다=excuse me=실례합니다;잠시=for a moment=잠시;지나갈게요=I will pass by=지나가다',
+          context: 'Polite phrase on busy Seoul subway platforms and escalators.'
+        },
+        {
+          ko: '오늘 날씨 정말 좋네요.',
+          en: 'The weather is really nice today.',
+          w: '오늘=today=오늘;날씨=weather=날씨;정말=really=정말;좋네요=is nice indeed=좋아요',
+          context: 'Friendly small talk at neighborhood cafes in Bukchon or Yeonnam-dong.'
+        }
+      ],
+      dialectNotes: [
+        {
+          ko: '한강에서 치맥 먹을래요?',
+          standardKo: '한강에서 치킨과 맥주 먹을래요?',
+          en: 'Want to have chicken and beer by the Han River?',
+          w: '한강에서=at the Han River=한강;치맥=chicken and beer=치맥;먹을래요=shall we eat=먹어요',
+          note: '치맥 (치킨 + 맥주) is a beloved Seoul riverside picnic tradition.'
+        },
+        {
+          ko: '이 카페 분위기 진짜 좋아요.',
+          standardKo: '이 카페 분위기 정말 좋아요.',
+          en: 'This cafe\'s vibe is really great.',
+          w: '이=this=이;카페=cafe=카페;분위기=atmosphere, vibe=분위기;진짜=really (casual polite)=정말;좋아요=is good=좋아요',
+          note: '진짜 is very common in everyday spoken Seoul Korean alongside 정말.'
+        }
+      ],
+      vocabulary: [
+        { ko: '한옥', en: 'Traditional Korean wooden house', w: '한옥=traditional Korean house=한옥', category: 'heritage' },
+        { ko: '지하철', en: 'Seoul metro subway', w: '지하철=subway=지하철', category: 'travel' },
+        { ko: '포장마차', en: 'Street food tent stall', w: '포장마차=street food stall=포장마차', category: 'food' },
+        { ko: '남산타워', en: 'Namsan Seoul Tower', w: '남산타워=Namsan Tower=남산타워', category: 'landmark' }
+      ],
+      festivalCustoms: [
+        {
+          id: 'seoul_lantern',
+          ko: '청계천에서 등불을 구경해요.',
+          en: 'People admire lanterns along Cheonggyecheon Stream.',
+          w: '청계천에서=at Cheonggyecheon=청계천;등불을=lanterns=등불;구경해요=sightsee, admire=구경하다',
+          detail: 'Every autumn, illuminated paper sculptures line Cheonggyecheon Stream in central Seoul.'
+        },
+        {
+          id: 'seoul_hanbok',
+          ko: '고궁에 한복을 입고 가요.',
+          en: 'People visit the royal palaces wearing hanbok.',
+          w: '고궁에=to the royal palace=고궁;한복을=hanbok=한복;입고=wearing=입다;가요=go=가요',
+          detail: 'Visitors wearing traditional hanbok receive free admission to Gyeongbokgung and Changdeokgung.'
+        }
+      ]
+    }
+  };
+
+  root.LANTERN_FESTIVAL_CHAPTERS = LANTERN_FESTIVAL_CHAPTERS;
+  root.CULTURE_IMMERSION_PACKS = CULTURE_IMMERSION_PACKS;
+})(typeof window !== 'undefined' ? window : globalThis);
+/* end of src/js/lantern-festival-data.js */
+/* from src/js/lantern-festival.js */
+/* ============================================================================
+   lantern-festival.js — M8 "The Coral Lantern Festival" (등불 축제) 5-Chapter
+   Questline UI + M10 Jeju/Seoul Culture Immersion Explorer.
+   Exposes window.LanternFestival = { open, close, getProgress, answerTurn }
+   ============================================================================ */
+(function(){
+  'use strict';
+
+  var root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this);
+  var activeModal = null;
+
+  function escHtml(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function renderKo(ko, gloss){
+    if(root.WorldWords && typeof root.WorldWords.render === 'function'){
+      return root.WorldWords.render(ko, gloss || '');
+    }
+    return '<span>' + escHtml(ko) + '</span>';
+  }
+
+  function speakKo(ko, who){
+    if(!ko) return;
+    if(typeof S !== 'undefined' && S && S.muted) return;
+    if(typeof reefSoundOn === 'function' && !reefSoundOn()) return;
+    if(root.VoiceCast && typeof root.VoiceCast.speakAs === 'function'){
+      try { root.VoiceCast.speakAs(who || 'mira', ko); return; } catch(e){}
+    }
+    if(typeof Speech !== 'undefined' && Speech && typeof Speech.speak === 'function'){
+      try { Speech.speak(ko); } catch(e){}
+    }
+  }
+
+  function progressKey(){
+    var pid = (typeof S !== 'undefined' && S && S.profile && S.profile.id) ? S.profile.id : 'guest';
+    return 'cc-festival-ch-' + pid;
+  }
+
+  function getProgress(){
+    var done = {};
+    try {
+      if(typeof localStorage !== 'undefined' && localStorage){
+        var raw = localStorage.getItem(progressKey());
+        if(raw){
+          var parsed = typeof safeJsonParse === 'function' ? safeJsonParse(raw, {}) : JSON.parse(raw);
+          if(parsed && typeof parsed === 'object' && !Array.isArray(parsed)) done = parsed;
+        }
+      }
+    } catch(e){}
+    return done;
+  }
+
+  function saveProgress(done){
+    try {
+      if(typeof localStorage !== 'undefined' && localStorage){
+        localStorage.setItem(progressKey(), JSON.stringify(done));
+      }
+    } catch(e){}
+  }
+
+  function getChapters(){
+    return Array.isArray(root.LANTERN_FESTIVAL_CHAPTERS) ? root.LANTERN_FESTIVAL_CHAPTERS : [];
+  }
+
+  function answerTurn(chIdx, nodeKey, choiceIdx){
+    var chs = getChapters();
+    var ch = chs[chIdx];
+    if(!ch || !ch.nodes) return { ok: false, hint: 'Chapter not found.' };
+    var node = ch.nodes[nodeKey || ch.start || 'a'];
+    if(!node || !Array.isArray(node.c)) return { ok: false, hint: 'Turn not found.' };
+    var pick = node.c[choiceIdx];
+    if(!pick) return { ok: false, hint: 'Choice not found.' };
+
+    if(typeof Learner !== 'undefined' && Learner && typeof Learner.record === 'function'){
+      try { Learner.record(pick.ko, 'use', pick.g === 'oops' ? 'again' : 'good', { mode: 'lantern-festival' }); } catch(e){}
+    }
+    if(pick.g === 'oops'){
+      return { ok: false, hint: pick.hint || 'Try the natural Korean response!' };
+    }
+    var nextKey = pick.to;
+    var nextNode = nextKey ? ch.nodes[nextKey] : null;
+    var finished = !nextNode || !!nextNode.end;
+    if(finished){
+      var prog = getProgress();
+      prog[ch.id] = true;
+      saveProgress(prog);
+    }
+    return { ok: true, nextKey: nextKey, finished: finished };
+  }
+
+  function close(){
+    if(activeModal && activeModal.parentNode){
+      activeModal.parentNode.removeChild(activeModal);
+    }
+    activeModal = null;
+  }
+
+  function open(view, initialTab){
+    if(typeof document === 'undefined') return null;
+    close();
+    document.querySelectorAll('.r3-menu.open').forEach(function(n){ n.remove(); });
+    var mount = (view && view.wrap) ? view.wrap : document.body;
+    if(!mount) return null;
+
+    var chs = getChapters();
+    var tab = initialTab === 'culture' ? 'culture' : 'story';
+    var chIdx = 0;
+    var nodeKey = (chs[0] && chs[0].start) || 'a';
+    var fb = '';
+    var cultureKey = 'jeju';
+
+    var modal = document.createElement('div');
+    modal.className = 'lf-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Coral Lantern Festival');
+    modal.innerHTML = '<div class="lf-card"></div>';
+    modal.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+    modal.addEventListener('click', function(e){
+      e.stopPropagation();
+      if(e.target === modal) close();
+    });
+    modal.addEventListener('keydown', function(e){
+      if(e.key === 'Escape'){ e.preventDefault(); close(); }
+    });
+    mount.appendChild(modal);
+    activeModal = modal;
+
+    function render(){
+      var card = modal.querySelector('.lf-card');
+      if(!card) return;
+      var prog = getProgress();
+      var doneCount = chs.filter(function(c){ return !!prog[c.id]; }).length;
+
+      var head = '<div class="rf-head">' +
+        '<div><h3>🏮 등불 축제 · Lantern Festival</h3><small class="rf-sub">' + doneCount + '/' + chs.length + ' chapters · Tap any Korean word</small></div>' +
+        '<button type="button" class="rf-close" data-lf-close aria-label="Close">✕</button>' +
+      '</div>';
+
+      var tabs = '<div class="rf-tabs" style="grid-template-columns:1fr 1fr">' +
+        '<button type="button" class="rf-tab' + (tab === 'story' ? ' on' : '') + '" data-lf-tab="story">🏮 5-Chapter Story</button>' +
+        '<button type="button" class="rf-tab' + (tab === 'culture' ? ' on' : '') + '" data-lf-tab="culture">🏝️ Jeju &amp; Seoul</button>' +
+      '</div>';
+
+      var body = '';
+      if(tab === 'culture'){
+        var packs = root.CULTURE_IMMERSION_PACKS || {};
+        var pk = packs[cultureKey] || packs.jeju || packs.seoul;
+        var phrases = (pk ? ([]).concat(pk.greetings || [], pk.dialectNotes || [], pk.vocabulary || []) : []).slice(0, 3);
+        var customs = (pk && Array.isArray(pk.festivalCustoms) ? pk.festivalCustoms : []).slice(0, 2);
+        body = '<div class="lf-steps">' +
+          '<button type="button" class="rf-btn' + (cultureKey === 'jeju' ? ' main' : '') + '" data-lf-cult="jeju">🍊 Jeju Island (제주)</button>' +
+          '<button type="button" class="rf-btn' + (cultureKey === 'seoul' ? ' main' : '') + '" data-lf-cult="seoul">🏯 Seoul (서울)</button>' +
+        '</div>' +
+        '<div class="rf-choices">' +
+          phrases.map(function(p){
+            return '<div class="rf-choice">' +
+              '<div class="rf-choice-ko">' + renderKo(p.ko, p.w) + '<small style="display:block;width:100%;color:#6b5539;font-size:.72rem">' + escHtml(p.en) + '</small></div>' +
+              '<button type="button" class="rf-say" data-lf-say="' + escHtml(p.ko) + '" aria-label="Listen">🔊</button>' +
+            '</div>';
+          }).join('') +
+          customs.map(function(cm){
+            return '<div class="rf-choice" style="background:#f8fcfb">' +
+              '<div class="rf-choice-ko">' + renderKo(cm.ko, cm.w) + '<small style="display:block;width:100%;color:#115d59;font-size:.72rem">' + escHtml(cm.en) + '</small></div>' +
+              '<button type="button" class="rf-say" data-lf-say="' + escHtml(cm.ko) + '" aria-label="Listen">🔊</button>' +
+            '</div>';
+          }).join('') +
+        '</div>';
+      } else if(chs.length){
+        var ch = chs[chIdx] || chs[0];
+        var node = ch.nodes[nodeKey] || ch.nodes[ch.start || 'a'];
+        var stepper = '<div class="lf-steps">' + chs.map(function(c, i){
+          var isDone = !!prog[c.id];
+          var cls = (i === chIdx ? 'main' : (isDone ? 'good' : ''));
+          return '<button type="button" class="rf-btn ' + cls + '" data-lf-ch="' + i + '">Ch ' + (i + 1) + (isDone ? ' ✓' : '') + '</button>';
+        }).join('') + '</div>';
+
+        var lineHtml = node && node.t
+          ? '<div class="rf-ko-box"><div class="rf-choice-ko">' + renderKo(node.t[0], node.t[2]) +
+              '<small style="display:block;width:100%;color:#6b5539;font-size:.72rem">' + escHtml(ch.npc ? ch.npc.en : ch.en) + '</small></div>' +
+              '<button type="button" class="rf-say" data-lf-say="' + escHtml(node.t[0]) + '" aria-label="Listen">🔊</button>' +
+            '</div>'
+          : '';
+
+        var choicesHtml = '';
+        if(node && Array.isArray(node.c) && node.c.length){
+          choicesHtml = '<div class="rf-choices">' + node.c.map(function(c, ci){
+            return '<div class="rf-choice">' +
+              '<div class="rf-choice-ko">' + renderKo(c.ko, c.w) + '</div>' +
+              '<button type="button" class="rf-btn main rf-choice-pick" data-lf-pick="' + ci + '">Choose</button>' +
+            '</div>';
+          }).join('') + '</div>';
+        } else {
+          choicesHtml = '<div class="rf-active"><b>✨ ' + escHtml(ch.en) + ' Complete!</b>' +
+            '<button type="button" class="rf-btn good" data-lf-finale>🏮 Launch Lantern Finale</button></div>';
+        }
+
+        body = stepper +
+          '<div class="rf-quiz-head"><span>' + escHtml(ch.en) + '</span><span class="rf-pill">' + escHtml(ch.regionKo || ch.region) + '</span></div>' +
+          lineHtml +
+          (fb ? '<div class="rf-fb">' + escHtml(fb) + '</div>' : '') +
+          choicesHtml +
+          '<div class="rf-foot" style="justify-content:space-between">' +
+            '<button type="button" class="rf-btn good" data-lf-finale>🏮 Launch 3D Lanterns</button>' +
+            '<button type="button" class="rf-btn" data-lf-close>Close</button>' +
+          '</div>';
+      }
+
+      card.innerHTML = head + tabs + body;
+    }
+
+    modal.addEventListener('click', function(e){
+      if(e.target.closest('[data-lf-close]')){ close(); return; }
+      var tBtn = e.target.closest('[data-lf-tab]');
+      if(tBtn){ tab = tBtn.dataset.lfTab; fb = ''; render(); return; }
+      var cBtn = e.target.closest('[data-lf-cult]');
+      if(cBtn){ cultureKey = cBtn.dataset.lfCult; render(); return; }
+      var sBtn = e.target.closest('[data-lf-say]');
+      if(sBtn){ speakKo(sBtn.dataset.lfSay); return; }
+      var chBtn = e.target.closest('[data-lf-ch]');
+      if(chBtn){
+        chIdx = parseInt(chBtn.dataset.lfCh, 10) || 0;
+        nodeKey = (chs[chIdx] && chs[chIdx].start) || 'a';
+        fb = ''; render(); return;
+      }
+      var pBtn = e.target.closest('[data-lf-pick]');
+      if(pBtn){
+        var res = answerTurn(chIdx, nodeKey, parseInt(pBtn.dataset.lfPick, 10));
+        if(!res.ok){ fb = res.hint; render(); return; }
+        fb = '';
+        if(res.nextKey) nodeKey = res.nextKey;
+        if(res.finished && chIdx + 1 < chs.length){
+          fb = '✓ Chapter complete! Try the next chapter or launch 3D Lanterns!';
+        }
+        render(); return;
+      }
+      if(e.target.closest('[data-lf-finale]')){
+        if(root.WorldState && typeof root.WorldState.incrementFestivalCount === 'function'){
+          root.WorldState.incrementFestivalCount();
+        }
+        close();
+        if(view && root.JamboreePlay && typeof root.JamboreePlay.triggerLanternFestival === 'function'){
+          root.JamboreePlay.triggerLanternFestival(view);
+        }
+        return;
+      }
+    });
+
+    render();
+    return modal;
+  }
+
+  root.LanternFestival = {
+    open: open,
+    close: close,
+    getProgress: getProgress,
+    answerTurn: answerTurn
+  };
+})();
+/* end of src/js/lantern-festival.js */
+/* from src/js/reef-radio.js */
+/* ==========================================================================
+   M9: Multi-Voice Cast Registry (VoiceCast) + Personalized Reef Radio (ReefRadio)
+   ========================================================================== */
+(function(global){
+  'use strict';
+
+  function escHtml(val){
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function soundAllowed(){
+    try {
+      if(typeof Sound !== 'undefined' && Sound && typeof Sound.isEnabled === 'function'){
+        return !!Sound.isEnabled();
+      }
+      if(global.Sound && typeof global.Sound.isEnabled === 'function'){
+        return !!global.Sound.isEnabled();
+      }
+    } catch(e){
+      return false;
+    }
+    return true;
+  }
+
+  function duckMusic(active){
+    try {
+      var fn = (typeof reefMusicSpeechDuck === 'function') ? reefMusicSpeechDuck : global.reefMusicSpeechDuck;
+      if(typeof fn === 'function'){
+        fn(!!active, !active);
+        return;
+      }
+      var duckFn = (typeof reefMusicDuck === 'function') ? reefMusicDuck : global.reefMusicDuck;
+      if(active && typeof duckFn === 'function'){
+        duckFn(3.0);
+      }
+    } catch(e){}
+  }
+
+  function normPhrase(text){
+    return String(text || '').trim().replace(/\s+/g, ' ').replace(/[.?!~]+$/, '');
+  }
+
+  /* ---- 17-Member Cast Registry ---- */
+  var CAST_LIST = [
+    { id: 'shelly',           name: 'Shelly',           pitch: 1.06, rate: 0.90, timbre: 'warm-alto',       clipBase: 'assets/audio/cast/shelly/' },
+    { id: 'lumi',             name: 'Lumi',             pitch: 1.18, rate: 0.96, timbre: 'bright-soprano',  clipBase: 'assets/audio/cast/lumi/' },
+    { id: 'cafe-seahorse',    name: 'Cafe Seahorse',    pitch: 1.04, rate: 0.88, timbre: 'gentle-tenor',    clipBase: 'assets/audio/cast/cafe-seahorse/' },
+    { id: 'restaurant-otter', name: 'Restaurant Otter', pitch: 0.96, rate: 0.94, timbre: 'lively-baritone', clipBase: 'assets/audio/cast/restaurant-otter/' },
+    { id: 'shop-octopus',     name: 'Shop Octopus',     pitch: 0.92, rate: 1.00, timbre: 'brisk-alto',      clipBase: 'assets/audio/cast/shop-octopus/' },
+    { id: 'taxi-squid',       name: 'Taxi Squid',       pitch: 0.86, rate: 0.95, timbre: 'steady-baritone', clipBase: 'assets/audio/cast/taxi-squid/' },
+    { id: 'subway-ray',       name: 'Subway Ray',       pitch: 0.90, rate: 0.86, timbre: 'calm-announcer',  clipBase: 'assets/audio/cast/subway-ray/' },
+    { id: 'hotel-whale',      name: 'Hotel Whale',      pitch: 0.78, rate: 0.82, timbre: 'deep-bass',       clipBase: 'assets/audio/cast/hotel-whale/' },
+    { id: 'pharmacy-shrimp',  name: 'Pharmacy Shrimp',  pitch: 1.12, rate: 0.85, timbre: 'clear-mezzo',     clipBase: 'assets/audio/cast/pharmacy-shrimp/' },
+    { id: 'friend-seal',      name: 'Friend Seal',      pitch: 1.14, rate: 0.98, timbre: 'playful-tenor',   clipBase: 'assets/audio/cast/friend-seal/' },
+    { id: 'bok',              name: 'Bok',              pitch: 0.88, rate: 0.92, timbre: 'rhythmic-story',  clipBase: 'assets/audio/cast/bok/' },
+    { id: 'mira',             name: 'Mira',             pitch: 1.02, rate: 0.87, timbre: 'melodic-mentor',  clipBase: 'assets/audio/cast/mira/' },
+    { id: 'echo',             name: 'Echo',             pitch: 0.94, rate: 0.84, timbre: 'resonant-cavern', clipBase: 'assets/audio/cast/echo/' },
+    { id: 'pip',              name: 'Pip',              pitch: 1.24, rate: 1.04, timbre: 'bubbly-treble',   clipBase: 'assets/audio/cast/pip/' },
+    { id: 'jisu',             name: 'Jisu',             pitch: 1.08, rate: 0.91, timbre: 'articulate-alto', clipBase: 'assets/audio/cast/jisu/' },
+    { id: 'hana',             name: 'Hana',             pitch: 1.10, rate: 0.86, timbre: 'patient-soprano', clipBase: 'assets/audio/cast/hana/' },
+    { id: 'captain-bay',      name: 'Captain Bay',      pitch: 0.80, rate: 0.89, timbre: 'seasoned-bass',   clipBase: 'assets/audio/cast/captain-bay/' }
+  ];
+
+  var PROFILES = {};
+  var IDS = [];
+  CAST_LIST.forEach(function(p){
+    PROFILES[p.id] = p;
+    IDS.push(p.id);
+  });
+
+  var TOWN_TO_CAST = {
+    cafe: 'cafe-seahorse',
+    restaurant: 'restaurant-otter',
+    shop: 'shop-octopus',
+    taxi: 'taxi-squid',
+    subway: 'subway-ray',
+    hotel: 'hotel-whale',
+    pharmacy: 'pharmacy-shrimp',
+    friend: 'friend-seal'
+  };
+
+  var VoiceCast = (function(){
+    var manifestCache = null;
+    var manifestPromise = null;
+    var activeAudio = null;
+
+    function get(residentId){
+      return PROFILES[residentId] || null;
+    }
+
+    function profileFor(residentId){
+      if(residentId && PROFILES[residentId]) return PROFILES[residentId];
+      if(residentId && TOWN_TO_CAST[residentId] && PROFILES[TOWN_TO_CAST[residentId]]){
+        return PROFILES[TOWN_TO_CAST[residentId]];
+      }
+      return PROFILES.shelly;
+    }
+
+    function list(){
+      return CAST_LIST.slice();
+    }
+
+    function setManifest(doc){
+      manifestCache = doc && typeof doc === 'object' ? doc : null;
+      return manifestCache;
+    }
+
+    function getManifest(){
+      return manifestCache;
+    }
+
+    function loadManifest(url){
+      if(manifestCache) return Promise.resolve(manifestCache);
+      if(manifestPromise) return manifestPromise;
+      var target = url || 'assets/audio/cast/manifest.json';
+      if(typeof global.fetch !== 'function') return Promise.resolve(null);
+      manifestPromise = global.fetch(target).then(function(res){
+        if(!res || !res.ok) return null;
+        return res.json();
+      }).then(function(json){
+        manifestCache = json && typeof json === 'object' ? json : null;
+        return manifestCache;
+      }).catch(function(){
+        return null;
+      });
+      return manifestPromise;
+    }
+
+    function resolveClip(residentId, text){
+      if(!manifestCache || !manifestCache.clips) return null;
+      var prof = profileFor(residentId);
+      var norm = normPhrase(text);
+      if(!norm) return null;
+      var key = prof.id + '|' + norm;
+      var entry = manifestCache.clips[key] || manifestCache.clips[norm];
+      if(!entry) return null;
+      if(typeof entry === 'string') return entry;
+      if(entry.synthesized === false && !entry.url) return null;
+      if(entry.url) return entry.url;
+      if(entry.file) return prof.clipBase + entry.file;
+      return null;
+    }
+
+    function stopActiveAudio(){
+      if(activeAudio){
+        try { activeAudio.pause(); } catch(e){}
+        activeAudio = null;
+      }
+    }
+
+    function playClipUrl(url, profile, opts){
+      if(!soundAllowed()) return Promise.resolve(false);
+      var AudioCtor = global.Audio || (typeof Audio !== 'undefined' ? Audio : null);
+      if(!AudioCtor) return Promise.reject(new Error('Audio unavailable'));
+      stopActiveAudio();
+      return new Promise(function(resolve, reject){
+        try {
+          var a = new AudioCtor();
+          activeAudio = a;
+          var rate = Math.max(0.5, Math.min(1.5, (opts && opts.rate) || profile.rate || 1));
+          try {
+            a.preservesPitch = true;
+            a.webkitPreservesPitch = true;
+            a.defaultPlaybackRate = rate;
+            a.playbackRate = rate;
+          } catch(e){}
+          var settled = false;
+          function finish(ok){
+            if(settled) return;
+            settled = true;
+            if(activeAudio === a) activeAudio = null;
+            duckMusic(false);
+            if(opts && typeof opts.onEnd === 'function'){
+              try { opts.onEnd(); } catch(e){}
+            }
+            resolve(ok);
+          }
+          a.onended = function(){ finish(true); };
+          a.onerror = function(){
+            if(settled) return;
+            settled = true;
+            if(activeAudio === a) activeAudio = null;
+            duckMusic(false);
+            reject(new Error('Clip playback error'));
+          };
+          a.src = url;
+          duckMusic(true);
+          var p = a.play();
+          if(p && typeof p.then === 'function'){
+            p.then(function(){
+              // wait for onended unless audio doesn't fire it in headless mocks
+              if(typeof a.duration === 'number' && a.duration === 0 && !a.paused){
+                finish(true);
+              }
+            }).catch(function(err){
+              if(settled) return;
+              settled = true;
+              if(activeAudio === a) activeAudio = null;
+              duckMusic(false);
+              reject(err);
+            });
+          }
+        } catch(err){
+          duckMusic(false);
+          reject(err);
+        }
+      });
+    }
+
+    function fallbackSpeak(profile, str, opts){
+      if(!soundAllowed()) return Promise.resolve(false);
+      var merged = {
+        pitch: (opts && typeof opts.pitch === 'number') ? opts.pitch : profile.pitch,
+        rate: (opts && typeof opts.rate === 'number') ? opts.rate : profile.rate,
+        residentId: profile.id,
+        timbre: profile.timbre
+      };
+      if(opts){
+        Object.keys(opts).forEach(function(k){
+          if(merged[k] === undefined) merged[k] = opts[k];
+        });
+      }
+      var speechObj = (typeof Speech !== 'undefined' && Speech) ? Speech : global.Speech;
+      if(speechObj && typeof speechObj.speak === 'function'){
+        try {
+          speechObj.speak(str, merged);
+          return Promise.resolve(true);
+        } catch(e){
+          return Promise.resolve(false);
+        }
+      }
+      if(global.speechSynthesis && global.SpeechSynthesisUtterance){
+        try {
+          var u = new global.SpeechSynthesisUtterance(str);
+          u.lang = /[가-힣]/.test(str) ? 'ko-KR' : 'en-US';
+          u.pitch = merged.pitch;
+          u.rate = merged.rate;
+          global.speechSynthesis.speak(u);
+          return Promise.resolve(true);
+        } catch(e){
+          return Promise.resolve(false);
+        }
+      }
+      return Promise.resolve(false);
+    }
+
+    function speakAs(residentId, ko, opts){
+      if(!soundAllowed()) return Promise.resolve(false);
+      var str = String(ko == null ? '' : ko).trim();
+      if(!str) return Promise.resolve(false);
+
+      var profile = profileFor(residentId);
+      var clipUrl = (opts && opts.forceSynth) ? null : resolveClip(profile.id, str);
+      if(clipUrl){
+        return playClipUrl(clipUrl, profile, opts).catch(function(){
+          return fallbackSpeak(profile, str, opts);
+        });
+      }
+      return fallbackSpeak(profile, str, opts);
+    }
+
+    return {
+      PROFILES: PROFILES,
+      IDS: IDS,
+      TOWN_TO_CAST: TOWN_TO_CAST,
+      get: get,
+      profileFor: profileFor,
+      list: list,
+      loadManifest: loadManifest,
+      setManifest: setManifest,
+      getManifest: getManifest,
+      resolveClip: resolveClip,
+      speakAs: speakAs,
+      stop: stopActiveAudio
+    };
+  })();
+
+  /* ---- Personalized Reef Radio ---- */
+  var ReefRadio = (function(){
+    var STEP_ORDER = ['ko1', 'pause', 'en', 'ko2'];
+    var FALLBACK_ITEMS = [
+      { ko: '안녕하세요', en: 'Hello', residentId: 'shelly', source: 'town' },
+      { ko: '감사합니다', en: 'Thank you', residentId: 'lumi', source: 'town' },
+      { ko: '잠시만요', en: 'Just a moment', residentId: 'cafe-seahorse', source: 'town' },
+      { ko: '얼마예요?', en: 'How much is it?', residentId: 'shop-octopus', source: 'town' }
+    ];
+
+    var state = {
+      open: false,
+      playing: false,
+      playlist: [],
+      index: 0,
+      step: 'ko1',
+      rate: 0.92,
+      timer: null,
+      modalEl: null
+    };
+
+    function clearTimer(){
+      if(state.timer){
+        clearTimeout(state.timer);
+        state.timer = null;
+      }
+    }
+
+    function townCastFor(folkId){
+      return TOWN_TO_CAST[folkId] || 'jisu';
+    }
+
+    function lookupEnglish(ko, myWordsMap, townMap){
+      var norm = normPhrase(ko);
+      if(myWordsMap[norm]) return myWordsMap[norm];
+      if(townMap[norm]) return townMap[norm];
+      try {
+        if(typeof askMeaning === 'function'){
+          var m = askMeaning(norm);
+          if(m) return m;
+        }
+      } catch(e){}
+      return '';
+    }
+
+    function buildPlaylist(opts){
+      var limit = (opts && opts.limit) || 24;
+      var items = [];
+      var seen = {};
+      var myWordsMap = {};
+      var townMap = {};
+      var townList = [];
+
+      // Collect S.myWords
+      try {
+        var sObj = (typeof S !== 'undefined' && S) ? S : global.S;
+        if(sObj && Array.isArray(sObj.myWords)){
+          sObj.myWords.forEach(function(w){
+            if(!w || !w.ko) return;
+            var k = String(w.ko).trim();
+            var norm = normPhrase(k);
+            if(!norm || !/[가-힣]/.test(norm)) return;
+            var en = String(w.en || '').trim();
+            if(en && !myWordsMap[norm]) myWordsMap[norm] = en;
+          });
+        }
+      } catch(e){}
+
+      // Collect TOWN_FOLK
+      try {
+        var folkArr = (typeof TOWN_FOLK !== 'undefined' && Array.isArray(TOWN_FOLK))
+          ? TOWN_FOLK
+          : (Array.isArray(global.TOWN_FOLK) ? global.TOWN_FOLK : []);
+        folkArr.forEach(function(f){
+          if(!f || !f.nodes) return;
+          var castId = townCastFor(f.id);
+          Object.keys(f.nodes).forEach(function(nid){
+            var nd = f.nodes[nid];
+            if(!nd) return;
+            if(Array.isArray(nd.t) && nd.t[0] && nd.t[1]){
+              var tKo = String(nd.t[0]).trim();
+              var tEn = String(nd.t[1]).trim();
+              var tNorm = normPhrase(tKo);
+              if(tNorm && !townMap[tNorm]) townMap[tNorm] = tEn;
+              townList.push({ ko: tKo, en: tEn, residentId: castId, source: 'town' });
+            }
+            if(Array.isArray(nd.c)){
+              nd.c.forEach(function(ch){
+                if(!ch || ch.g === 'oops' || !ch.ko) return;
+                var cKo = String(ch.ko).trim();
+                var cEn = String(ch.en || '').trim();
+                var cNorm = normPhrase(cKo);
+                if(cNorm && cEn && !townMap[cNorm]) townMap[cNorm] = cEn;
+                townList.push({ ko: cKo, en: cEn, residentId: 'shelly', source: 'town' });
+              });
+            }
+          });
+        });
+      } catch(e){}
+
+      function pushItem(ko, en, residentId, source){
+        var k = String(ko || '').trim();
+        var norm = normPhrase(k);
+        if(!norm || !/[가-힣]/.test(norm) || seen[norm]) return;
+        seen[norm] = true;
+        items.push({
+          ko: k,
+          en: String(en || lookupEnglish(k, myWordsMap, townMap) || '').trim(),
+          residentId: VoiceCast.profileFor(residentId).id,
+          source: source
+        });
+      }
+
+      // 1. Learner.due()
+      try {
+        var learnerObj = (typeof Learner !== 'undefined' && Learner) ? Learner : global.Learner;
+        if(learnerObj && typeof learnerObj.due === 'function'){
+          var dueList = learnerObj.due() || [];
+          dueList.forEach(function(d, idx){
+            if(!d || !d.text) return;
+            var castPick = IDS[idx % IDS.length];
+            pushItem(d.text, d.en || '', castPick, 'due');
+          });
+        }
+      } catch(e){}
+
+      // 2. S.myWords
+      try {
+        var sRef = (typeof S !== 'undefined' && S) ? S : global.S;
+        if(sRef && Array.isArray(sRef.myWords)){
+          sRef.myWords.forEach(function(w, idx){
+            if(!w || !w.ko) return;
+            var castPick = (idx % 2 === 0) ? 'lumi' : 'hana';
+            pushItem(w.ko, w.en || '', castPick, 'myWords');
+          });
+        }
+      } catch(e){}
+
+      // 3. TOWN_FOLK
+      townList.forEach(function(t){
+        pushItem(t.ko, t.en, t.residentId, 'town');
+      });
+
+      // Fallback if all sources empty
+      if(!items.length){
+        FALLBACK_ITEMS.forEach(function(f){
+          pushItem(f.ko, f.en, f.residentId, f.source);
+        });
+      }
+
+      state.playlist = items.slice(0, limit);
+      if(state.index >= state.playlist.length) state.index = 0;
+      state.step = 'ko1';
+      render();
+      return state.playlist.slice();
+    }
+
+    function currentItem(){
+      if(!state.playlist.length) return null;
+      return state.playlist[state.index] || state.playlist[0];
+    }
+
+    function stepDurationMs(step, item){
+      var scale = 1 / Math.max(0.6, state.rate);
+      if(step === 'pause') return Math.round(750 * scale);
+      if(step === 'en') return item && item.en ? Math.round(1600 * scale) : 120;
+      return Math.round(1900 * scale);
+    }
+
+    function runStep(){
+      clearTimer();
+      if(!state.playing) return;
+      if(!state.playlist.length) buildPlaylist();
+      var item = currentItem();
+      if(!item){
+        pause();
+        return;
+      }
+
+      if(!soundAllowed()){
+        pause();
+        return;
+      }
+
+      duckMusic(true);
+
+      var step = state.step;
+      if(step === 'ko1' || step === 'ko2'){
+        VoiceCast.speakAs(item.residentId, item.ko, { rate: state.rate });
+      } else if(step === 'en' && item.en){
+        VoiceCast.speakAs('shelly', item.en, { rate: Math.min(1.15, state.rate + 0.05) });
+      }
+
+      render();
+
+      var delay = stepDurationMs(step, item);
+      state.timer = setTimeout(function(){
+        if(!state.playing) return;
+        advanceStep();
+      }, delay);
+    }
+
+    function advanceStep(){
+      var idx = STEP_ORDER.indexOf(state.step);
+      if(idx >= 0 && idx < STEP_ORDER.length - 1){
+        state.step = STEP_ORDER[idx + 1];
+      } else {
+        state.step = 'ko1';
+        if(state.playlist.length > 0){
+          state.index = (state.index + 1) % state.playlist.length;
+        }
+      }
+      runStep();
+    }
+
+    function play(){
+      if(!soundAllowed()){
+        state.playing = false;
+        render();
+        return false;
+      }
+      if(!state.playlist.length) buildPlaylist();
+      if(!state.playlist.length) return false;
+      state.playing = true;
+      duckMusic(true);
+      runStep();
+      return true;
+    }
+
+    function pause(){
+      clearTimer();
+      state.playing = false;
+      VoiceCast.stop();
+      try {
+        var speechObj = (typeof Speech !== 'undefined' && Speech) ? Speech : global.Speech;
+        if(speechObj && typeof speechObj.stop === 'function') speechObj.stop();
+      } catch(e){}
+      duckMusic(false);
+      render();
+    }
+
+    function next(){
+      clearTimer();
+      if(!state.playlist.length) buildPlaylist();
+      if(state.playlist.length){
+        state.index = (state.index + 1) % state.playlist.length;
+      }
+      state.step = 'ko1';
+      if(state.playing) runStep();
+      else render();
+    }
+
+    function prev(){
+      clearTimer();
+      if(!state.playlist.length) buildPlaylist();
+      if(state.playlist.length){
+        state.index = (state.index - 1 + state.playlist.length) % state.playlist.length;
+      }
+      state.step = 'ko1';
+      if(state.playing) runStep();
+      else render();
+    }
+
+    function setRate(rate){
+      var r = parseFloat(rate);
+      if(!isFinite(r)) return state.rate;
+      state.rate = Math.max(0.6, Math.min(1.4, Math.round(r * 100) / 100));
+      render();
+      return state.rate;
+    }
+
+    function injectStyles(){
+      if(typeof document === 'undefined' || !document.head) return;
+      if(document.getElementById('reef-radio-styles')) return;
+      var style = document.createElement('style');
+      style.id = 'reef-radio-styles';
+      style.textContent = [
+        '.rr-backdrop{position:fixed;inset:0;z-index:9600;background:rgba(5,20,38,0.68);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;}',
+        '.rr-card{width:100%;max-width:352px;max-height:calc(100vh - 24px);overflow:hidden;border-radius:18px;background:linear-gradient(165deg,#0d2a45 0%,#123a5c 100%);color:#f4fbff;border:1px solid rgba(130,210,255,0.28);box-shadow:0 16px 40px rgba(0,0,0,0.45);padding:14px;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;display:flex;flex-direction:column;gap:10px;}',
+        '.rr-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}',
+        '.rr-title{font-size:16px;font-weight:700;letter-spacing:0.2px;margin:0;display:flex;align-items:center;gap:6px;}',
+        '.rr-close{background:rgba(255,255,255,0.12);border:none;color:#fff;width:32px;height:32px;border-radius:10px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;}',
+        '.rr-stage{background:rgba(6,19,33,0.55);border:1px solid rgba(255,255,255,0.1);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;}',
+        '.rr-meta{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#9ed4f5;gap:6px;}',
+        '.rr-ko{font-size:20px;font-weight:700;line-height:1.3;color:#ffffff;word-break:keep-all;}',
+        '.rr-en{font-size:13px;color:#cde8fa;min-height:18px;}',
+        '.rr-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:4px;}',
+        '.rr-step{font-size:10px;text-align:center;padding:3px 4px;border-radius:6px;background:rgba(255,255,255,0.08);color:#9cc3dc;}',
+        '.rr-step.active{background:#29b6f6;color:#052035;font-weight:700;}',
+        '.rr-controls{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;}',
+        '.rr-btn{border:none;border-radius:12px;padding:10px 8px;font-size:13px;font-weight:700;cursor:pointer;background:rgba(255,255,255,0.13);color:#f4fbff;}',
+        '.rr-btn-play{background:#38d399;color:#05291e;}',
+        '.rr-rates{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}',
+        '.rr-rate{border:1px solid rgba(255,255,255,0.16);border-radius:8px;padding:6px 4px;font-size:11px;font-weight:600;background:transparent;color:#d6eefc;cursor:pointer;}',
+        '.rr-rate.active{background:#ffd166;color:#2b1d00;border-color:#ffd166;}',
+        '.rr-next{font-size:11px;color:#b2d7ee;background:rgba(255,255,255,0.06);border-radius:10px;padding:8px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+      ].join('');
+      document.head.appendChild(style);
+    }
+
+    function render(){
+      if(!state.modalEl) return;
+      var item = currentItem();
+      var prof = item ? VoiceCast.profileFor(item.residentId) : PROFILES.shelly;
+      var nextItem = state.playlist.length > 1
+        ? state.playlist[(state.index + 1) % state.playlist.length]
+        : null;
+      var total = state.playlist.length;
+      var pos = total ? (state.index + 1) + ' / ' + total : '0 / 0';
+      var mutedNote = !soundAllowed() ? ' (Muted)' : '';
+
+      var stepsHtml = [
+        { id: 'ko1', label: '1. KO' },
+        { id: 'pause', label: '2. Pause' },
+        { id: 'en', label: '3. EN' },
+        { id: 'ko2', label: '4. KO' }
+      ].map(function(s){
+        var cls = 'rr-step' + (state.step === s.id ? ' active' : '');
+        return '<div class="' + cls + '">' + escHtml(s.label) + '</div>';
+      }).join('');
+
+      var ratesHtml = [0.75, 0.92, 1.0, 1.15].map(function(r){
+        var active = Math.abs(state.rate - r) < 0.03 ? ' active' : '';
+        return '<button type="button" class="rr-rate' + active + '" data-rr-rate="' + r + '">' + r + 'x</button>';
+      }).join('');
+
+      state.modalEl.innerHTML =
+        '<div class="rr-card" role="dialog" aria-modal="true" aria-label="Reef Radio">' +
+          '<div class="rr-head">' +
+            '<h2 class="rr-title">📻 Reef Radio' + escHtml(mutedNote) + '</h2>' +
+            '<button type="button" class="rr-close" data-rr-action="close" aria-label="Close Reef Radio">✕</button>' +
+          '</div>' +
+          '<div class="rr-stage">' +
+            '<div class="rr-meta">' +
+              '<span>' + escHtml(prof.name + ' · ' + prof.timbre) + '</span>' +
+              '<span>' + escHtml(pos) + '</span>' +
+            '</div>' +
+            '<div class="rr-ko">' + escHtml(item ? item.ko : 'No phrases ready') + '</div>' +
+            '<div class="rr-en">' + escHtml(item && item.en ? item.en : '') + '</div>' +
+            '<div class="rr-steps">' + stepsHtml + '</div>' +
+          '</div>' +
+          '<div class="rr-controls">' +
+            '<button type="button" class="rr-btn" data-rr-action="prev">⏮ Prev</button>' +
+            '<button type="button" class="rr-btn rr-btn-play" data-rr-action="toggle">' + (state.playing ? '⏸ Pause' : '▶ Play') + '</button>' +
+            '<button type="button" class="rr-btn" data-rr-action="next">Next ⏭</button>' +
+          '</div>' +
+          '<div class="rr-rates">' + ratesHtml + '</div>' +
+          '<div class="rr-next">' +
+            (nextItem ? 'Up next: ' + escHtml(nextItem.ko) + (nextItem.en ? ' — ' + escHtml(nextItem.en) : '') : 'End of playlist') +
+          '</div>' +
+        '</div>';
+    }
+
+    function open(opts){
+      state.open = true;
+      if(!state.playlist.length || (opts && opts.refresh)){
+        buildPlaylist(opts);
+      }
+      if(typeof document === 'undefined' || !document.body) return state.modalEl;
+      injectStyles();
+      if(!state.modalEl){
+        var el = document.createElement('div');
+        el.id = 'reef-radio-modal';
+        el.className = 'rr-backdrop';
+        el.addEventListener('click', function(ev){
+          if(ev.target === el){ close(); return; }
+          var btn = ev.target && ev.target.closest ? ev.target.closest('[data-rr-action],[data-rr-rate]') : null;
+          if(!btn) return;
+          var act = btn.getAttribute('data-rr-action');
+          var rt = btn.getAttribute('data-rr-rate');
+          if(act === 'close') close();
+          else if(act === 'toggle') (state.playing ? pause() : play());
+          else if(act === 'next') next();
+          else if(act === 'prev') prev();
+          else if(rt) setRate(parseFloat(rt));
+        });
+        document.body.appendChild(el);
+        state.modalEl = el;
+      }
+      render();
+      return state.modalEl;
+    }
+
+    function close(){
+      pause();
+      state.open = false;
+      if(state.modalEl && state.modalEl.parentNode){
+        state.modalEl.parentNode.removeChild(state.modalEl);
+      }
+      state.modalEl = null;
+    }
+
+    function getPlaylist(){
+      return state.playlist.slice();
+    }
+
+    function getState(){
+      return {
+        open: state.open,
+        playing: state.playing,
+        index: state.index,
+        step: state.step,
+        rate: state.rate,
+        total: state.playlist.length,
+        current: currentItem()
+      };
+    }
+
+    return {
+      STEP_ORDER: STEP_ORDER,
+      buildPlaylist: buildPlaylist,
+      getPlaylist: getPlaylist,
+      getState: getState,
+      open: open,
+      play: play,
+      pause: pause,
+      next: next,
+      prev: prev,
+      setRate: setRate,
+      close: close
+    };
+  })();
+
+  global.VoiceCast = VoiceCast;
+  global.ReefRadio = ReefRadio;
+})(typeof window !== 'undefined' ? window : globalThis);
+/* end of src/js/reef-radio.js */
+/* from src/js/content-importer.js */
+/* ============================================================================
+   content-importer.js — M10 Local Zero-Cloud Korean Content Importer
+   Exposes window.ContentImporter = {
+     analyze, saveCustomStory, listCustomStories, deleteCustomStory, open, close
+   }
+   ============================================================================ */
+(function(){
+  'use strict';
+
+  var root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this);
+
+  var MAX_CHARS = 1200;
+  var MAX_STORIES = 12;
+  var memoryFallback = Object.create(null);
+
+  function ciEsc(s){
+    if(typeof esc === 'function') return esc(s);
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function ciSpeak(ko){
+    if(!ko) return;
+    try {
+      if(typeof Sound !== 'undefined' && Sound && typeof Sound.isEnabled === 'function' && !Sound.isEnabled()) return;
+      if(typeof Speech !== 'undefined' && Speech && typeof Speech.speak === 'function'){
+        Speech.speak(ko);
+      }
+    } catch(_e){}
+  }
+
+  function resolveProfileId(opts){
+    if(opts && opts.profileId) return String(opts.profileId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'guest';
+    if(typeof S !== 'undefined' && S){
+      var id = (S.profile && S.profile.id) || S.activeProfileId;
+      if(id) return String(id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'guest';
+    }
+    return 'guest';
+  }
+
+  function storeKey(opts){
+    return 'cc-custom-stories-' + resolveProfileId(opts);
+  }
+
+  function readStore(key){
+    var raw = null;
+    try {
+      if(typeof localStorage !== 'undefined' && localStorage){
+        raw = localStorage.getItem(key);
+      } else {
+        raw = memoryFallback[key] || null;
+      }
+    } catch(_e){
+      raw = memoryFallback[key] || null;
+    }
+    if(!raw) return [];
+    try {
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch(_e){
+      return [];
+    }
+  }
+
+  function writeStore(key, list){
+    var safeList = Array.isArray(list) ? list.slice(0, MAX_STORIES) : [];
+    var json = JSON.stringify(safeList);
+    try {
+      if(typeof localStorage !== 'undefined' && localStorage){
+        localStorage.setItem(key, json);
+      }
+    } catch(_e){}
+    memoryFallback[key] = json;
+  }
+
+  function lookupWordEn(word){
+    if(typeof S !== 'undefined' && S && Array.isArray(S.myWords)){
+      for(var i = 0; i < S.myWords.length; i++){
+        var it = S.myWords[i];
+        if(it && String(it.text || '').trim() === word){
+          return String(it.en || it.meaning || '').trim();
+        }
+      }
+    }
+    return '';
+  }
+
+  function lookupSingleRetrievability(word, opts){
+    if(opts && typeof opts.retrievabilityFn === 'function'){
+      return opts.retrievabilityFn(word);
+    }
+    if(typeof Learner !== 'undefined' && Learner && typeof Learner.retrievability === 'function'){
+      try {
+        var rRead = Learner.retrievability(word, 'read');
+        if(rRead != null) return rRead;
+        var rHear = Learner.retrievability(word, 'hear');
+        if(rHear != null) return rHear;
+      } catch(_e){}
+    }
+    return null;
+  }
+
+  function getRetrievability(word, opts){
+    var exact = lookupSingleRetrievability(word, opts);
+    if(exact != null) return exact;
+    var stripped = String(word || '').replace(/(에서|으로|에게|한테|부터|까지|처럼|보다|은|는|이|가|을|를|도|만|와|과|의|에|로)$/, '');
+    if(stripped && stripped !== word && stripped.length >= 1){
+      return lookupSingleRetrievability(stripped, opts);
+    }
+    return null;
+  }
+
+  function tokenizeHangul(text){
+    var matches = String(text || '').match(/[\uAC00-\uD7A3]+/g);
+    return matches ? matches : [];
+  }
+
+  function splitSentences(text){
+    var raw = String(text || '').replace(/\r\n/g, '\n').trim();
+    if(!raw) return [];
+    return raw.split(/(?<=[.!?。\n])\s*/).map(function(s){ return s.trim(); }).filter(Boolean);
+  }
+
+  function analyze(rawText, opts){
+    opts = opts || {};
+    var text = String(rawText == null ? '' : rawText).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '').trim().slice(0, MAX_CHARS);
+    var tokens = tokenizeHangul(text);
+    var seen = Object.create(null);
+    var uniqueWords = [];
+    var familiarCount = 0;
+    var unfamiliarPool = [];
+
+    tokens.forEach(function(w){
+      if(!seen[w]){
+        seen[w] = true;
+        uniqueWords.push(w);
+        var r = getRetrievability(w, opts);
+        var isFamiliar = r != null && r >= 0.5;
+        if(isFamiliar){
+          familiarCount += 1;
+        } else {
+          unfamiliarPool.push({
+            ko: w,
+            en: lookupWordEn(w),
+            retrievability: r,
+            status: r == null ? 'new' : 'shaky'
+          });
+        }
+      }
+    });
+
+    // Prefer words with length >= 2 for the 3-5 word pre-reading warm-up
+    var preferred = unfamiliarPool.filter(function(item){ return item.ko.length >= 2; });
+    var rest = unfamiliarPool.filter(function(item){ return item.ko.length < 2; });
+    var warmup = preferred.concat(rest).slice(0, 5);
+    if(warmup.length < 3 && uniqueWords.length >= 3){
+      uniqueWords.forEach(function(w){
+        if(warmup.length < 3 && !warmup.some(function(x){ return x.ko === w; })){
+          warmup.push({ ko: w, en: lookupWordEn(w), retrievability: getRetrievability(w, opts), status: 'review' });
+        }
+      });
+    }
+
+    var familiarityPct = uniqueWords.length > 0
+      ? Math.round((familiarCount / uniqueWords.length) * 100)
+      : 0;
+
+    return {
+      text: text,
+      charCount: text.length,
+      maxChars: MAX_CHARS,
+      tokens: tokens,
+      uniqueWords: uniqueWords,
+      familiarCount: familiarCount,
+      familiarityPct: familiarityPct,
+      warmup: warmup,
+      sentences: splitSentences(text)
+    };
+  }
+
+  function listCustomStories(opts){
+    var key = storeKey(opts);
+    return readStore(key).map(function(st){
+      return {
+        id: String(st.id || ''),
+        title: String(st.title || 'Untitled').slice(0, 60),
+        text: String(st.text || '').slice(0, MAX_CHARS),
+        createdAt: Number(st.createdAt) || 0,
+        familiarityPct: Number(st.familiarityPct) || 0,
+        warmup: Array.isArray(st.warmup) ? st.warmup.slice(0, 5) : [],
+        sentences: Array.isArray(st.sentences) ? st.sentences : splitSentences(st.text || '')
+      };
+    });
+  }
+
+  function saveCustomStory(title, rawText, opts){
+    opts = opts || {};
+    var cleanTitle = String(title == null ? '' : title).replace(/[\x00-\x1F\x7F]/g, '').trim().slice(0, 60) || 'My Korean Snippet';
+    var analysis = analyze(rawText, opts);
+    if(!analysis.text) return null;
+
+    var key = storeKey(opts);
+    var list = readStore(key);
+    var entry = {
+      id: 'cs-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      title: cleanTitle,
+      text: analysis.text,
+      createdAt: Date.now(),
+      familiarityPct: analysis.familiarityPct,
+      warmup: analysis.warmup,
+      sentences: analysis.sentences
+    };
+    list.unshift(entry);
+    if(list.length > MAX_STORIES) list = list.slice(0, MAX_STORIES);
+    writeStore(key, list);
+    return entry;
+  }
+
+  function deleteCustomStory(id, opts){
+    var key = storeKey(opts);
+    var target = String(id || '');
+    var list = readStore(key);
+    var next = list.filter(function(st){ return String(st.id || '') !== target; });
+    writeStore(key, next);
+    return next.length !== list.length;
+  }
+
+  function renderStoryReaderHTML(story){
+    if(!story) return '';
+    var warmupHtml = (story.warmup || []).map(function(w){
+      return '<button type="button" class="ci-chip" lang="ko" data-ci-say="' + ciEsc(w.ko) + '">' +
+        '<b>' + ciEsc(w.ko) + '</b>' + (w.en ? ' <span>' + ciEsc(w.en) + '</span>' : '') +
+      '</button>';
+    }).join('');
+    var sentsHtml = (story.sentences || []).map(function(s, i){
+      return (
+        '<div class="ci-sent">' +
+          '<button type="button" class="ci-say-line" data-ci-say="' + ciEsc(s) + '" aria-label="Listen to line ' + (i + 1) + '">🔊</button>' +
+          '<span lang="ko">' + ciEsc(s) + '</span>' +
+        '</div>'
+      );
+    }).join('');
+    return (
+      '<div class="ci-reader">' +
+        '<div class="ci-reader-head"><strong>' + ciEsc(story.title) + '</strong><span>' + ciEsc(story.familiarityPct) + '% familiar</span></div>' +
+        (warmupHtml ? '<div class="ci-warmup"><small>Pre-reading warm-up (tap to hear):</small><div class="ci-chips">' + warmupHtml + '</div></div>' : '') +
+        '<div class="ci-sents">' + sentsHtml + '</div>' +
+      '</div>'
+    );
+  }
+
+  function ensureStyle(){
+    if(typeof document === 'undefined' || document.getElementById('content-importer-style')) return;
+    var st = document.createElement('style');
+    st.id = 'content-importer-style';
+    st.textContent = [
+      '#content-importer-modal{position:fixed;inset:0;z-index:9993;background:rgba(10,20,32,.74);display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box}',
+      '.ci-card{width:100%;max-width:480px;max-height:calc(100dvh - 20px);background:#fff;color:#172636;border-radius:18px;border:2px solid #bfd7ea;box-shadow:0 16px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,sans-serif}',
+      '.ci-head{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#eaf4fc;border-bottom:1px solid #cde2f3}',
+      '.ci-head h2{margin:0;font-size:16px} .ci-sub{font-size:11px;color:#416280;display:block}',
+      '.ci-close{width:30px;height:30px;border-radius:50%;border:1px solid #a8c7e0;background:#fff;font-size:18px;cursor:pointer}',
+      '.ci-body{padding:10px 12px;overflow-y:auto;display:grid;gap:10px}',
+      '.ci-input,.ci-textarea{width:100%;box-sizing:border-box;border:1px solid #c5d9ea;border-radius:10px;padding:8px 10px;font-size:14px;font-family:inherit}',
+      '.ci-textarea{min-height:84px;resize:vertical}',
+      '.ci-row{display:flex;justify-content:space-between;align-items:center;gap:8px}',
+      '.ci-count{font-size:11px;color:#546c82}',
+      '.ci-save{border:none;background:#176b87;color:#fff;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer}',
+      '.ci-reader{background:#f7fbff;border:1px solid #d2e4f3;border-radius:12px;padding:10px;display:grid;gap:8px}',
+      '.ci-reader-head{display:flex;justify-content:space-between;align-items:center;font-size:13px}',
+      '.ci-warmup small{display:block;font-size:11px;color:#4a637a;margin-bottom:4px}',
+      '.ci-chips{display:flex;flex-wrap:wrap;gap:6px}',
+      '.ci-chip{border:1px solid #b9d4ea;background:#fff;border-radius:999px;padding:4px 9px;font-size:12px;cursor:pointer}',
+      '.ci-sents{display:grid;gap:6px}',
+      '.ci-sent{display:flex;align-items:flex-start;gap:6px;font-size:14px;line-height:1.45}',
+      '.ci-say-line{border:1px solid #c9dfef;background:#eef7fc;border-radius:999px;padding:2px 7px;cursor:pointer;flex-shrink:0}',
+      '.ci-saved-list{display:grid;gap:6px}',
+      '.ci-saved-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border:1px solid #dce8f2;border-radius:10px;background:#fafcfe;font-size:13px}',
+      '.ci-saved-btns{display:flex;gap:6px}',
+      '.ci-btn-sm{border:1px solid #b9cfe2;background:#fff;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+
+  function close(){
+    if(typeof document === 'undefined') return;
+    var el = document.getElementById('content-importer-modal');
+    if(el) el.remove();
+  }
+
+  function open(opts){
+    if(typeof document === 'undefined' || !document.body) return null;
+    ensureStyle();
+    close();
+
+    var activeStory = null;
+    var wrap = document.createElement('div');
+    wrap.id = 'content-importer-modal';
+    document.body.appendChild(wrap);
+
+    function render(){
+      var stories = listCustomStories(opts);
+      var savedHtml = stories.map(function(st){
+        return (
+          '<div class="ci-saved-item">' +
+            '<div><strong>' + ciEsc(st.title) + '</strong> <small>(' + ciEsc(st.familiarityPct) + '%)</small></div>' +
+            '<div class="ci-saved-btns">' +
+              '<button type="button" class="ci-btn-sm" data-ci-open="' + ciEsc(st.id) + '">Read</button>' +
+              '<button type="button" class="ci-btn-sm" data-ci-del="' + ciEsc(st.id) + '">Delete</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+
+      wrap.innerHTML = (
+        '<div class="ci-card" role="dialog" aria-modal="true" aria-label="Korean Content Importer">' +
+          '<header class="ci-head">' +
+            '<div><h2>Korean Content Importer</h2><span class="ci-sub">Local zero-cloud reader · up to ' + MAX_STORIES + ' saved</span></div>' +
+            '<button type="button" class="ci-close" data-ci-close aria-label="Close">×</button>' +
+          '</header>' +
+          '<div class="ci-body">' +
+            '<input type="text" class="ci-input" data-ci-title maxlength="60" placeholder="Title (e.g. Favorite Song Lyrics)">' +
+            '<textarea class="ci-textarea" data-ci-text maxlength="' + MAX_CHARS + '" placeholder="Paste Korean text, webtoon lines, or lyrics (up to 1,200 chars)..."></textarea>' +
+            '<div class="ci-row">' +
+              '<span class="ci-count" data-ci-count>0 / ' + MAX_CHARS + '</span>' +
+              '<button type="button" class="ci-save" data-ci-save>Analyze &amp; Save</button>' +
+            '</div>' +
+            (activeStory ? renderStoryReaderHTML(activeStory) : '') +
+            (savedHtml ? '<div class="ci-saved-list">' + savedHtml + '</div>' : '') +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    render();
+
+    wrap.addEventListener('input', function(ev){
+      if(ev.target.matches('[data-ci-text]')){
+        var cnt = wrap.querySelector('[data-ci-count]');
+        if(cnt) cnt.textContent = ev.target.value.length + ' / ' + MAX_CHARS;
+      }
+    });
+
+    wrap.addEventListener('click', function(ev){
+      if(ev.target === wrap || ev.target.closest('[data-ci-close]')){
+        close();
+        return;
+      }
+      var say = ev.target.closest('[data-ci-say]');
+      if(say){
+        ciSpeak(say.getAttribute('data-ci-say'));
+        return;
+      }
+      if(ev.target.closest('[data-ci-save]')){
+        var titleEl = wrap.querySelector('[data-ci-title]');
+        var textEl = wrap.querySelector('[data-ci-text]');
+        var saved = saveCustomStory(titleEl ? titleEl.value : '', textEl ? textEl.value : '', opts);
+        if(saved){
+          activeStory = saved;
+          render();
+        }
+        return;
+      }
+      var openBtn = ev.target.closest('[data-ci-open]');
+      if(openBtn){
+        var id = openBtn.getAttribute('data-ci-open');
+        var found = listCustomStories(opts).find(function(x){ return x.id === id; });
+        if(found){
+          activeStory = found;
+          render();
+        }
+        return;
+      }
+      var delBtn = ev.target.closest('[data-ci-del]');
+      if(delBtn){
+        var delId = delBtn.getAttribute('data-ci-del');
+        deleteCustomStory(delId, opts);
+        if(activeStory && activeStory.id === delId) activeStory = null;
+        render();
+      }
+    });
+
+    return true;
+  }
+
+  root.ContentImporter = {
+    MAX_CHARS: MAX_CHARS,
+    MAX_STORIES: MAX_STORIES,
+    analyze: analyze,
+    saveCustomStory: saveCustomStory,
+    listCustomStories: listCustomStories,
+    deleteCustomStory: deleteCustomStory,
+    renderStoryReaderHTML: renderStoryReaderHTML,
+    open: open,
+    close: close
+  };
+})();
+/* end of src/js/content-importer.js */
 /* from src/js/caves-sounds.js */
   /* ---------- ECHO CAVES: the sounds, the sound rules and the pitch measure ----------
      The data for Echo Caves (caves.js), and its one piece of signal work, kept apart from the screens so the unit
@@ -21821,6 +23940,8 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     var body = B.view === 'letters' ? bbLettersHTML() : b ? (B.sent ? bbSentHTML(b, B) : bbBottleHTML(b, B)) : bbFrontHTML();
     app.innerHTML = '<div class="nav-row">' + back + '<span class="nav-title">' + ccIcon('bottle') + ' ' + esc(title) + '</span></div>' +
       '<div class="lg-page bb-page">' + body + '</div>';
+    var impBtn = app.querySelector('[data-open-importer]');
+    if(impBtn) impBtn.addEventListener('click', function(){ if(window.ContentImporter && ContentImporter.open) ContentImporter.open(); });
     bbWire(B, b);
   }
 
@@ -21837,7 +23958,8 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     }).join('');
     return '<div class="lg-intro"><h2>Messages in bottles</h2><p>Your new friend 지수 from Harbor Town writes about your trip and your day. Write back in a sentence or three, in Korean. She always answers.</p>' +
         '<span class="lg-meter bb-meter" role="img" aria-label="' + n + ' of ' + BB_BOTTLES.length + ' bottles answered"><i style="width:' + pct + '%"></i></span>' +
-        '<small class="bb-count">' + n + ' of ' + BB_BOTTLES.length + ' bottles answered</small></div>' +
+        '<small class="bb-count">' + n + ' of ' + BB_BOTTLES.length + ' bottles answered</small>' +
+        (window.ContentImporter ? '<p style="margin-top:8px"><button type="button" class="lg-mini" data-open-importer>+ Import Korean Text</button></p>' : '') + '</div>' +
       '<div class="bb-links">' +
         '<button type="button" class="tw-sec bb-link" data-bb-letters>' + ccIcon('story') + '<span><b>Your letters</b><small>' + (d.l.length ? d.l.length + ' sent, with 지수\'s answers' : 'Your replies will be kept here') + '</small></span></button>' +
         '<button type="button" class="tw-sec bb-link" data-bb-hand>' + ccIcon('edit') + '<span><b>Hangul handwriting</b><small>Trace the letters by hand, in the Library</small></span></button>' +
@@ -71472,14 +73594,50 @@ window.JamboreeRegions = JamboreeRegions;
       if(ctx.festivalGroup){ ctx.root.remove(ctx.festivalGroup); jpDisposeObj(ctx.festivalGroup); }
       ctx.festivalGroup = new window.THREE.Group();
       ctx.lanterns.length = 0;
+      // Paint up to 8 mastered/recent Korean words onto 1 shared 512x256 CanvasTexture
+      var words = ['바다', '등불', '산호', '별빛', '사랑', '우정', '희망', '행복'];
+      try {
+        var extra = [];
+        if(typeof S !== 'undefined' && S && Array.isArray(S.myWords)){
+          S.myWords.forEach(function(w){ if(w && w.ko && /[가-힣]/.test(w.ko)) extra.push(w.ko.slice(0, 6)); });
+        }
+        if(typeof Learner !== 'undefined' && Learner && typeof Learner.due === 'function'){
+          Learner.due().forEach(function(d){ if(d && d.key && /[가-힣]/.test(d.key)) extra.push(d.key.slice(0, 6)); });
+        }
+        if(extra.length) words = extra.concat(words).slice(0, 8);
+      } catch(_e){}
+
+      var lanternMat = null;
+      try {
+        var c = document.createElement('canvas'); c.width = 512; c.height = 256;
+        var g = c.getContext('2d');
+        if(g){
+          var cols = ['#ffb703', '#ff8fa3', '#48cae4', '#cdb4db'];
+          for(var wi = 0; wi < 8; wi++){
+            var cx = (wi % 4) * 128, cy = Math.floor(wi / 4) * 128;
+            g.fillStyle = cols[wi % cols.length];
+            g.fillRect(cx, cy, 128, 128);
+            g.strokeStyle = '#fff3b0'; g.lineWidth = 4;
+            g.strokeRect(cx + 4, cy + 4, 120, 120);
+            g.fillStyle = '#2b1f12';
+            g.font = '800 30px "Baloo 2", sans-serif';
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText(words[wi % words.length], cx + 64, cy + 64);
+          }
+          var tex = new window.THREE.CanvasTexture(c);
+          lanternMat = jpMat('#ffffff', { map: tex, emissive: '#ffcf70', emissiveIntensity: 0.55 });
+        }
+      } catch(_e){}
+
       var gp = view.guide.position;
       var colors = ['#ffd166', '#ff8fa3', '#7ef5e8', '#cdb4db'];
       for(var i = 0; i < 12; i++){
         var a = (i / 12) * Math.PI * 2;
         var r = 1.8 + (i % 3) * 0.9;
+        var matUse = lanternMat || jpMat(colors[i % colors.length], { emissive: colors[i % colors.length], emissiveIntensity: 0.65 });
         var lan = jpMesh(
-          new window.THREE.CylinderGeometry(0.16, 0.14, 0.34, 10),
-          jpMat(colors[i % colors.length], { emissive: colors[i % colors.length], emissiveIntensity: 0.65 }),
+          new window.THREE.CylinderGeometry(0.18, 0.15, 0.36, 10),
+          matUse,
           gp.x + Math.cos(a) * r,
           (gp.y || 0) + 0.8 + (i % 4) * 0.35,
           gp.z + Math.sin(a) * r
@@ -71493,7 +73651,7 @@ window.JamboreeRegions = JamboreeRegions;
     }
     jpRollEffect(view, 16);
     jpSound(function(){ Sound.sessionStart(); });
-    jpShowBanner(view, '🏮 Archipelago Lantern Festival! Thank you for playing!', 4200);
+    jpShowBanner(view, '🏮 등불 축제! Archipelago Lantern Festival!', 4200, { ko: '등불 축제가 시작됐어요!', gloss: '등불=lantern=등불;축제가=festival=축제;시작됐어요!=started=시작되다' });
   }
 
   /* ---- Lifecycle: attach, tick, dispose ---- */
@@ -72423,6 +74581,16 @@ window.JamboreeRegions = JamboreeRegions;
       addHidden('data-jmb-news', 'Reef Daily', function(){
         if(window.ReefNewspaper && typeof ReefNewspaper.open === 'function'){
           ReefNewspaper.open();
+        }
+      });
+      addHidden('data-jmb-radio', 'Reef Radio', function(){
+        if(window.ReefRadio && typeof ReefRadio.open === 'function'){
+          ReefRadio.open();
+        }
+      });
+      addHidden('data-jmb-festival', 'Lantern Festival', function(){
+        if(window.LanternFestival && typeof LanternFestival.open === 'function'){
+          LanternFestival.open(typeof R3 !== 'undefined' ? R3.view : null);
         }
       });
       var tb = addHidden('data-jmb-theme', 'Theme', function(){ toggleTheme(tb); });
@@ -79356,10 +81524,25 @@ body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; t
 
 /* ---- Checkpoint B Contrast Guards (prevent Midnight Reef button white-on-white inside light modals) ---- */
 .sl-card button, .rn-card button, .cs-card button{ color:#2b1f12; }
-.sl-choice, .sl-btn, .sl-close, .cs-close, .rn-btn, .rn-close{ color:#2b1f12 !important; }
+.sl-choice, .sl-btn, .sl-close, .cs-close, .rn-btn, .rn-close, .ci-close, .ci-card .ci-del{ color:#2b1f12 !important; }
 .sl-say, .rn-say{ color:#135d63 !important; }
 .cs-tab.on, .cs-play, .cs-next{ color:#ffffff !important; }
 .sl-choice.good, .sl-choice.bad{ color:#173247 !important; }
+
+/* ---- Checkpoint C: Lantern Festival Modal & Compact 4x3 Mobile Satchel Menu ---- */
+.lf-modal{ position:fixed; inset:0; z-index:9430; display:flex; align-items:center; justify-content:center; padding:10px; background:rgba(8,24,42,.52); }
+.lf-card{ width:min(94vw, 600px); max-height:calc(100vh - 20px); display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:20px; background:#fffcf4; color:#2b1f12; border:2px solid #d9c08c; box-shadow:0 16px 40px rgba(8,24,42,.36); overflow:hidden; }
+.lf-steps{ display:flex; gap:5px; flex-wrap:wrap; }
+.lf-steps .rf-btn{ flex:1 1 0; padding:5px 6px; text-align:center; }
+.lf-card button{ color:#2b1f12; }
+.lf-card .rf-tab.on, .lf-card .rf-btn.main, .lf-card .rf-btn.good{ color:#ffffff !important; }
+@media (max-width:480px){
+  .lf-card{ width:min(96vw, 410px); padding:10px 11px; gap:6px; }
+  .r3-menu{ padding:10px 10px 12px; gap:7px; }
+  .r3-menu-grid{ gap:6px; }
+  .r3-menu-tile{ padding:7px 4px; min-height:58px; font-size:.70rem; }
+  .r3-menu-tile .r3-menu-ic svg{ width:18px; height:18px; }
+}
 /* end of src/css/reef-3d.css */
 /* from src/css/region-boards.css */
 .rb-root { position:relative; min-height:100svh; isolation:isolate; background:linear-gradient(180deg,#74d9e3,#0d6077); color:#123b49; }

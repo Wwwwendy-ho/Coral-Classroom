@@ -217,6 +217,16 @@
           ReefNewspaper.open();
         }
       });
+      addHidden('data-jmb-radio', 'Reef Radio', function(){
+        if(window.ReefRadio && typeof ReefRadio.open === 'function'){
+          ReefRadio.open();
+        }
+      });
+      addHidden('data-jmb-festival', 'Lantern Festival', function(){
+        if(window.LanternFestival && typeof LanternFestival.open === 'function'){
+          LanternFestival.open(typeof R3 !== 'undefined' ? R3.view : null);
+        }
+      });
       var tb = addHidden('data-jmb-theme', 'Theme', function(){ toggleTheme(tb); });
       var mode = (window.WorldState && WorldState.get().cultureMode) || 'oceanic';
       tb.setAttribute('data-jmb-theme-mode', mode);

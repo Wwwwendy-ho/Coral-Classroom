@@ -584,6 +584,14 @@
     getSignPuzzles: getSignPuzzles,
     getShowtimePrompts: getShowtimePrompts,
     getConstellationWords: getConstellationWords,
-    getCameraStickers: getCameraStickers
+    getCameraStickers: getCameraStickers,
+    listImmersionPacks: function(){
+      var p = root.CULTURE_IMMERSION_PACKS;
+      return p ? Object.keys(p) : [];
+    },
+    getImmersionPack: function(id){
+      var p = root.CULTURE_IMMERSION_PACKS;
+      return (p && p[id]) ? cloneSafe(p[id]) : null;
+    }
   };
 })();

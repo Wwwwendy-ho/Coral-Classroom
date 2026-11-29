@@ -1297,14 +1297,50 @@
       if(ctx.festivalGroup){ ctx.root.remove(ctx.festivalGroup); jpDisposeObj(ctx.festivalGroup); }
       ctx.festivalGroup = new window.THREE.Group();
       ctx.lanterns.length = 0;
+      // Paint up to 8 mastered/recent Korean words onto 1 shared 512x256 CanvasTexture
+      var words = ['바다', '등불', '산호', '별빛', '사랑', '우정', '희망', '행복'];
+      try {
+        var extra = [];
+        if(typeof S !== 'undefined' && S && Array.isArray(S.myWords)){
+          S.myWords.forEach(function(w){ if(w && w.ko && /[가-힣]/.test(w.ko)) extra.push(w.ko.slice(0, 6)); });
+        }
+        if(typeof Learner !== 'undefined' && Learner && typeof Learner.due === 'function'){
+          Learner.due().forEach(function(d){ if(d && d.key && /[가-힣]/.test(d.key)) extra.push(d.key.slice(0, 6)); });
+        }
+        if(extra.length) words = extra.concat(words).slice(0, 8);
+      } catch(_e){}
+
+      var lanternMat = null;
+      try {
+        var c = document.createElement('canvas'); c.width = 512; c.height = 256;
+        var g = c.getContext('2d');
+        if(g){
+          var cols = ['#ffb703', '#ff8fa3', '#48cae4', '#cdb4db'];
+          for(var wi = 0; wi < 8; wi++){
+            var cx = (wi % 4) * 128, cy = Math.floor(wi / 4) * 128;
+            g.fillStyle = cols[wi % cols.length];
+            g.fillRect(cx, cy, 128, 128);
+            g.strokeStyle = '#fff3b0'; g.lineWidth = 4;
+            g.strokeRect(cx + 4, cy + 4, 120, 120);
+            g.fillStyle = '#2b1f12';
+            g.font = '800 30px "Baloo 2", sans-serif';
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillText(words[wi % words.length], cx + 64, cy + 64);
+          }
+          var tex = new window.THREE.CanvasTexture(c);
+          lanternMat = jpMat('#ffffff', { map: tex, emissive: '#ffcf70', emissiveIntensity: 0.55 });
+        }
+      } catch(_e){}
+
       var gp = view.guide.position;
       var colors = ['#ffd166', '#ff8fa3', '#7ef5e8', '#cdb4db'];
       for(var i = 0; i < 12; i++){
         var a = (i / 12) * Math.PI * 2;
         var r = 1.8 + (i % 3) * 0.9;
+        var matUse = lanternMat || jpMat(colors[i % colors.length], { emissive: colors[i % colors.length], emissiveIntensity: 0.65 });
         var lan = jpMesh(
-          new window.THREE.CylinderGeometry(0.16, 0.14, 0.34, 10),
-          jpMat(colors[i % colors.length], { emissive: colors[i % colors.length], emissiveIntensity: 0.65 }),
+          new window.THREE.CylinderGeometry(0.18, 0.15, 0.36, 10),
+          matUse,
           gp.x + Math.cos(a) * r,
           (gp.y || 0) + 0.8 + (i % 4) * 0.35,
           gp.z + Math.sin(a) * r
@@ -1318,7 +1354,7 @@
     }
     jpRollEffect(view, 16);
     jpSound(function(){ Sound.sessionStart(); });
-    jpShowBanner(view, '🏮 Archipelago Lantern Festival! Thank you for playing!', 4200);
+    jpShowBanner(view, '🏮 등불 축제! Archipelago Lantern Festival!', 4200, { ko: '등불 축제가 시작됐어요!', gloss: '등불=lantern=등불;축제가=festival=축제;시작됐어요!=started=시작되다' });
   }
 
   /* ---- Lifecycle: attach, tick, dispose ---- */

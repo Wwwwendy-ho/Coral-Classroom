@@ -1093,7 +1093,22 @@ body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; t
 
 /* ---- Checkpoint B Contrast Guards (prevent Midnight Reef button white-on-white inside light modals) ---- */
 .sl-card button, .rn-card button, .cs-card button{ color:#2b1f12; }
-.sl-choice, .sl-btn, .sl-close, .cs-close, .rn-btn, .rn-close{ color:#2b1f12 !important; }
+.sl-choice, .sl-btn, .sl-close, .cs-close, .rn-btn, .rn-close, .ci-close, .ci-card .ci-del{ color:#2b1f12 !important; }
 .sl-say, .rn-say{ color:#135d63 !important; }
 .cs-tab.on, .cs-play, .cs-next{ color:#ffffff !important; }
 .sl-choice.good, .sl-choice.bad{ color:#173247 !important; }
+
+/* ---- Checkpoint C: Lantern Festival Modal & Compact 4x3 Mobile Satchel Menu ---- */
+.lf-modal{ position:fixed; inset:0; z-index:9430; display:flex; align-items:center; justify-content:center; padding:10px; background:rgba(8,24,42,.52); }
+.lf-card{ width:min(94vw, 600px); max-height:calc(100vh - 20px); display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:20px; background:#fffcf4; color:#2b1f12; border:2px solid #d9c08c; box-shadow:0 16px 40px rgba(8,24,42,.36); overflow:hidden; }
+.lf-steps{ display:flex; gap:5px; flex-wrap:wrap; }
+.lf-steps .rf-btn{ flex:1 1 0; padding:5px 6px; text-align:center; }
+.lf-card button{ color:#2b1f12; }
+.lf-card .rf-tab.on, .lf-card .rf-btn.main, .lf-card .rf-btn.good{ color:#ffffff !important; }
+@media (max-width:480px){
+  .lf-card{ width:min(96vw, 410px); padding:10px 11px; gap:6px; }
+  .r3-menu{ padding:10px 10px 12px; gap:7px; }
+  .r3-menu-grid{ gap:6px; }
+  .r3-menu-tile{ padding:7px 4px; min-height:58px; font-size:.70rem; }
+  .r3-menu-tile .r3-menu-ic svg{ width:18px; height:18px; }
+}

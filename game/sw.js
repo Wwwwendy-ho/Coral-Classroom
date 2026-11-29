@@ -28,7 +28,7 @@ var OFFLINE_PACK_FILES = FILES.filter(function (f) { return DEFERRED_SONGS.test(
   'assets/models/restaurant-otter.glb', 'assets/models/shop-octopus.glb',
   'assets/models/taxi-squid.glb', 'assets/models/subway-ray.glb',
   'assets/models/hotel-whale.glb', 'assets/models/pharmacy-shrimp.glb',
-  'assets/models/friend-seal.glb'
+  'assets/models/friend-seal.glb', 'assets/audio/cast/manifest.json'
 ]);
 
 self.addEventListener('install', function (e) {

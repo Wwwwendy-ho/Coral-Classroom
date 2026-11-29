@@ -74,6 +74,8 @@
     var body = B.view === 'letters' ? bbLettersHTML() : b ? (B.sent ? bbSentHTML(b, B) : bbBottleHTML(b, B)) : bbFrontHTML();
     app.innerHTML = '<div class="nav-row">' + back + '<span class="nav-title">' + ccIcon('bottle') + ' ' + esc(title) + '</span></div>' +
       '<div class="lg-page bb-page">' + body + '</div>';
+    var impBtn = app.querySelector('[data-open-importer]');
+    if(impBtn) impBtn.addEventListener('click', function(){ if(window.ContentImporter && ContentImporter.open) ContentImporter.open(); });
     bbWire(B, b);
   }
 
@@ -90,7 +92,8 @@
     }).join('');
     return '<div class="lg-intro"><h2>Messages in bottles</h2><p>Your new friend 지수 from Harbor Town writes about your trip and your day. Write back in a sentence or three, in Korean. She always answers.</p>' +
         '<span class="lg-meter bb-meter" role="img" aria-label="' + n + ' of ' + BB_BOTTLES.length + ' bottles answered"><i style="width:' + pct + '%"></i></span>' +
-        '<small class="bb-count">' + n + ' of ' + BB_BOTTLES.length + ' bottles answered</small></div>' +
+        '<small class="bb-count">' + n + ' of ' + BB_BOTTLES.length + ' bottles answered</small>' +
+        (window.ContentImporter ? '<p style="margin-top:8px"><button type="button" class="lg-mini" data-open-importer>+ Import Korean Text</button></p>' : '') + '</div>' +
       '<div class="bb-links">' +
         '<button type="button" class="tw-sec bb-link" data-bb-letters>' + ccIcon('story') + '<span><b>Your letters</b><small>' + (d.l.length ? d.l.length + ' sent, with 지수\'s answers' : 'Your replies will be kept here') + '</small></span></button>' +
         '<button type="button" class="tw-sec bb-link" data-bb-hand>' + ccIcon('edit') + '<span><b>Hangul handwriting</b><small>Trace the letters by hand, in the Library</small></span></button>' +

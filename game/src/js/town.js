@@ -207,6 +207,14 @@
     var T = S.town, e = T.log[i]; if(!e) return;
     var token = T.token = (T.token || 0) + 1;
     T.speaking = i; townPaint();
+    var vMap = { cafe: 'cafe-seahorse', restaurant: 'restaurant-otter', shop: 'shop-octopus', taxi: 'taxi-squid', subway: 'subway-ray', hotel: 'hotel-whale', pharmacy: 'pharmacy-shrimp', friend: 'friend-seal' };
+    if(e.who === 'them' && window.VoiceCast && typeof window.VoiceCast.speakAs === 'function' && !T.slow){
+      try {
+        window.VoiceCast.speakAs(vMap[T.id] || T.id, e.ko);
+        setTimeout(function(){ if(token === T.token){ T.speaking = false; townPaint(); } }, 900);
+        return;
+      } catch(_e){}
+    }
     Speech.speakThen(e.ko, function(){ if(token === T.token){ T.speaking = false; townPaint(); } }, e.who === 'them' ? townOpts(T) : null);
   }
   function townStop(){ var T = S.town; if(T){ T.token = (T.token || 0) + 1; T.speaking = false; } try { Speech.stop(); } catch(e){} }

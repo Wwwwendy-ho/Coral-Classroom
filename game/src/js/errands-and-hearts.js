@@ -586,10 +586,13 @@
     return '<span>' + escHtml(ko) + '</span>';
   }
 
-  function speakKo(ko){
+  function speakKo(ko, who){
     if(!ko) return;
     if(typeof S !== 'undefined' && S && S.muted) return;
     if(typeof reefSoundOn === 'function' && !reefSoundOn()) return;
+    if(root.VoiceCast && typeof root.VoiceCast.speakAs === 'function'){
+      try { root.VoiceCast.speakAs(who || 'mira', ko); return; } catch(e){}
+    }
     if(typeof Speech !== 'undefined' && Speech && typeof Speech.speak === 'function'){
       try { Speech.speak(ko); } catch(e){}
     }

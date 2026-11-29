@@ -119,10 +119,13 @@
     }).join('');
     app.innerHTML = '<div class="nav-row"><button class="back-btn" data-act="lg-home">⟵ Reef</button><span class="nav-title">' + ccIcon('story') + ' Story Lagoon</span></div>' +
       '<div class="lg-page">' +
-        '<div class="lg-intro"><h2>Listen first, then read</h2><p>Short conversations for your trip. The best fit for you is at the top: most of its words you know already, and a few are new.</p></div>' +
+        '<div class="lg-intro"><h2>Listen first, then read</h2><p>Short conversations for your trip. The best fit for you is at the top: most of its words you know already, and a few are new.</p>' +
+        (window.ContentImporter ? '<p style="margin-top:8px"><button type="button" class="lg-mini" data-open-importer>+ Import Korean Text</button></p>' : '') + '</div>' +
         '<ul class="lg-list">' + rows + '</ul>' +
       '</div>';
     app.querySelector('[data-act="lg-home"]').addEventListener('click', function(){ goHome(); });
+    var impBtn = app.querySelector('[data-open-importer]');
+    if(impBtn) impBtn.addEventListener('click', function(){ if(window.ContentImporter && ContentImporter.open) ContentImporter.open(); });
     app.querySelectorAll('[data-lg-open]').forEach(function(b){ b.addEventListener('click', function(){ lagoonOpenStory(b.dataset.lgOpen); }); });
   }
 
