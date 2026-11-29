@@ -66,6 +66,11 @@
     // Fewer draws for the iPad: each moving piece becomes one mesh per colour.
     var movers = parts.eyes.concat(parts.claws, parts.legs);
     reefCrabMerge(body, movers); parts.eyes.forEach(function(e){ reefCrabMerge(e, []); }); parts.claws.forEach(function(p){ reefCrabMerge(p, []); });
+    var hatAnchor = new THREE.Group();
+    hatAnchor.position.set(0, name === 'hermit' ? 0.96 : 0.78, name === 'hermit' ? -0.22 : 0.0);
+    hatAnchor.userData = { size: 0.30 };
+    body.add(hatAnchor);
+    parts.hat = hatAnchor;
     g.scale.setScalar(size || 1);
     g.updateMatrixWorld(true);
     var procBox = new THREE.Box3().setFromObject(body), procSz = new THREE.Vector3();
@@ -176,6 +181,7 @@
       }
       var oldChildren = body.children.slice(), oldGeo = [], oldMat = [];
       oldChildren.forEach(function(ch){
+        if(ch === parts.hat) return;
         body.remove(ch);
         ch.traverse(function(o){
           if(o.geometry && oldGeo.indexOf(o.geometry) < 0) oldGeo.push(o.geometry);
@@ -186,6 +192,20 @@
       oldMat.forEach(function(mat){ mat.dispose(); });
       parts.claws.length = 0; parts.legs.length = 0; parts.eyes.length = 0;
       body.add(clone);
+      if(parts.hat){
+        clone.updateMatrixWorld(true);
+        var cb = new T.Box3().setFromObject(clone);
+        var cw = cb.max.x - cb.min.x;
+        var ch = cb.max.y - cb.min.y;
+        // Seat hat flush on the crown of Hermit's shell or Mochi's head (no floating gap)
+        parts.hat.position.set(
+          0,
+          name === 'hermit' ? (cb.min.y + ch * 0.86) : (cb.max.y - ch * 0.08),
+          name === 'hermit' ? (cb.min.z + (cb.max.z - cb.min.z) * 0.38) : 0.04
+        );
+        parts.hat.userData.size = Math.max(0.14, cw * 0.20);
+        body.add(parts.hat);
+      }
       g.userData.has3D = true;
       g.userData.modelRoot = clone;
       g.userData.lastAnimT = 0;
@@ -209,6 +229,9 @@
           });
           reefCrabSyncClip(g, g.userData.anim ? g.userData.anim.name : 'Idle', true);
         }
+      }
+      if(window.CoveCustomizer && typeof R3 !== 'undefined' && R3 && R3.view){
+        try { window.CoveCustomizer.applyHats(R3.view); } catch(_e){}
       }
     });
   }

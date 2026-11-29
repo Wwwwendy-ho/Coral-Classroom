@@ -26,6 +26,9 @@
         try { if(window.JamboreeVisuals && JamboreeVisuals.attach) JamboreeVisuals.attach(view); } catch(e){}
         try { if(window.JamboreeRegions && JamboreeRegions.attach) JamboreeRegions.attach(view); } catch(e){}
         try { if(window.JamboreePlay && JamboreePlay.attach) JamboreePlay.attach(view); } catch(e){}
+        try { if(window.CoveCustomizer && CoveCustomizer.applyHats) CoveCustomizer.applyHats(view); } catch(e){}
+        try { if(window.CoveCustomizer && CoveCustomizer.syncDecor) CoveCustomizer.syncDecor(view); } catch(e){}
+        try { if(window.CoveCustomizer && CoveCustomizer.applyMasteryFestival) CoveCustomizer.applyMasteryFestival(view); } catch(e){}
         if(view.wrap && !view._jmbPtr && typeof view.wrap.addEventListener === 'function'){
           view._jmbPtr = function(ev){
             if(!view.encounter || !view.encounter.interior) return;
@@ -43,6 +46,7 @@
       try { if(window.JamboreeVisuals && JamboreeVisuals.tick) JamboreeVisuals.tick(view, now, safeDt); } catch(e){}
       try { if(window.JamboreeRegions && JamboreeRegions.tick) JamboreeRegions.tick(view, now, safeDt); } catch(e){}
       try { if(window.JamboreePlay && JamboreePlay.tick) JamboreePlay.tick(view, now, safeDt); } catch(e){}
+      try { if(window.CoveCustomizer && CoveCustomizer.syncIfNeeded) CoveCustomizer.syncIfNeeded(view); } catch(e){}
     }
 
     function onDispose(view){
@@ -56,6 +60,7 @@
       try { if(window.JamboreeVisuals && JamboreeVisuals.dispose) JamboreeVisuals.dispose(view); } catch(e){}
       try { if(window.JamboreeRegions && JamboreeRegions.dispose) JamboreeRegions.dispose(view); } catch(e){}
       try { if(window.JamboreePlay && JamboreePlay.dispose) JamboreePlay.dispose(view); } catch(e){}
+      try { if(window.CoveCustomizer && CoveCustomizer.dispose) CoveCustomizer.dispose(view); } catch(e){}
     }
 
     function onInteriorBegin(view, e){
@@ -188,6 +193,11 @@
       addHidden('data-jmb-friends', 'Friends & errands', function(){
         if(typeof R3 !== 'undefined' && R3 && R3.view && window.ReefFriends && ReefFriends.openDrawer){
           ReefFriends.openDrawer(R3.view);
+        }
+      });
+      addHidden('data-jmb-decor', 'Wardrobe & decor', function(){
+        if(typeof R3 !== 'undefined' && R3 && R3.view && window.CoveCustomizer && CoveCustomizer.openStudio){
+          CoveCustomizer.openStudio(R3.view);
         }
       });
       var tb = addHidden('data-jmb-theme', 'Theme', function(){ toggleTheme(tb); });

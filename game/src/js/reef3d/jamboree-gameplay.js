@@ -1006,6 +1006,16 @@
   function jpApplyCosmetics(view){
     if(!view || !window.THREE) return;
     var jp = jpState();
+    if(window.CoveCustomizer && typeof window.CoveCustomizer.applyHats === 'function'){
+      if(jp.cosmetic && window.WorldState && typeof window.WorldState.get === 'function'){
+        var ws = window.WorldState.get();
+        if(ws && ws.cosmetics && !ws.cosmetics.shellyHat){
+          ws.cosmetics.shellyHat = window.CoveCustomizer.normalizeHatId(jp.cosmetic);
+        }
+      }
+      window.CoveCustomizer.applyHats(view);
+      return;
+    }
     var id = jp.cosmetic;
     var slot = view.guide && view.guide.userData && view.guide.userData.parts && view.guide.userData.parts.hat;
     if(!slot) return;
@@ -1221,6 +1231,10 @@
   }
 
   function jpSyncHomeIsland(view){
+    if(window.CoveCustomizer && typeof window.CoveCustomizer.syncDecor === 'function'){
+      window.CoveCustomizer.syncDecor(view);
+      return;
+    }
     var ctx = jpEnsureCtx(view);
     if(!ctx || !ctx.root || !window.THREE) return;
     if(ctx.homeGroup){ ctx.root.remove(ctx.homeGroup); jpDisposeObj(ctx.homeGroup); ctx.homeGroup = null; }
@@ -1241,6 +1255,10 @@
 
   function jpOpenHomeDecorator(view){
     if(!view) return;
+    if(window.CoveCustomizer && typeof window.CoveCustomizer.openStudio === 'function'){
+      window.CoveCustomizer.openStudio(view, 'decor');
+      return;
+    }
     var jp = jpState();
     function grid(){
       return JP_ORNAMENTS.map(function(o){

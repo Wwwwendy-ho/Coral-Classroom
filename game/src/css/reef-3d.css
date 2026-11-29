@@ -1064,3 +1064,29 @@ body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; t
   .rf-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
   .rf-tab{ font-size:.72rem; padding:5px 4px; }
 }
+
+/* ---- Milestone 4: Wardrobe & Cove Studio (Zero-Overflow Compact 3x2 / 2x3 Grid) ---- */
+.cc-studio-modal{ position:fixed; inset:0; z-index:9420; display:flex; align-items:center; justify-content:center; padding:10px; background:rgba(8,24,42,.48); }
+.cc-studio-card{ width:min(94vw, 600px); max-height:calc(100vh - 20px); display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:20px; background:#fffcf4; color:#2b1f12; border:2px solid #d9c08c; box-shadow:0 16px 40px rgba(8,24,42,.34); overflow:hidden; }
+.cc-studio-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.cc-studio-head h3{ margin:0; font:800 1.15rem 'Baloo 2',sans-serif; color:#135d63; }
+.cc-studio-sub{ font-size:.72rem; font-weight:700; color:#7a6042; }
+.cc-studio-x{ width:30px; height:30px; border:none; border-radius:99px; background:#efe5cb; color:#4f3212; font-size:16px; font-weight:800; cursor:pointer; }
+.cc-studio-tabs{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+.cc-studio-tab{ border:1.5px solid #dfd1b0; border-radius:11px; padding:6px 6px; background:#faf2df; color:#5a4429; font-weight:800; font-size:.78rem; cursor:pointer; white-space:nowrap; }
+.cc-studio-tab.on{ background:#1c8c93; color:#fff; border-color:#157076; }
+.cc-studio-msg{ padding:5px 9px; border-radius:9px; background:#e7f7f6; color:#115d59; font-size:.78rem; font-weight:800; }
+.cc-studio-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.cc-studio-item{ display:flex; flex-direction:column; justify-content:space-between; gap:5px; padding:8px 9px; border-radius:13px; background:#ffffff; border:1.5px solid #e6dac0; }
+.cc-studio-item.active{ border-color:#1c8c93; background:#f0fbfb; }
+.cc-studio-top{ display:flex; align-items:center; gap:5px; font-size:.82rem; }
+.cc-studio-top b{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cc-studio-ko{ font-size:.82rem; display:flex; flex-wrap:wrap; gap:2px; }
+.cc-studio-btn{ border:none; border-radius:9px; padding:5px 8px; font-size:.75rem; font-weight:800; cursor:pointer; background:#efe5cb; color:#4f3212; }
+.cc-studio-btn.main{ background:#1c8c93; color:#fff; }
+.cc-studio-btn.good{ background:#2f8f6b; color:#fff; }
+@media (max-width:640px){
+  .cc-studio-card{ width:min(96vw, 410px); padding:10px 11px; gap:7px; }
+  .cc-studio-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .cc-studio-tab{ font-size:.71rem; padding:5px 4px; }
+}
