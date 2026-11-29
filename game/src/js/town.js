@@ -16,6 +16,43 @@
      word. Screens: S.view 'town' (the list) and 'townTalk' (one conversation), state in S.town. Which talks she
      has finished is kept per profile in localStorage (cc-town-done-<profile id>); losing it only loses the ticks. */
   function townFolk(id){ return TOWN_FOLK.find(function(f){ return f.id === id; }) || null; }
+  function townActiveNodes(f, T){
+    if(T && T.tier === 2 && f && f.tier2) return f.tier2;
+    return { start: f.start, nodes: f.nodes };
+  }
+  function townDiagnoseTypedSlip(text){
+    var raw = String(text || '').trim();
+    if(!raw || !/[가-힣]/.test(raw)) return '';
+    if(/(하나|둘|셋|넷)\s*(명|잔|개|병|권|번)/.test(raw)){
+      return 'Before counters like 명/잔/개/번, 하나/둘/셋/넷 shorten to 한/두/세/네.';
+    }
+    if(/있어요[.?!~\s]*$/.test(raw) && !/(어디|누가|뭐|얼마|시간|약|열|이름)/.test(raw)){
+      return '있어요 means "there is". To ask for something, use 주세요 (please give me).';
+    }
+    var skipP = {
+      '은': /^(작은|좋은|같은|많은|다른|큰|높은|낮은|넓은|좁은|짧은|깊은|밝은|어두운|추운|더운|매운|쉬운|어려운|가까운|새로운|즐거운|반가운|고마운|아름다운|귀여운|차가운|뜨거운)$/,
+      '이': /^(고양이|어린이|아이|종이|오이|나이|사이|차이|파이|호랑이|거북이|개구리|이야기)$/,
+      '가': /^(누가|휴가|추가|불가|물가|평가|허가|작가|국가|가격|가족)$/,
+      '을': /^(가을|마을|거울|서울|겨울)$/
+    };
+    var words = raw.match(/[가-힣]{2,}/g) || [];
+    for(var wi = 0; wi < words.length; wi++){
+      var w = words[wi], p = w.charAt(w.length - 1);
+      if('은는이가을를'.indexOf(p) === -1) continue;
+      if(skipP[p] && skipP[p].test(w)) continue;
+      var prev = w.charCodeAt(w.length - 2);
+      if(prev < 0xAC00 || prev > 0xD7A3) continue;
+      var hasBatchim = ((prev - 0xAC00) % 28) !== 0;
+      var stem = w.slice(0, -1);
+      if(p === '은' && !hasBatchim) return 'After a vowel, use 는 instead of 은 (try ' + stem + '는).';
+      if(p === '는' && hasBatchim) return 'After a final consonant (batchim), use 은 instead of 는 (try ' + stem + '은).';
+      if(p === '이' && !hasBatchim) return 'After a vowel, use 가 instead of 이 (try ' + stem + '가).';
+      if(p === '가' && hasBatchim) return 'After a final consonant (batchim), use 이 instead of 가 (try ' + stem + '이).';
+      if(p === '을' && !hasBatchim) return 'After a vowel, use 를 instead of 을 (try ' + stem + '를).';
+      if(p === '를' && hasBatchim) return 'After a final consonant (batchim), use 을 instead of 를 (try ' + stem + '을).';
+    }
+    return '';
+  }
   // "여권=passport;좀=please" -> [{ ko, en, base }]
   function townWords(gloss){
     return String(gloss || '').split(';').map(function(p){ var b = p.split('='); return { ko: b[0], en: b[1] || '', base: b[2] || '' }; });
@@ -84,20 +121,23 @@
     app.querySelectorAll('[data-tw-open]').forEach(function(b){ b.addEventListener('click', function(){ townOpenTalk(b.dataset.twOpen); }); });
   }
 
-  function townOpenTalk(id){
+  function townOpenTalk(id, tierOverride){
     var f = townFolk(id); if(!f) return;
     try { Speech.stop(); } catch(e){}
     var T = S.town || (S.town = {});
-    T.id = id; T.node = f.start; T.log = []; T.tried = {}; T.turns = {}; T.showEn = {}; T.word = null; T.typed = ''; T.typeMsg = '';
+    var done = townDone();
+    var tier = tierOverride || (done[id] && f.tier2 ? 2 : 1);
+    var act = townActiveNodes(f, { tier: tier });
+    T.id = id; T.tier = tier; T.node = act.start; T.log = []; T.tried = {}; T.turns = {}; T.showEn = {}; T.word = null; T.typed = ''; T.typeMsg = '';
     T.choiceEn = false; T.phase = 'talk'; T.speaking = false; T.waiting = false; T.debrief = null; T.pat = {};
     S.view = 'townTalk';
     try { Sound.bloop(560); } catch(e){}
-    townSay(f, f.start, true);
+    townSay(f, act.start, true);
     window.scrollTo(0, 0);
   }
   // The townsperson's next line: a moment of "typing" dots, then the line appears and plays
   function townSay(f, id, first){
-    var T = S.town, n = f.nodes[id];
+    var T = S.town, n = townActiveNodes(f, T).nodes[id];
     T.node = id; T.waiting = !first;
     var token = T.token = (T.token || 0) + 1;
     function show(){
@@ -162,7 +202,7 @@
 
   function townBest(n){ return n.c.find(function(c){ return c.g === 'best'; }); }
   function townAnswer(f, i, typed){
-    var T = S.town, id = T.node, n = f.nodes[id], c = n && n.c && n.c[i];
+    var T = S.town, id = T.node, n = townActiveNodes(f, T).nodes[id], c = n && n.c && n.c[i];
     if(!c || T.phase !== 'talk' || T.waiting || (T.tried[id] || []).indexOf(i) !== -1) return;
     townStop();
     T.word = null; T.typeMsg = ''; T.typed = '';
@@ -174,6 +214,7 @@
       turn.slipped = true; turn.hints.push(c.hint);
       T.log.push({ who: 'hint', text: c.hint });
       if(!townPatCheck(T, c.ko, { self: true }).length && typed) townPatCheck(T, typed, { typed: true });
+      try { if(window.JamboreeRooms && typeof window.JamboreeRooms.react === 'function' && typeof R3 !== 'undefined' && R3.view) window.JamboreeRooms.react(R3.view, 'curious'); } catch(e){}
       try { Sound.wrong(); } catch(e){}
       renderTownTalk(); townScrollEnd();
       return;
@@ -184,6 +225,7 @@
     if(c.g === 'ok'){ var b = townBest(n); turn.better = b; if(b) T.log.push({ who: 'note', ko: b.ko, en: b.en }); }
     // 'use': right the first time is good (typed from memory, easy); after a slip, the phrase she needed is missed
     try { Learner.record(c.ko, 'use', turn.slipped ? 'again' : typed && c.g === 'best' ? 'easy' : 'good'); } catch(e){}
+    try { if(window.JamboreeRooms && typeof window.JamboreeRooms.react === 'function' && typeof R3 !== 'undefined' && R3.view) window.JamboreeRooms.react(R3.view, 'happy'); } catch(e){}
     try { if(!turn.slipped) Sound.correct(); } catch(e){}
     // she hears her answer said well, then the townsperson replies; the answers are put away meanwhile
     var token = T.token = (T.token || 0) + 1;
@@ -192,7 +234,7 @@
     Speech.speakThen(c.ko, function(){ if(token === T.token && S.view === 'townTalk'){ T.speaking = false; townSay(f, c.to); } });
   }
   function townTyped(f){
-    var T = S.town, n = f.nodes[T.node], inp = app.querySelector('#twType');
+    var T = S.town, n = townActiveNodes(f, T).nodes[T.node], inp = app.querySelector('#twType');
     var text = inp ? inp.value : '';
     if(!text.trim() || !n || !n.c) return;
     var tried = T.tried[T.node] || [];
@@ -201,7 +243,8 @@
     if(i == null){
       T.typed = text;
       var slip = townPatCheck(T, text, { typed: true })[0];
-      T.typeMsg = 'I did not quite catch that. ' + (slip ? 'Check ' + slip.word + ': ' + slip.why + ' ' : '') + 'Try again, or tap one of the answers.';
+      var diag = !slip ? townDiagnoseTypedSlip(text) : '';
+      T.typeMsg = 'I did not quite catch that. ' + (slip ? 'Check ' + slip.word + ': ' + slip.why + ' ' : diag ? (diag + ' ') : '') + 'Try again, or tap one of the answers.';
       renderTownTalk();
       var again = app.querySelector('#twType'); if(again){ again.focus(); }
       return;
@@ -252,7 +295,12 @@
       return '<button type="button" class="lg-w' + (S.town.word && S.town.word[0] === li && S.town.word[1] === wi ? ' on' : '') + '" data-tw-w="' + li + ':' + wi + '">' + esc(tok) + '</button>'; }).join(' ') + '</span>';
   }
   function townChatHTML(f, T){
-    var n = f.nodes[T.node];
+    var n = townActiveNodes(f, T).nodes[T.node];
+    var tierBar = f.tier2 ? ('<div class="tw-tier-bar" role="group" aria-label="Conversation visit" style="display:flex;gap:6px;margin-bottom:6px">' +
+      '<button type="button" class="lg-mini' + (T.tier !== 2 ? ' on' : '') + '" data-tw-tier="1" aria-pressed="' + (T.tier !== 2) + '">Visit 1</button>' +
+      '<button type="button" class="lg-mini' + (T.tier === 2 ? ' on' : '') + '" data-tw-tier="2" aria-pressed="' + (T.tier === 2) + '">Visit 2 · Regular</button>' +
+    '</div>') : '';
+    var hasMic = typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition);
     var log = T.log.map(function(e, i){
       if(e.who === 'hint') return '<li class="tw-hint" role="status">' + ccIcon('bulb') + '<span>' + esc(e.text) + '</span></li>';
       if(e.who === 'note') return '<li class="tw-hint tw-note" role="status">' + ccIcon('sparkle') + '<span>That works. You could also say <b lang="ko">' + esc(e.ko) + '</b> (' + esc(e.en) + ').</span></li>';
@@ -289,11 +337,12 @@
         '<ul class="lg-opts">' + opts + '</ul>' +
         '<form class="tw-type" data-tw-form autocomplete="off"><label for="twType">Or type your answer, in Korean or in English letters (like <i>gamsahamnida</i>)</label>' +
           '<span class="tw-type-row"><input id="twType" type="text" lang="ko" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Type your answer" value="' + esc(T.typed || '') + '">' +
+          (hasMic ? '<button type="button" class="btn btn-ghost" data-tw-mic aria-label="Speak Korean answer" title="Speak Korean">🎙️</button>' : '') +
           '<button type="submit" class="btn btn-primary">Send</button></span>' +
           (T.typeMsg ? '<span class="tw-type-msg" role="status">' + esc(T.typeMsg) + '</span>' : '') + '</form></div>';
     }
     var bar = '<div class="lg-bar tw-bar"><button type="button" class="btn btn-ghost lg-slow" data-tw-slow aria-pressed="' + !!T.slow + '">' + ccIcon('turtle') + (T.slow ? ' Slower: on' : ' Slower') + '</button></div>';
-    return '<p class="lg-hint">' + ccIcon('talk') + ' Listen, then answer. Tap any word to see what it means.</p>' +
+    return tierBar + '<p class="lg-hint">' + ccIcon('talk') + ' Listen, then answer. Tap any word to see what it means.</p>' +
       '<ol class="lg-lines tw-log">' + log + '</ol>' + turn + wordBox + bar;
   }
   function townDebriefHTML(f, T){
@@ -371,6 +420,23 @@
     on('[data-tw-wclose]', function(){ T.word = null; var y = window.scrollY; renderTownTalk(); window.scrollTo(0, y); });
     on('[data-tw-finish]', function(){ townFinish(f); });
     on('[data-tw-open]', function(b){ townOpenTalk(b.dataset.twOpen); });
+    on('[data-tw-tier]', function(b){ var want = +b.dataset.twTier; if(want !== T.tier) townOpenTalk(f.id, want); });
+    on('[data-tw-mic]', function(b){
+      var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SR) return;
+      try {
+        var rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = false; rec.maxAlternatives = 1;
+        b.disabled = true; b.textContent = '…';
+        rec.onresult = function(ev){
+          var said = ev && ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript;
+          var inpEl = app.querySelector('#twType');
+          if(said && inpEl){ inpEl.value = said; T.typed = said; townTyped(f); }
+        };
+        rec.onerror = function(){ b.disabled = false; b.textContent = '🎙️'; };
+        rec.onend = function(){ b.disabled = false; b.textContent = '🎙️'; };
+        rec.start();
+      } catch(e){ b.disabled = false; b.textContent = '🎙️'; }
+    });
     on('[data-tw-again]', function(){ townOpenTalk(f.id); });
     on('[data-tw-sayko]', function(b){ try { Speech.speak(b.dataset.twSayko); } catch(x){} });
     on('[data-tw-pat]', function(b){ townStop(); openPatterns(b.dataset.twPat); });

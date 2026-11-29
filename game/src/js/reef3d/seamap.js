@@ -107,16 +107,47 @@
     try { return typeof Learner !== 'undefined' && typeof Learner.regionFocus === 'function' ? Learner.regionFocus() : null; }
     catch(e){ return null; }
   }
+  function reefSeaSummary(){
+    try { return typeof Learner !== 'undefined' && typeof Learner.summary === 'function' ? Learner.summary() : null; }
+    catch(e){ return null; }
+  }
   function reefSeaSkillsHTML(focus){
     var byCh = focus && focus.byChannel;
     var weak = focus && focus.weakestChannel;
-    return '<div class="r3-sea-skills" aria-label="Skill focus">' + SEA_SKILLS.map(function(sk){
-      var n = byCh && byCh[sk.id] ? byCh[sk.id] : 0;
-      var isWeak = weak === sk.id && n > 0;
-      return '<span class="r3-sea-skill' + (isWeak ? ' weak' : n ? ' due' : '') + '"' +
-        (isWeak ? ' aria-label="' + esc(sk.label) + ': ' + n + ' to focus on"' : '') + '>' +
-        '<i aria-hidden="true">' + sk.icon + '</i><b>' + esc(sk.label) + '</b><em>' + n + '</em></span>';
-    }).join('') + '</div>';
+    var sum = reefSeaSummary();
+    var chStats = sum && sum.byChannel;
+    return '<div class="r3-sea-skills-card" aria-label="Your 5 Korean skills">' +
+      '<div class="r3-sea-card-head"><b>5 Korean Skills</b><small>' + (sum && sum.items ? (sum.items + ' words tracked') : 'Ready to explore') + '</small></div>' +
+      '<div class="r3-sea-skills">' + SEA_SKILLS.map(function(sk){
+        var dueN = byCh && byCh[sk.id] ? byCh[sk.id] : 0;
+        var st = chStats && chStats[sk.id] ? chStats[sk.id] : { seen: 0, known: 0 };
+        var pct = st.seen ? Math.min(100, Math.round((st.known / Math.max(1, st.seen)) * 100)) : 0;
+        var isWeak = weak === sk.id && dueN > 0;
+        return '<span class="r3-sea-skill' + (isWeak ? ' weak' : dueN ? ' due' : '') + '"' +
+          (isWeak ? ' aria-label="' + esc(sk.label) + ': ' + dueN + ' to focus on"' : '') + '>' +
+          '<span class="r3-sea-sk-top"><i aria-hidden="true">' + sk.icon + '</i><b>' + esc(sk.label) + '</b><em>' + (dueN ? (dueN + ' due') : (st.known + '/' + st.seen)) + '</em></span>' +
+          '<span class="r3-sea-sk-bar"><i style="width:' + pct + '%"></i></span></span>';
+      }).join('') + '</div></div>';
+  }
+  function reefSeaVoyageHTML(focus, here, recReg){
+    var sum = reefSeaSummary() || { items: 0, known: 0 };
+    var hearts = 0;
+    try {
+      var st = window.WorldState && typeof window.WorldState.get === 'function' ? window.WorldState.get() : null;
+      if(st && st.friendships) Object.keys(st.friendships).forEach(function(k){ hearts += Number(st.friendships[k] && st.friendships[k].hearts) || 0; });
+      else if(st && st.hearts) Object.keys(st.hearts).forEach(function(k){ hearts += Number(st.hearts[k]) || 0; });
+    } catch(e){}
+    var recObj = recReg && recReg !== here ? REEF_REGIONS.find(function(x){ return x.id === recReg; }) : null;
+    var nextObj = recObj || REEF_REGIONS.find(function(x){ return x.id !== here && x.id !== 'cove'; });
+    return '<div class="r3-sea-voyage" aria-label="Voyage snapshot">' +
+      '<div class="r3-sea-card-head"><b>Voyage Snapshot</b><small>FSRS-6 Guided</small></div>' +
+      '<div class="r3-sea-stats">' +
+        '<span><b>' + (sum.items || 0) + '</b><small>Words met</small></span>' +
+        '<span><b>' + (sum.known || 0) + '</b><small>Mastered</small></span>' +
+        '<span><b>' + hearts + ' ♥</b><small>Town hearts</small></span>' +
+      '</div>' +
+      (nextObj ? '<button type="button" class="r3-btn r3-sea-quick" data-sea-go="' + nextObj.id + '">' + ccIcon(nextObj.icon || 'anchor') + ' ' + (recObj ? ('Focus next: ' + esc(recObj.name)) : ('Sail to ' + esc(nextObj.name))) + '</button>' : '') +
+    '</div>';
   }
   function reefSeaHTML(view){
     var W = 320, H = 410, c = REEF_REGIONS[0];
@@ -187,13 +218,14 @@
     var labels = REEF_REGIONS.map(function(r){
       var isRec = recReg === r.id && r.id !== here;
       var isHere = r.id === here;
-      return '<button type="button" class="r3-sea-isle' + (r.open ? ' open' : '') + (isRec ? ' rec' : '') + (isHere ? ' here' : '') + '" data-sea="' + r.id + '" style="left:' + (r.x / 300 * 100).toFixed(1) + '%;top:' + (r.y / 390 * 100).toFixed(1) + '%" aria-label="' + esc(r.name) + ': ' + esc(r.teaches) + (isRec ? ', recommended next' : '') + (isHere ? ', you are here' : '') + '" aria-pressed="false">' +
+      var pinDue = focus && focus.dueByRegion && (focus.dueByRegion[r.id] || (r.id === 'reef' ? focus.dueByRegion.patterns : 0)) || 0;
+      return '<button type="button" class="r3-sea-isle' + (r.open ? ' open' : '') + (isRec ? ' rec' : '') + (isHere ? ' here' : '') + '" data-sea="' + r.id + '" style="left:' + (r.x / 300 * 100).toFixed(1) + '%;top:' + (r.y / 390 * 100).toFixed(1) + '%" aria-label="' + esc(r.name) + ': ' + esc(r.teaches) + (isRec ? ', recommended next' : '') + (isHere ? ', you are here' : '') + (pinDue ? (', ' + pinDue + ' due') : '') + '" aria-pressed="false">' +
+        (pinDue > 0 ? '<em class="r3-sea-pin-due" aria-hidden="true">' + (pinDue > 99 ? '99+' : pinDue) + '</em>' : '') +
         '<span class="r3-sea-tag">' + (isHere ? '★ ' : '') + esc(shortNames[r.id] || r.name) + '</span></button>';
     }).join('');
-    var hasDue = !!(focus && focus.byChannel && Object.keys(focus.byChannel).some(function(k){ return focus.byChannel[k] > 0; }));
     return '<div class="r3-sea" role="tabpanel" aria-label="The sea"><div class="r3-sea-chart"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + defs + ocean + seaDecor + routes + compass + isles +
       '</svg>' + labels + '<span class="r3-sea-me" style="left:' + (hereReg.x / 300 * 100).toFixed(1) + '%;top:' + ((hereReg.y - 28) / 390 * 100).toFixed(1) + '%" aria-hidden="true">' + reefGuideMini(view.night) + '</span></div>' +
-      '<div class="r3-sea-side"><div class="r3-sea-info" aria-live="polite"></div>' + (hasDue ? reefSeaSkillsHTML(focus) : '') + '</div></div>';
+      '<div class="r3-sea-side"><div class="r3-sea-info" aria-live="polite"></div>' + reefSeaSkillsHTML(focus) + reefSeaVoyageHTML(focus, here, recReg) + '</div></div>';
   }
   function reefSeaInfo(ov, id, focusAction){
     var r = REEF_REGIONS.find(function(x){ return x.id === id; }), box = ov.querySelector('.r3-sea-info'); if(!r || !box) return;

@@ -1,11 +1,59 @@
 /* Coral Cove offline support: keeps a copy of the app's files so it still opens without Wi-Fi.
    Network first, so a new upload to GitHub shows up the next time the iPad is online. */
-var CACHE = 'coral-classroom-20261129-v56-clam-gate-fix';
-var FILES = ['./', 'index.html', 'assets/models/crafted-shelly.glb?v=organic-mp-2', 'assets/models/crafted-lumi.glb?v=crafted-lumi-1', 'assets/world/shellstone-color.jpg', 'assets/world/world-surfaces.jpg', 'seed-data.js?v=20261026', 'audio-clips.js?v=20261026', 'storage.js?v=20261026',
-             'library.js', 'words.js', 'words-data.js', 'three.min.js', 'reef-models.js', 'win.mp3', 'lobby-song.mp3', 'day-song.mp3', 'night-song.mp3', 'deck-song.mp3', 'game-song.mp3', 'timer-song.mp3', 'region-town-song.mp3', 'region-town-night-song.mp3', 'region-lagoon-song.mp3', 'region-lagoon-night-song.mp3', 'region-caves-song.mp3', 'region-caves-night-song.mp3', 'region-patterns-song.mp3', 'region-patterns-night-song.mp3', 'region-beach-song.mp3', 'region-beach-night-song.mp3', 'region-light-song.mp3', 'region-light-night-song.mp3', 'region-captain-song.mp3', 'region-captain-night-song.mp3', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+var CACHE = 'coral-classroom-20261129-v60-fsrs-jamboree';
+var FILES = [
+  './', 'index.html',
+  'assets/models/crafted-shelly-view.glb', 'assets/models/crafted-lumi-view.glb',
+  'assets/models/crafted-shelly.glb?v=organic-mp-2', 'assets/models/crafted-lumi.glb?v=crafted-lumi-1',
+  'assets/world/shellstone-color.jpg', 'assets/world/world-surfaces.jpg',
+  'seed-data.js?v=20261026', 'audio-clips.js?v=20261026', 'storage.js?v=20261026',
+  'library.js', 'words.js', 'words-data.js', 'three.min.js', 'reef-models.js',
+  'win.mp3', 'lobby-song.mp3', 'day-song.mp3',
+  'night-song.mp3', 'deck-song.mp3', 'game-song.mp3', 'timer-song.mp3',
+  'region-town-song.mp3', 'region-town-night-song.mp3',
+  'region-lagoon-song.mp3', 'region-lagoon-night-song.mp3',
+  'region-caves-song.mp3', 'region-caves-night-song.mp3',
+  'region-patterns-song.mp3', 'region-patterns-night-song.mp3',
+  'region-beach-song.mp3', 'region-beach-night-song.mp3',
+  'region-light-song.mp3', 'region-light-night-song.mp3',
+  'region-captain-song.mp3', 'region-captain-night-song.mp3',
+  'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'
+];
+var DEFERRED_SONGS = /^(night|deck|game|timer|region-.*)-song\.mp3$/;
+var CORE_FILES = FILES.filter(function (f) { return !DEFERRED_SONGS.test(f); });
+var OFFLINE_PACK_FILES = FILES.filter(function (f) { return DEFERRED_SONGS.test(f); }).concat([
+  'assets/models/bok.glb', 'assets/models/hana.glb', 'assets/models/mira.glb',
+  'assets/models/echo.glb', 'assets/models/pip.glb', 'assets/models/jisu.glb',
+  'assets/models/captain-bay.glb', 'assets/models/cafe-seahorse.glb',
+  'assets/models/restaurant-otter.glb', 'assets/models/shop-octopus.glb',
+  'assets/models/taxi-squid.glb', 'assets/models/subway-ray.glb',
+  'assets/models/hotel-whale.glb', 'assets/models/pharmacy-shrimp.glb',
+  'assets/models/friend-seal.glb'
+]);
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE_FILES); }).then(function () { return self.skipWaiting(); }));
+});
+
+self.addEventListener('message', function (e) {
+  var d = e && e.data;
+  if (!d || d.type !== 'CACHE_OFFLINE_PACK') return;
+  var reply = function (msg) { try { if (e.source && e.source.postMessage) e.source.postMessage(msg); } catch (_) {} };
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    var done = 0, total = OFFLINE_PACK_FILES.length;
+    return OFFLINE_PACK_FILES.reduce(function (p, url) {
+      return p.then(function () {
+        return c.match(url, { ignoreSearch: true }).then(function (hit) {
+          if (hit) { done++; reply({ type: 'OFFLINE_PACK_PROGRESS', done: done, total: total }); return; }
+          return fetch(url, { credentials: 'same-origin' }).then(function (res) {
+            if (res && res.status === 200 && res.type === 'basic') return c.put(url, res);
+          }).catch(function () {}).then(function () {
+            done++; reply({ type: 'OFFLINE_PACK_PROGRESS', done: done, total: total });
+          });
+        });
+      });
+    }, Promise.resolve());
+  }));
 });
 
 self.addEventListener('activate', function (e) {

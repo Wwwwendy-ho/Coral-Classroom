@@ -541,13 +541,26 @@
       var tone = tileColors[it[0]] || (/shop/i.test(label) ? 't-rose' : /camera/i.test(label) ? 't-mint' : /ask /i.test(label) ? 't-sky' : /game/i.test(label) ? 't-plum' : 't-teal');
       buckets[sec].push({ orig: orig, label: label, svg: svg, isOn: isOn, sec: sec, tone: tone });
     });
+    if(!seen['[data-act="toggle-sound"]'] && typeof Sound !== 'undefined' && Sound && typeof Sound.isEnabled === 'function'){
+      var sndOn = !!Sound.isEnabled();
+      buckets.quick.splice(1, 0, {
+        label: sndOn ? 'Sounds: on' : 'Sounds: off',
+        svg: ccIcon(sndOn ? 'sound' : 'sound-off'),
+        isOn: sndOn,
+        sec: 'quick',
+        tone: 't-teal',
+        onClick: function(){ Sound.setEnabled(!Sound.isEnabled()); }
+      });
+    }
     function addRow(parent, entry, cls){
       var row = document.createElement('button'); row.type = 'button';
       row.className = 'r3-menu-row' + (cls ? ' ' + cls : '') + (entry.tone && cls.indexOf('r3-menu-tile') >= 0 ? ' ' + entry.tone : '') + (entry.isOn ? ' on' : '');
       row.setAttribute('role', 'menuitem');
       row.innerHTML = '<i class="r3-menu-ic" aria-hidden="true">' + entry.svg + '</i><span>' + esc(entry.label) + '</span>';
       row.addEventListener('click', function(){
-        reefBoardMenuClose(); entry.orig.click();
+        reefBoardMenuClose();
+        if(entry.onClick){ entry.onClick(); return; }
+        entry.orig.click();
         if(entry.orig.tagName === 'SUMMARY' && entry.orig.parentElement.open) entry.orig.focus({preventScroll:true});
       });
       parent.appendChild(row);

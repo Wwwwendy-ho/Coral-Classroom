@@ -842,27 +842,46 @@ body.r3-full .r3-dice-ui{ bottom:max(22px, env(safe-area-inset-bottom, 0px)); }
 .r3-sea-me{ position:absolute; transform:translate(-50%, -50%); width:28px; animation:r3SeaBob 2.4s ease-in-out infinite; pointer-events:none; }
 @keyframes r3SeaBob{ 50%{ transform:translate(-50%, calc(-50% - 4px)); } }
 .r3-sea-side{ display:flex; flex-direction:column; gap:7px; margin-top:8px; min-width:0; }
+.r3-sea-pin-due{ position:absolute; top:2px; right:2px; padding:1px 5px; border-radius:999px; background:#d64531; color:#fff; font-style:normal; font-size:.62rem; font-weight:900; line-height:1.15; box-shadow:0 1px 4px rgba(0,0,0,.35); pointer-events:none; }
+.r3-sea-skills-card, .r3-sea-voyage{ padding:8px 10px; border-radius:16px; background:rgba(255,248,230,.75); box-shadow:inset 0 0 0 1px rgba(122,79,34,.18); }
+.r3-sea-card-head{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:6px; }
+.r3-sea-card-head b{ font:800 .9rem 'Baloo 2',sans-serif; color:#4f3212; }
+.r3-sea-card-head small{ font-size:.72rem; font-weight:800; color:#8a6a44; }
 .r3-sea-skills{ display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:4px; }
-.r3-sea-skill{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:4px 2px; border-radius:12px; background:rgba(255,248,230,.82); color:#5a3d1d; box-shadow:inset 0 0 0 1px rgba(122,79,34,.2); font-size:.72rem; line-height:1.1; }
-.r3-sea-skill i{ font-style:normal; font-size:.86rem; line-height:1; }
+.r3-sea-skill{ display:flex; flex-direction:column; align-items:stretch; justify-content:center; gap:3px; padding:5px 4px; border-radius:11px; background:rgba(255,253,246,.88); color:#5a3d1d; box-shadow:inset 0 0 0 1px rgba(122,79,34,.16); font-size:.70rem; line-height:1.1; }
+.r3-sea-sk-top{ display:flex; flex-direction:column; align-items:center; gap:1px; }
+.r3-sea-skill i{ font-style:normal; font-size:.82rem; line-height:1; }
 .r3-sea-skill b{ font-weight:800; }
-.r3-sea-skill em{ font-style:normal; font-weight:800; padding:0 5px; border-radius:999px; background:rgba(28,140,147,.14); color:#135d63; font-variant-numeric:tabular-nums; }
+.r3-sea-skill em{ font-style:normal; font-weight:800; padding:0 5px; border-radius:999px; background:rgba(28,140,147,.14); color:#135d63; font-size:.66rem; font-variant-numeric:tabular-nums; }
+.r3-sea-sk-bar{ display:block; height:4px; border-radius:999px; background:rgba(122,79,34,.14); overflow:hidden; }
+.r3-sea-sk-bar i{ display:block; height:100%; border-radius:999px; background:linear-gradient(90deg, #2ca9b0, #54cf9e); }
 .r3-sea-skill.weak{ background:#ffeaa7; color:#6b4400; box-shadow:inset 0 0 0 2px #e8a33d; }
 .r3-sea-skill.weak em{ background:#b5452f; color:#fff; }
+.r3-sea-voyage{ display:none; }
+.r3-sea-stats{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; margin-bottom:8px; }
+.r3-sea-stats span{ display:flex; flex-direction:column; align-items:center; padding:6px 4px; border-radius:11px; background:rgba(255,253,246,.88); box-shadow:inset 0 0 0 1px rgba(122,79,34,.14); }
+.r3-sea-stats b{ font:800 .96rem 'Baloo 2',sans-serif; color:#135d63; line-height:1.1; }
+.r3-sea-stats small{ font-size:.68rem; font-weight:800; color:#8a6a44; }
+.r3-sea-quick{ width:100%; justify-content:center; min-height:36px; padding:6px 12px; font-size:.86rem; background:rgba(28,140,147,.12); color:#135d63; border:1.5px solid rgba(28,140,147,.32); }
+.r3-sea-quick:hover{ background:rgba(28,140,147,.2); }
 .r3-sea-info{ margin-top:0; padding:9px 12px; border-radius:16px; background:rgba(255,248,230,.75); box-shadow:inset 0 0 0 1px rgba(122,79,34,.18); min-height:0; }
 .r3-sea-info b{ display:block; font:800 1.08rem 'Baloo 2',sans-serif; line-height:1.2; }
 .r3-sea-info small{ display:block; font-weight:800; color:#8a6a44; margin-top:1px; font-size:.82rem; }
 .r3-sea-info p{ margin:4px 0 8px; font-weight:600; font-size:.88rem; line-height:1.32; }
 .r3-sea-soon{ display:inline-flex; align-items:center; gap:6px; font-weight:800; color:#8a6a44; }
 .r3-sea-info .r3-btn{ display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:7px 14px; font-size:.95rem; }
+@media (max-width:719px){
+  .r3-sea-skills-card{ display:none; }
+}
 @media (min-width:720px){
   .r3-map.sea-on .r3-map-card{ width:min(760px, 100%); }
   .r3-map.sea-on .r3-sea{ display:grid; grid-template-columns:minmax(0, 1.05fr) minmax(0, .95fr); grid-template-rows:auto 1fr; gap:8px 16px; align-items:start; }
   .r3-map.sea-on .r3-map-hint{ grid-column:1 / -1; margin:0; }
   .r3-map.sea-on .r3-sea-chart{ grid-column:1; grid-row:2; width:min(100%, calc((100dvh - 190px) * 300 / 390)); max-height:min(450px, calc(100dvh - 190px)); }
   .r3-map.sea-on .r3-sea-side{ grid-column:2; grid-row:2; margin-top:0; gap:10px; }
-  .r3-map.sea-on .r3-sea-skills{ grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; }
-  .r3-map.sea-on .r3-sea-skill{ flex-direction:row; gap:4px; padding:5px 7px; font-size:.78rem; }
+  .r3-map.sea-on .r3-sea-skills{ grid-template-columns:repeat(5, minmax(0, 1fr)); gap:5px; }
+  .r3-map.sea-on .r3-sea-skill{ padding:5px 3px; font-size:.72rem; }
+  .r3-map.sea-on .r3-sea-voyage{ display:block; }
   .r3-map.sea-on .r3-sea-info{ padding:12px 14px; }
   .r3-map.sea-on .r3-sea-info p{ margin:6px 0 10px; font-size:.92rem; line-height:1.38; }
 }

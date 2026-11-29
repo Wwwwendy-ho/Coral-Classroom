@@ -523,7 +523,85 @@
     return (ic ? ic + ' ' : '') + lb;
   }
 
+  function jpBuildFsrsShowtimePrompts(gameId){
+    if(gameId !== 'bistro' && gameId !== 'tide') return null;
+    var pool = [], seen = {};
+    function addPair(ko, en, dueBoost){
+      var k = String(ko || '').trim().replace(/[.?!~]+$/, '');
+      var e = String(en || '').trim();
+      if(!k || !e || !/[가-힣]/.test(k) || k.length > 18 || e.length > 34) return;
+      if(seen[k]){ if(dueBoost) seen[k].boost = Math.max(seen[k].boost, dueBoost); return; }
+      var entry = { ko: k, en: e, boost: dueBoost || 0 };
+      seen[k] = entry; pool.push(entry);
+    }
+    var dueMap = {};
+    try {
+      if(typeof Learner !== 'undefined' && typeof Learner.due === 'function'){
+        Learner.due().forEach(function(d){ if(d && d.key) dueMap[d.key] = 3; });
+      }
+    } catch(e){}
+    // 1. Gather glosses from Harbor Town conversations (natural spoken Korean + English)
+    try {
+      if(typeof TOWN_FOLK !== 'undefined' && Array.isArray(TOWN_FOLK)){
+        TOWN_FOLK.forEach(function(f){
+          Object.keys(f.nodes || {}).forEach(function(nid){
+            var nd = f.nodes[nid];
+            (nd.c || []).forEach(function(c){
+              if(c.g === 'best' && c.ko && c.en && c.ko.length <= 16){
+                var lk = typeof learnerKey === 'function' ? learnerKey(c.ko) : c.ko;
+                addPair(c.ko, c.en, dueMap[lk] ? 3 : 1);
+              }
+              String(c.w || '').split(';').forEach(function(seg){
+                var p = seg.split('=');
+                if(p[0] && p[1] && p[0].length >= 2 && p[0].length <= 10 && p[1].indexOf('(') < 0){
+                  var lk2 = typeof learnerKey === 'function' ? learnerKey(p[0]) : p[0];
+                  addPair(p[0], p[1], dueMap[lk2] ? 3 : 1);
+                }
+              });
+            });
+          });
+        });
+      }
+    } catch(e){}
+    // 2. Prioritize Learner due / weak items from My Words if present
+    try {
+      if(typeof S !== 'undefined' && S && Array.isArray(S.myWords)){
+        S.myWords.forEach(function(w){
+          if(w && w.ko && w.en){
+            var lk = typeof learnerKey === 'function' ? learnerKey(w.ko) : w.ko;
+            addPair(w.ko, w.en, dueMap[lk] ? 4 : 2);
+          }
+        });
+      }
+    } catch(e){}
+    if(pool.length < 4) return null;
+    pool.sort(function(a, b){ return (b.boost - a.boost) || (Math.random() - 0.5); });
+    var picked = pool.slice(0, 6);
+    var ch = gameId === 'tide' ? 'hear' : 'recall';
+    var mapped = picked.map(function(target){
+      var others = pool.filter(function(x){ return x.ko !== target.ko && x.en !== target.en; });
+      if(others.length < 2) others = pool.filter(function(x){ return x.ko !== target.ko; });
+      if(others.length < 2) return null;
+      others.sort(function(){ return Math.random() - 0.5; });
+      var opts = [target.ko, others[0].ko, others[1].ko];
+      var ansIdx = Math.floor(Math.random() * 3);
+      if(ansIdx !== 0){ var tmp = opts[0]; opts[0] = opts[ansIdx]; opts[ansIdx] = tmp; }
+      return {
+        prompt: gameId === 'tide' ? ('Catch: ' + target.en) : ('Order: ' + target.en),
+        ko: target.ko,
+        en: target.en,
+        choices: opts,
+        answer: ansIdx,
+        channel: ch,
+        isFsrs: true
+      };
+    }).filter(Boolean);
+    return mapped.length >= 4 ? mapped : null;
+  }
+
   function jpGetShowtimeData(gameId){
+    var fsrsPrompts = jpBuildFsrsShowtimePrompts(gameId);
+    if(fsrsPrompts && fsrsPrompts.length >= 4) return fsrsPrompts;
     var def = JP_DEFAULT_SHOWTIME[gameId] || JP_DEFAULT_SHOWTIME.bistro;
     if(window.CulturePacks && typeof window.CulturePacks.getShowtimePrompts === 'function'){
       try {
@@ -564,11 +642,17 @@
       ctx.root.add(ctx.showtimeGroup);
     }
 
+    var isFsrsRun = !!(prompts && prompts[0] && prompts[0].isFsrs);
     var modal = jpShowModal(view,
-      '<div class="jp-head"><h3>' + titles[gid] + '</h3><span class="jp-pill" data-st-score>Score: 0</span></div>' +
+      '<div class="jp-head"><h3>' + titles[gid] + '</h3><div style="display:flex;gap:6px;align-items:center">' +
+        (isFsrsRun ? '<span class="jp-pill" style="background:#e2f6f4;color:#115d59">FSRS Review</span>' : '') +
+        '<span class="jp-pill" data-st-score>Score: 0</span></div></div>' +
       '<p style="margin:0;font-size:12px;color:#41637a;text-align:center">' + jpEsc(instructions[gid]) + '</p>' +
       '<div class="jp-bar"><i data-st-bar style="width:100%"></i></div>' +
-      '<div data-st-body style="text-align:center;font-weight:800;font-size:16px;padding:6px 4px;color:#12344d"></div>' +
+      '<div style="display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 4px">' +
+        '<div data-st-body style="text-align:center;font-weight:800;font-size:16px;color:#12344d"></div>' +
+        '<button type="button" class="jp-btn" data-st-say style="padding:4px 9px;font-size:12px" hidden>🔊 Listen</button>' +
+      '</div>' +
       '<div data-st-fb style="text-align:center;font-size:12px;min-height:16px;font-weight:700;color:#1b8a7a"></div>' +
       '<div class="jp-grid3" data-st-opts></div>' +
       '<div class="jp-row"><small data-st-time>20.0s left</small><button type="button" class="jp-btn" data-st-quit>Finish</button></div>'
@@ -606,6 +690,16 @@
       }).join('');
       opts.dataset.target = String(target);
       opts.dataset.correctLabel = String(labels[target] || '');
+      opts.dataset.correctKo = String(item.ko || labels[target] || '');
+      opts.dataset.channel = String(item.channel || (gid === 'tide' ? 'hear' : 'recall'));
+      var sayBtn = modal.querySelector('[data-st-say]');
+      if(sayBtn){
+        var hasKo = /[가-힣]/.test(opts.dataset.correctKo);
+        sayBtn.hidden = !hasKo;
+        if(hasKo && gid === 'tide' && !jpMuted() && typeof Speech !== 'undefined' && Speech && typeof Speech.speak === 'function'){
+          try { Speech.speak(opts.dataset.correctKo); } catch(e){}
+        }
+      }
     }
 
     renderRound();
@@ -623,12 +717,25 @@
     }, 100);
 
     modal.addEventListener('click', function(e){
+      if(e.target.closest('[data-st-say]')){
+        var optsSay = modal.querySelector('[data-st-opts]');
+        var koSay = optsSay && optsSay.dataset.correctKo;
+        if(koSay && !jpMuted() && typeof Speech !== 'undefined' && Speech && typeof Speech.speak === 'function'){
+          try { Speech.speak(koSay); } catch(err){}
+        }
+        return;
+      }
       var pick = e.target.closest('[data-st-pick]');
       if(pick){
         var optsEl = modal.querySelector('[data-st-opts]');
         var fbEl = modal.querySelector('[data-st-fb]');
         var target = parseInt(optsEl.dataset.target, 10);
-        if(parseInt(pick.dataset.stPick, 10) === target){
+        var isRight = parseInt(pick.dataset.stPick, 10) === target;
+        var recKo = optsEl.dataset.correctKo || '';
+        if(recKo && /[가-힣]/.test(recKo) && typeof Learner !== 'undefined' && typeof Learner.record === 'function'){
+          try { Learner.record(recKo, optsEl.dataset.channel || 'recall', isRight ? 'good' : 'again', { mode: 'showtime-' + gid }); } catch(err){}
+        }
+        if(isRight){
           score++;
           jpSound(function(){ Sound.bloop(1040, 0, 0.06); });
           modal.querySelector('[data-st-score]').textContent = 'Score: ' + score;

@@ -4941,9 +4941,10 @@
           baseC.scale.set(clR*1.12,clH*.65,clR*.96);
           var peakC=add(facetedCliffGeo((ci+2)%4),'#3f7364',clx+Math.cos(ca+1.5)*1.4,waterY+clH*.35,clz+Math.sin(ca+1.5)*1.4,0,ca,0,'stone');
           peakC.scale.set(clR*.78,clH*.72,clR*.72);
-          // Lush overhanging emerald jungle moss & mangrove canopy crowns
-          var capA=smoothOrb(clR*.58,'#2c8659',clx,waterY+clH*.78,clz,false); capA.scale.set(1.25,.48,1.15);
-          var capB=smoothOrb(clR*.46,'#42a36c',clx-Math.cos(ca)*1.8,waterY+clH*.66,clz-Math.sin(ca)*1.8,false); capB.scale.set(1.18,.44,1.12);
+          // Lush overhanging emerald jungle moss & mangrove canopy crowns seated solidly onto peakC & baseC
+          var pxC=clx+Math.cos(ca+1.5)*1.4, pzC=clz+Math.sin(ca+1.5)*1.4;
+          var capA=smoothOrb(clR*.54,'#2c8659',pxC,waterY+clH*.54,pzC,false); capA.scale.set(1.22,.48,1.14);
+          var capB=smoothOrb(clR*.48,'#42a36c',clx,waterY+clH*.40,clz,false); capB.scale.set(1.18,.44,1.12);
           compactRootRange(cG0,clx,waterY,clz,0);
         }
       })();
@@ -14651,16 +14652,16 @@
         /* Soft natural shoreline collar baked in landmass vertices; no harsh white ring */
         var topY = -1.35 + h * 0.72;
         if((id === 'town' || id === 'light') && i % 2 === 0){
-          addVistaCottage(vx - 1.4, topY - 0.12, vz + 0.8, ang + 0.3, 0.92);
-          addVistaCottage(vx + 1.9, topY - 0.18, vz - 1.0, ang + 1.1, 0.78);
+          addVistaCottage(vx - 0.65, topY - 0.68, vz + 0.45, ang + 0.3, 0.90);
+          addVistaCottage(vx + 0.65, topY - 0.68, vz - 0.45, ang + 1.1, 0.78);
         } else if(id === 'beach' && i % 2 === 0){
           for(var pi = 0; pi < 2; pi++){
-            var px2 = vx + (pi ? 1.6 : -1.4), pz2 = vz + (pi ? 0.8 : -0.9);
-            var tr = new T.Mesh(trunkGeo, vTrunkMat); tr.position.set(px2, topY + 0.8, pz2); tr.rotation.z = pi ? -0.18 : 0.16; vGrp.add(tr);
-            var cr = new T.Mesh(palmCrownGeo, vPalmMat); cr.position.set(px2 + (pi ? 0.25 : -0.22), topY + 1.85, pz2); vGrp.add(cr);
+            var px2 = vx + (pi ? 0.55 : -0.55), pz2 = vz + (pi ? 0.35 : -0.35);
+            var tr = new T.Mesh(trunkGeo, vTrunkMat); tr.position.set(px2, topY - 0.55, pz2); tr.rotation.z = pi ? -0.14 : 0.14; vGrp.add(tr);
+            var cr = new T.Mesh(palmCrownGeo, vPalmMat); cr.position.set(px2 + (pi ? 0.18 : -0.18), topY + 0.45, pz2); vGrp.add(cr);
           }
         } else if(id === 'lagoon' && i % 3 === 0){
-          addVistaPagoda(vx, topY - 0.18, vz, ang, 0.88);
+          addVistaPagoda(vx, topY - 0.55, vz, ang, 0.88);
         }
       }
       for(var j=0; j<14; j++){

@@ -7,12 +7,17 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-// Resolve playwright from local tools/check/node_modules if needed
+// Resolve playwright from env override or local tools/check/node_modules if needed
 let playwright;
 try {
   playwright = require('playwright');
 } catch (_) {
-  playwright = require(path.join(__dirname, 'node_modules', 'playwright'));
+  try {
+    playwright = require(path.join(__dirname, 'node_modules', 'playwright'));
+  } catch (e2) {
+    if (process.env.PLAYWRIGHT_PATH) playwright = require(process.env.PLAYWRIGHT_PATH);
+    else throw e2;
+  }
 }
 const { chromium } = playwright;
 

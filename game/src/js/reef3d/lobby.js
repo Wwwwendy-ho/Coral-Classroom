@@ -38,6 +38,19 @@
         document.body.classList.add('r3-lobby');
         app.insertBefore(view.wrap, app.firstChild);
         view.w = 0; reefLobbyLoop(view);
+        if(!shell.dataset.rlHoverWired){
+          shell.dataset.rlHoverWired = '1';
+          var steerToBtn = function(ev){
+            var btn = ev.target && ev.target.closest && ev.target.closest('.profile-card, .profile-tile, [data-profile]');
+            if(!btn || !RL.view || !RL.view.target) return;
+            var rect = btn.getBoundingClientRect();
+            var nx = ((rect.left + rect.width * .5) / Math.max(1, window.innerWidth) - .5) * 6.5;
+            RL.view.target.set(nx, 3.6, -1.2);
+            RL.view.wanderAt = performance.now() + 2500;
+          };
+          shell.addEventListener('pointerenter', steerToBtn, true);
+          shell.addEventListener('focus', steerToBtn, true);
+        }
       } catch(err){ try { console.warn('3D lobby turned off:', err); } catch(e){} document.body.classList.remove('r3-lobby'); }
     }
     if(window.THREE && R3.modelsReady){ attach(R3.modelsReady); return; }
@@ -570,6 +583,19 @@
     if(wreck){ wreck.traverse(function(m){ if(/^grass/.test(m.name || '')) m.visible = false; }); wreck.position.set(-9, groundY(-9, -10) - .3, -10); wreck.rotation.y = .7; lobbyStatics.add(wreck); }
     var chest = buildLobbyChest(THREE, night);
     chest.position.set(6.5, groundY(6.5, -2) - .04, -2); chest.rotation.y = -.58; lobbyStatics.add(chest);
+    // Framing sculpted coral-stone reef columns + back-ridge coral clusters (merged into 1 draw call!)
+    [-1, 1].forEach(function(side, si){
+      var ax = side * 7.8, az = -6.8, gyA = groundY(ax, az) - .15;
+      var col = buildLobbyBoulder(THREE, si, 1.35, night, 511 + si * 29);
+      col.position.set(ax, gyA, az); col.scale.set(1.1, 2.2, 1.0); lobbyStatics.add(col);
+      var cap = B.coralBall(r); cap.position.set(ax - side * .3, gyA + 2.0, az + .2); cap.scale.setScalar(1.15); lobbyStatics.add(cap);
+    });
+    [-9.5, -6.2, -3.4, 3.6, 6.8, 9.6].forEach(function(rx, ri){
+      var rz = -8.6 - (ri % 2) * 2.2, gyR = groundY(rx, rz) - .05;
+      var cProp = (ri % 2 === 0 ? B.staghorn : B.coralBall)(r);
+      cProp.position.set(rx, gyR, rz); cProp.rotation.y = ri * 1.1; cProp.scale.multiplyScalar(.9 + (ri % 3) * .22);
+      lobbyStatics.add(cProp);
+    });
     rlLobbyForeground(THREE, lobbyStatics, groundY, night, B);
 
     var blobList = [], blobMat = reef3dBlobMat(reef3dBlobTex(), night);
@@ -605,6 +631,27 @@
     }
 
     var blobs = reef3dBlobs(blobList, blobMat, groundY); if(blobs) scene.add(blobs);
+    var bubTex = (function(){ var c = document.createElement('canvas'); c.width = 32; c.height = 32; var g = c.getContext('2d');
+      var gr = g.createRadialGradient(11, 11, 2, 16, 16, 15);
+      gr.addColorStop(0, 'rgba(255,255,255,.92)'); gr.addColorStop(.55, 'rgba(210,250,255,.45)');
+      gr.addColorStop(.85, 'rgba(180,245,255,.68)'); gr.addColorStop(1, 'rgba(180,245,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(16, 16, 15, 0, Math.PI * 2); g.fill();
+      return new THREE.CanvasTexture(c); })();
+    var bubN = 20, bubPos = new Float32Array(bubN * 3), bubMeta = [];
+    for(var bi = 0; bi < bubN; bi++){
+      var bx = (r() - .5) * 21, bz = -9.5 + r() * 7.0;
+      if(Math.abs(bx) < 3.0 && bz > -4.5) bx = (bx < 0 ? -1 : 1) * (3.2 + r() * 5.0);
+      var by = .4 + r() * 7.8;
+      bubPos[bi * 3] = bx; bubPos[bi * 3 + 1] = by; bubPos[bi * 3 + 2] = bz;
+      bubMeta.push({ x0: bx, spd: .28 + r() * .34, ph: r() * Math.PI * 2 });
+    }
+    var bubGeo = new THREE.BufferGeometry();
+    bubGeo.setAttribute('position', new THREE.BufferAttribute(bubPos, 3));
+    var bubbles = new THREE.Points(bubGeo, new THREE.PointsMaterial({
+      map: bubTex, color: night ? '#8cf8ef' : '#ffffff', size: .36,
+      transparent: true, opacity: night ? .48 : .62, depthWrite: false, sizeAttenuation: true
+    }));
+    bubbles.userData.meta = bubMeta; scene.add(bubbles);
     var cbGeo = new THREE.PlaneGeometry(1.75, 1.75); cbGeo.rotateX(-Math.PI / 2);
     var blobC = new THREE.Mesh(cbGeo, blobMat.clone()); blobC.renderOrder = 2; scene.add(blobC);
     var guide = B.guide(); guide.position.set(0, 4, -1); scene.add(guide);
@@ -614,7 +661,7 @@
     if(night) blobG.scale.setScalar(2.4); else blobG.material.opacity = .55;
     blobG.renderOrder = 3; scene.add(blobG);
     var t0 = performance.now();
-    var view = { wrap: wrap, renderer: renderer, scene: scene, cam: cam, night: night, guide: guide, caus: caus, rays: rays, fish: fish, mixers: mixers, crab: crab, crabHome: crabHome, leaving: null, spareCrab: null,
+    var view = { wrap: wrap, renderer: renderer, scene: scene, cam: cam, night: night, guide: guide, caus: caus, rays: rays, fish: fish, mixers: mixers, crab: crab, crabHome: crabHome, leaving: null, spareCrab: null, bubbles: bubbles,
       food: [], target: new THREE.Vector3(0, 4, -1), vel: new THREE.Vector3(), t0: t0, lastT: t0, wanderAt: t0 + 2600, kit: kit, bake: bake, floorY: -.15, baked: true, blobG: blobG, blobC: blobC, groundY: groundY, portrait: null, moving: false, disposed: false };
     // Mount the real crafted hero GLB (Shelly by day, Lumi by night) so the lobby guide matches the board cast 1:1.
     if(typeof reef3dShellyAttach === 'function'){
@@ -793,6 +840,16 @@
       if(view.leaving) view.leaving.position.y = view.groundY(view.leaving.position.x, view.leaving.position.z);
       view.caus.offset.set(t * .012, t * .02);
       view.rays.forEach(function(rm){ rm.material.opacity = rm.userData.base * (.65 + .35 * Math.sin(t * .5 + rm.userData.ph)); });
+      if(view.bubbles){
+        var bp = view.bubbles.geometry.attributes.position, bm = view.bubbles.userData.meta;
+        for(var bi2 = 0; bi2 < bm.length; bi2++){
+          var ny = bp.getY(bi2) + bm[bi2].spd * dt;
+          if(ny > 8.6) ny = .3;
+          bp.setY(bi2, ny);
+          bp.setX(bi2, bm[bi2].x0 + Math.sin(t * 1.1 + bm[bi2].ph) * .18);
+        }
+        bp.needsUpdate = true;
+      }
     }
     if(!calm || !view._fishPlaced){
       view._fishPlaced = true;

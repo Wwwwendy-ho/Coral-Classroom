@@ -180,6 +180,20 @@
       });
     }
 
+    var ROOM_RESIDENT_IDS = {
+      cafe: 'cafe-seahorse', restaurant: 'restaurant-otter', shop: 'shop-octopus',
+      taxi: 'taxi-squid', subway: 'subway-ray', hotel: 'hotel-whale',
+      pharmacy: 'pharmacy-shrimp', friend: 'friend-seal'
+    };
+
+    function awardRoomHeart(kind, xp){
+      var rid = ROOM_RESIDENT_IDS[kind];
+      if(!rid) return;
+      if(window.WorldState && typeof window.WorldState.addFriendshipXP === 'function'){
+        try { window.WorldState.addFriendshipXP(rid, xp || 5); } catch(_e){}
+      }
+    }
+
     function getPearlsBalance(){
       if(window.WorldState && typeof window.WorldState.getPearls === 'function'){
         try { return Math.max(0, Number(window.WorldState.getPearls()) || 0); } catch(_e){}
@@ -436,6 +450,14 @@
       spawnSparkleBurst(st, wp, 0xfde047, 10);
       safeSound('bloop', 640);
       safeSpeak(prop.def.word);
+      st.recordedProps = st.recordedProps || {};
+      if(!st.recordedProps[prop.def.id]){
+        st.recordedProps[prop.def.id] = true;
+        if(typeof Learner !== 'undefined' && typeof Learner.record === 'function'){
+          try { Learner.record(prop.def.word, 'hear', 'good', { mode: 'room-prop' }); } catch(_e){}
+        }
+        awardRoomHeart(st.kind, 5);
+      }
       showPropPill(view, st, prop.def);
       return true;
     }
@@ -800,7 +822,16 @@
         btn.addEventListener('click', function(){
           picked[it.id] = !picked[it.id];
           safeSound('tap');
-          if(picked[it.id]) safeSpeak(it.word);
+          if(picked[it.id]){
+            safeSpeak(it.word);
+            st.recordedProps = st.recordedProps || {};
+            if(!st.recordedProps['ord:' + it.id]){
+              st.recordedProps['ord:' + it.id] = true;
+              if(typeof Learner !== 'undefined' && typeof Learner.record === 'function'){
+                try { Learner.record(it.word, 'hear', 'good', { mode: 'room-order' }); } catch(_e){}
+              }
+            }
+          }
           refresh();
         });
         grid.appendChild(btn);
@@ -824,7 +855,14 @@
       serveBtn.textContent = 'Serve Tray ✨';
       serveBtn.addEventListener('click', function(){
         var list = getPickedList();
-        if(list.length) safeSpeak(buildPhrase());
+        if(list.length){
+          safeSpeak(buildPhrase());
+          st.recordedProps = st.recordedProps || {};
+          if(!st.recordedProps['served']){
+            st.recordedProps['served'] = true;
+            awardRoomHeart(k, 15);
+          }
+        }
         celebrate(view, k);
         triggerPoliteness(view, 'polite');
         closeModal(st);
@@ -1068,11 +1106,19 @@
       delete view._jamboreeRoom;
     }
 
+    function react(view, mood){
+      var st = getState(view);
+      if(!st) return;
+      if(mood === 'curious') triggerPoliteness(view, 'casual_slip');
+      else celebrate(view, st.kind);
+    }
+
     window.JamboreeRooms = {
       attachInterior: attachInterior,
       tick: tick,
       onPointerDown: onPointerDown,
       celebrate: celebrate,
+      react: react,
       triggerPoliteness: triggerPoliteness,
       openOrderBuilder: openOrderBuilder,
       openGachapon: openGachapon,

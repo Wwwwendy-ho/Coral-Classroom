@@ -539,6 +539,14 @@
         planSettingsToggleHTML() +
         oceanToggleHTML() +
         '<div class="stats-section">' +
+          '<h3>📦 Offline islands</h3>' +
+          '<p class="algo-note">Core flashcards and Coral Cove install automatically. Download every island\'s music and 3D cast once before a flight or trip.</p>' +
+          '<div class="cove-data-row">' +
+            '<button type="button" class="btn btn-ghost" data-act="offline-pack">⬇️ Download all islands for offline</button>' +
+            '<span class="algo-note" data-offline-status style="margin:0;align-self:center"></span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="stats-section">' +
           '<h3>🔒 Privacy and data</h3>' +
           '<p class="algo-note">What Coral Classroom keeps, where it lives and who can see it. No ads, no tracking cookies, and practice data is never sent to an AI.</p>' +
           '<div class="cove-data-row">' +
@@ -553,6 +561,27 @@
     wireVoiceSettings();
     wireMicSettings();
     wirePlanToggle();
+    var offBtn = app.querySelector('[data-act="offline-pack"]'), offStat = app.querySelector('[data-offline-status]');
+    if(offBtn){
+      var hasSw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker.controller;
+      if(!hasSw){
+        offBtn.disabled = true;
+        if(offStat) offStat.textContent = 'Offline pack activates when hosted over HTTPS/PWA.';
+      } else {
+        offBtn.addEventListener('click', function(){
+          offBtn.disabled = true;
+          if(offStat) offStat.textContent = 'Downloading island packs…';
+          var onMsg = function(ev){
+            if(ev && ev.data && ev.data.type === 'OFFLINE_PACK_PROGRESS'){
+              if(offStat) offStat.textContent = ev.data.done >= ev.data.total ? ('✅ All ' + ev.data.total + ' island files ready offline!') : ('Downloading ' + ev.data.done + ' / ' + ev.data.total + '…');
+              if(ev.data.done >= ev.data.total){ offBtn.disabled = false; navigator.serviceWorker.removeEventListener('message', onMsg); }
+            }
+          };
+          navigator.serviceWorker.addEventListener('message', onMsg);
+          navigator.serviceWorker.controller.postMessage({ type: 'CACHE_OFFLINE_PACK' });
+        });
+      }
+    }
     app.querySelector('[data-act="exit-settings"]').addEventListener('click', goHome);
     app.querySelectorAll('[data-diff]').forEach(function(b){
       b.addEventListener('click', function(){

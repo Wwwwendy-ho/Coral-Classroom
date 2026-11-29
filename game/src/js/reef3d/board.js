@@ -3502,48 +3502,43 @@
       if(!night) for(var pg = 0; pg < 3; pg++) addGull(rx + 4 + pg * 3.5, 11 + pg * 2, .22 + pg * .04, pg * 2.0);
     }
 
-    // 7. ECHO CAVES: Glowing subterranean crystal-bridge cavern portals, luminous abyssal chasm rifts & pulsing crystal halos
-    //    (visually breaks the oval route into an unmistakable crystal-bridge grotto — totally distinct from Bottle Beach!)
+    // 7. ECHO CAVES: Grounded subterranean crystal-and-slate cavern arches spanning cleanly over the path
+    //    (Zero floor planes or rectangular curb slabs clipping through tiles!)
     if(rid === 'caves'){
       var mainLenC = sp.mainN || sp.length;
-      // 2 dramatic arched crystal-and-slate bridge portals spanning OVER the cavern path + glowing rune chasm rifts underneath!
       [Math.floor(mainLenC * .12), Math.floor(mainLenC * .44)].forEach(function(ci, idxC){
         var cs = sp[ci], cn = sp[(ci + 1) % mainLenC];
         if(!cs || !cn) return;
-        var dxC = cn.x - cs.x, dzC = cn.z - cs.z, angC = Math.atan2(dxC, dzC);
+        var dxC = cn.x - cs.x, dzC = cn.z - cs.z, lenC = Math.hypot(dxC, dzC) || 1, angC = Math.atan2(dxC, dzC);
         var mxC = (cs.x + cn.x) * .5, mzC = (cs.z + cn.z) * .5;
-        var pGrp = new THREE.Group();
-        pGrp.position.set(mxC, -.30, mzC); pGrp.rotation.y = angC;
-        // Luminous deep subterranean turquoise-amethyst chasm stream slicing visually under the stone causeway
-        var chasm = new THREE.Mesh(
-          new THREE.PlaneGeometry(11.5, 2.8),
-          new THREE.MeshBasicMaterial({ color: idxC % 2 ? '#582e9e' : '#187c9a', transparent: true, opacity: .82, depthWrite: false })
-        );
-        chasm.rotation.x = -Math.PI * .5; chasm.rotation.z = -angC;
-        chasm.position.set(mxC, -.294, mzC); chasm.renderOrder = 2; chasm.raycast = function(){};
-        lw.root.add(chasm);
-        // Sculpted stone bridge slab with glowing cyan crystal rail curbs crossing over the chasm
-        var slab = new THREE.Mesh(new THREE.BoxGeometry(3.2, .12, 3.6), mkMat('#384e6e'));
-        slab.position.y = .04; pGrp.add(slab);
-        [-1.56, 1.56].forEach(function(sxC){
-          var curb = new THREE.Mesh(new THREE.BoxGeometry(.18, .28, 3.6), new THREE.MeshBasicMaterial({ color: '#5ef4ff' }));
-          curb.position.set(sxC, .16, 0); pGrp.add(curb);
+        var perpX = Math.cos(angC), perpZ = -Math.sin(angC);
+        var archR = 4.0;
+        // Verify both grounded arch pillar bases sit >= 2.6u clear of every board tile
+        var clearPillars = [-archR, archR].every(function(side){
+          var pxA = mxC + perpX * side, pzA = mzC + perpZ * side;
+          return sp.every(function(t){ return Math.hypot(pxA - t.x, pzA - t.z) >= 2.6; });
         });
-        // Soaring chiseled faceted cavern stone arch rib (sculpted slate voussoirs + crystal clusters, zero smooth pipe look!)
+        if(!clearPillars) return;
+        var pGrp = new THREE.Group();
+        pGrp.position.set(mxC, -.35, mzC); pGrp.rotation.y = angC;
         var rockMat = mkMat('#314466', { flatShading: true });
-        for(var vs = 0; vs < 9; vs++){
-          var va = .18 + (vs / 8) * (Math.PI - .36);
-          var blk = new THREE.Mesh(new THREE.DodecahedronGeometry(.62 + (vs % 2) * .12, 0), rockMat);
-          blk.position.set(Math.cos(va) * 4.25, .45 + Math.sin(va) * 4.25, (vs % 2 ? .08 : -.08));
-          blk.scale.set(1.35, .82, .95);
-          blk.rotation.set(vs * .3, vs * .2, va - Math.PI * .5);
+        var baseMat = mkMat('#24344f', { flatShading: true });
+        [-archR, archR].forEach(function(pxB){
+          var ped = new THREE.Mesh(new THREE.CylinderGeometry(.72, 1.02, .85, 8), baseMat);
+          ped.position.set(pxB, .35, 0); pGrp.add(ped);
+          for(var kc = 0; kc < 3; kc++){
+            var spB = new THREE.Mesh(new THREE.ConeGeometry(.18, .85 + (kc % 2) * .28, 6), new THREE.MeshBasicMaterial({ color: (kc + idxC) % 2 ? '#c288ff' : '#5cf6ff' }));
+            spB.position.set(pxB + (kc - 1) * .30, .82, (kc % 2 ? .24 : -.24));
+            spB.rotation.z = (kc - 1) * -.18; pGrp.add(spB);
+          }
+        });
+        for(var vs = 0; vs < 13; vs++){
+          var va = (vs / 12) * Math.PI;
+          var blk = new THREE.Mesh(new THREE.DodecahedronGeometry(.66 + (vs % 2) * .10, 0), rockMat);
+          blk.position.set(Math.cos(va) * archR, .55 + Math.sin(va) * 4.25, (vs % 2 ? .06 : -.06));
+          blk.scale.set(1.25, .86, .95);
+          blk.rotation.set(vs * .28, vs * .19, va - Math.PI * .5);
           pGrp.add(blk);
-        }
-        for(var crC = 0; crC < 5; crC++){
-          var caC = .42 + crC * .58;
-          var spM = new THREE.Mesh(new THREE.ConeGeometry(.24, 1.05, 6), new THREE.MeshBasicMaterial({ color: crC % 2 ? '#c288ff' : '#5cf6ff' }));
-          spM.position.set(Math.cos(caC) * 4.55, .45 + Math.sin(caC) * 4.55, 0);
-          spM.rotation.z = caC - Math.PI * .5; pGrp.add(spM);
         }
         staticLw.add(pGrp);
       });
@@ -3659,12 +3654,12 @@
             var dist2 = dist1 + 20;
             addRidge(cx + Math.cos(ma) * dist2, cz + Math.sin(ma) * dist2, 20, h1 * 1.45, night ? '#2c425e' : '#96c2be', mtFar);
           }
-          // Terraced hillside neighborhood cottages sitting cleanly ABOVE sunlit retaining walls!
+          // Terraced hillside neighborhood cottages sitting cleanly in front of the green ridges (never buried inside a ridge!)
           var faceYaw = Math.atan2(cx - hx, cz - hz);
           for(var ti = 0; ti < 2; ti++){
-            var tr = dist1 - 11.5 + ti * 5.2, ta = ma + (ti ? .08 : -.06);
+            var tr = dist1 - 17.5 + ti * 3.0, ta = ma + (ti ? .08 : -.06);
             var tx = cx + Math.cos(ta) * tr, tz = cz + Math.sin(ta) * tr;
-            var ty = 1.8 + ti * 3.8;
+            var ty = 0.8 + ti * 1.9;
             var ledge = new THREE.Mesh(new THREE.BoxGeometry(6.8, ty + 1.8, 5.2), oMat(night ? '#5a606c' : '#d6cab2'));
             ledge.position.set(tx, ty * .5 - .8, tz); ledge.rotation.y = faceYaw; outGrp.add(ledge);
             addCottage(tx, ty, tz, faceYaw, houseCols[(mh + ti) % houseCols.length], roofCols[(mh + ti) % roofCols.length], 1.25 + ti * .14);

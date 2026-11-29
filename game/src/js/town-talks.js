@@ -43,7 +43,21 @@
             { ko:'카드 주세요.', en:'Give me a card, please.', w:'카드=card;주세요=please give me=주세요', g:'oops',
               hint:'카드 주세요 asks her to give you a card. Hand yours over with 여기요 (here you are).' } ] },
       end:{ t:['감사합니다. 좋은 하루 보내세요!', 'Thank you. Have a nice day!', '감사합니다=thank you=감사합니다;좋은=good, nice;하루=day;보내세요=have (spend) it'], end:true }
-    } },
+    },
+    tier2:{ label:'Regular visit', start:'a', nodes:{
+      a:{ t:['다시 오셨네요! 오늘은 뭐 드실래요?', 'Welcome back! What would you like today?', '다시=again;오셨네요=you came back (polite)=와요;오늘은=today=오늘;뭐=what=뭐;드실래요=would you like (polite)'],
+        c:[ { ko:'아이스 말차 라떼 한 잔 주세요.', en:'One iced matcha latte, please.', w:'아이스=iced;말차=matcha;라떼=latte;한=one=하나;잔=cup (counter)=잔;주세요=please give me=주세요', g:'best', to:'size', also:['말차 라떼 주세요', '아이스 말차 라떼 주세요'] },
+            { ko:'따뜻한 카페라떼 하나 주세요.', en:'One hot cafe latte, please.', w:'따뜻한=warm=따뜻해요;카페라떼=cafe latte;하나=one=하나;주세요=please give me=주세요', g:'best', to:'size', also:['라떼 하나 주세요', '따뜻한 라떼 주세요'] },
+            { ko:'아이스 말차 라떼 있어요.', en:'There is iced matcha latte.', w:'아이스=iced;말차=matcha;라떼=latte;있어요=there is=있어요', g:'oops', hint:'To order, use 주세요 (please give me): 아이스 말차 라떼 한 잔 주세요.' } ] },
+      size:{ t:['사이즈는 큰 걸로 드릴까요?', 'Would you like a large size?', '사이즈는=size;큰=large, big=커요;걸로=as that one;드릴까요=shall I give you'],
+        c:[ { ko:'네, 큰 걸로 주세요.', en:'Yes, a large one, please.', w:'네=yes;큰=large=커요;걸로=as that one;주세요=please give me=주세요', g:'best', to:'milk', also:['큰 걸로 주세요', '큰 사이즈 주세요'] },
+            { ko:'아니요, 보통 사이즈로 주세요.', en:'No, medium size, please.', w:'아니요=no=아니요;보통=regular, medium;사이즈로=as size;주세요=please give me=주세요', g:'best', to:'milk', also:['보통 사이즈 주세요', '작은 걸로 주세요'] } ] },
+      milk:{ t:['우유는 두유로 바꿀까요?', 'Shall we swap the milk for soy milk?', '우유는=milk=우유;두유로=to soy milk;바꿀까요=shall we swap'],
+        c:[ { ko:'네, 두유로 해 주세요.', en:'Yes, soy milk, please.', w:'네=yes;두유로=to soy milk;해=do;주세요=please=주세요', g:'best', to:'end', also:['두유로 주세요', '두유로 해 주세요'] },
+            { ko:'아니요, 그냥 우유로 주세요.', en:'No, regular milk, please.', w:'아니요=no=아니요;그냥=just;우유로=with milk=우유;주세요=please give me=주세요', g:'best', to:'end', also:['그냥 우유 주세요', '우유로 주세요'] },
+            { ko:'네, 우유 드세요.', en:'Yes, please drink milk.', w:'네=yes;우유=milk=우유;드세요=please drink (polite)', g:'oops', hint:'드세요 tells her to drink it! Say 우유로 주세요 (regular milk, please).' } ] },
+      end:{ t:['알겠어요! 금방 만들어 드릴게요.', 'Got it! I will make it right away.', '알겠어요=got it;금방=right away;만들어=make;드릴게요=I will do for you'], end:true }
+    } } },
 
     { id:'restaurant', en:'Restaurant server', ko:'식당 직원', place:'At a restaurant', icon:'bowl', start:'a', nodes:{
       a:{ t:['어서 오세요. 몇 분이세요?', 'Welcome. How many are you?', '어서=welcome (with 오세요)=어서 오세요;오세요=welcome, please come in=어서 오세요;몇=how many=몇;분이세요=people (polite) are you'],
@@ -81,7 +95,20 @@
             { ko:'네, 맛있게 드셨어요.', en:'Yes, you enjoyed your meal.', w:'네=yes;맛있게=deliciously=맛있어요;드셨어요=ate (polite, about someone else)', g:'oops',
               hint:'드셨어요 is the polite form for someone else. About your own meal, say 맛있었어요 (it was delicious).' } ] },
       end:{ t:['감사합니다. 또 오세요!', 'Thank you. Please come again!', '감사합니다=thank you=감사합니다;또=again;오세요=please come'], end:true }
-    } },
+    },
+    tier2:{ label:'Regular visit', start:'a', nodes:{
+      a:{ t:['또 오셨네요! 오늘 특별 메뉴는 해물 파전이에요.', 'Welcome back! Today\'s special is seafood pancake.', '또=again;오셨네요=you came (polite)=와요;오늘=today=오늘;특별=special;메뉴는=menu;해물=seafood;파전이에요=is green-onion pancake'],
+        c:[ { ko:'해물 파전 하나 주세요.', en:'One seafood pancake, please.', w:'해물=seafood;파전=pancake;하나=one=하나;주세요=please give me=주세요', g:'best', to:'banchan', also:['해물 파전 주세요', '파전 하나 주세요'] },
+            { ko:'오늘은 비빔밥 먹을게요.', en:'Today I will have bibimbap.', w:'오늘은=today=오늘;비빔밥=bibimbap=비빔밥;먹을게요=I will eat=먹어요', g:'best', to:'banchan', also:['비빔밥 먹을게요', '비빔밥 주세요'] },
+            { ko:'해물 파전 있어요.', en:'There is seafood pancake.', w:'해물=seafood;파전=pancake;있어요=there is=있어요', g:'oops', hint:'To order, say 해물 파전 하나 주세요 (please give me one seafood pancake).' } ] },
+      banchan:{ t:['반찬 더 필요하세요?', 'Do you need more side dishes?', '반찬=side dishes;더=more;필요하세요=do you need (polite)=필요해요'],
+        c:[ { ko:'네, 김치 좀 더 주세요.', en:'Yes, a little more kimchi, please.', w:'네=yes;김치=kimchi=김치;좀=a little;더=more;주세요=please give me=주세요', g:'best', to:'water', also:['김치 더 주세요', '반찬 좀 더 주세요'] },
+            { ko:'아니요, 괜찮아요.', en:'No, I am fine.', w:'아니요=no=아니요;괜찮아요=it is fine=괜찮아요', g:'best', to:'water', also:['괜찮아요', '아니요'] } ] },
+      water:{ t:['따뜻한 차도 드릴까요?', 'Shall I bring warm tea too?', '따뜻한=warm=따뜻해요;차도=tea too=차;드릴까요=shall I give you'],
+        c:[ { ko:'네, 감사합니다.', en:'Yes, thank you.', w:'네=yes;감사합니다=thank you=감사합니다', g:'best', to:'end', also:['감사합니다', '네 주세요'] },
+            { ko:'아니요, 물만 주세요.', en:'No, just water, please.', w:'아니요=no=아니요;물만=water only=물;주세요=please give me=주세요', g:'best', to:'end', also:['물만 주세요', '물 주세요'] } ] },
+      end:{ t:['맛있게 드세요!', 'Enjoy your meal!', '맛있게=deliciously=맛있어요;드세요=please eat (polite)'], end:true }
+    } } },
 
     { id:'shop', en:'Shop clerk', ko:'가게 직원', place:'At a clothes shop', icon:'bag', start:'a', nodes:{
       a:{ t:['어서 오세요. 찾으시는 거 있으세요?', 'Welcome. Are you looking for anything?', '어서=welcome (with 오세요)=어서 오세요;오세요=welcome, please come in=어서 오세요;찾으시는=you are looking for (polite);거=thing;있으세요=is there (polite)'],
@@ -116,7 +143,20 @@
         c:[ { ko:'네, 주세요.', en:'Yes, please.', w:'네=yes;주세요=please give me=주세요', g:'best', to:'end', also:['봉투 주세요', '네 필요해요', '필요해요'] },
             { ko:'아니요, 괜찮아요.', en:'No, I am fine.', w:'아니요=no=아니요;괜찮아요=it is fine=괜찮아요', g:'best', to:'end', also:['괜찮아요', '필요 없어요', '아니요'] } ] },
       end:{ t:['감사합니다. 안녕히 가세요.', 'Thank you. Goodbye.', '감사합니다=thank you=감사합니다;안녕히=in peace, safely=안녕히 가세요;가세요=go (goodbye, to someone leaving)=안녕히 가세요'], end:true }
-    } },
+    },
+    tier2:{ label:'Regular visit', start:'a', nodes:{
+      a:{ t:['다시 오셨네요! 입어 보실 옷 있으세요?', 'Welcome back! Any clothes you want to try on?', '다시=again;오셨네요=you came (polite)=와요;입어=wear=입어요;보실=try (polite);옷=clothes=옷;있으세요=do you have (polite)=있어요'],
+        c:[ { ko:'이 스카프 좀 볼 수 있어요?', en:'Can I look at this scarf?', w:'이=this=이것;스카프=scarf;좀=a bit;볼=look=봐요;수=can;있어요=can=있어요', g:'best', to:'tryon', also:['스카프 볼 수 있어요', '이 스카프 주세요'] },
+            { ko:'작은 사이즈도 있어요?', en:'Do you have a small size too?', w:'작은=small=작아요;사이즈도=size too;있어요=do you have=있어요', g:'best', to:'tryon', also:['작은 사이즈 있어요', '큰 사이즈 있어요'] },
+            { ko:'네, 입어 보세요.', en:'Yes, please try it on.', w:'네=yes;입어=wear=입어요;보세요=please try', g:'oops', hint:'보세요 tells the clerk to try it on. Ask 작은 사이즈도 있어요? (do you have a small size?).' } ] },
+      tryon:{ t:['네, 저쪽 탈의실에서 입어 보세요.', 'Yes, please try it on in the fitting room over there.', '네=yes;저쪽=over there;탈의실에서=in the fitting room;입어=wear=입어요;보세요=please try'],
+        c:[ { ko:'감사합니다! 마음에 들어요.', en:'Thank you! I like it.', w:'감사합니다=thank you=감사합니다;마음에=in mind (like);들어요=enters (I like it)', g:'best', to:'pay', also:['마음에 들어요', '예뻐요'] },
+            { ko:'조금 큰 것 같아요.', en:'It feels a little big.', w:'조금=a little;큰=big=커요;것=thing;같아요=it seems', g:'ok', to:'end', also:['좀 커요', '큰 것 같아요'] } ] },
+      pay:{ t:['이걸로 하시겠어요?', 'Would you like to take this one?', '이걸로=with this one=이것;하시겠어요=will you do (polite)'],
+        c:[ { ko:'네, 이걸로 주세요.', en:'Yes, this one, please.', w:'네=yes;이걸로=this one=이것;주세요=please give me=주세요', g:'best', to:'end', also:['이걸로 주세요', '이걸로 할게요'] },
+            { ko:'네, 이걸로 하시겠어요.', en:'Yes, you will take this.', w:'네=yes;이걸로=this one=이것;하시겠어요=will you do (polite, about someone else)', g:'oops', hint:'하시겠어요 is for someone else. Say 네, 이걸로 주세요 (yes, this one, please).' } ] },
+      end:{ t:['정말 잘 어울려요. 감사합니다!', 'It suits you really well. Thank you!', '정말=really;잘=well;어울려요=suits you;감사합니다=thank you=감사합니다'], end:true }
+    } } },
 
     { id:'taxi', en:'Taxi driver', ko:'택시 기사님', place:'In a taxi', icon:'car', start:'a', nodes:{
       a:{ t:['안녕하세요. 어디로 가세요?', 'Hello. Where are you going?', '안녕하세요=hello;어디로=where to=어디;가세요=are you going (polite)=가요'],
@@ -145,7 +185,20 @@
         c:[ { ko:'네, 주세요.', en:'Yes, please.', w:'네=yes;주세요=please give me=주세요', g:'best', to:'end', also:['영수증 주세요', '네 영수증 주세요'] },
             { ko:'아니요, 괜찮아요.', en:'No, that is all right.', w:'아니요=no=아니요;괜찮아요=it is fine=괜찮아요', g:'best', to:'end', also:['괜찮아요', '아니요'] } ] },
       end:{ t:['감사합니다. 안녕히 가세요.', 'Thank you. Goodbye.', '감사합니다=thank you=감사합니다;안녕히=in peace, safely=안녕히 가세요;가세요=go (goodbye, to someone leaving)=안녕히 가세요'], end:true }
-    } },
+    },
+    tier2:{ label:'Regular visit', start:'a', nodes:{
+      a:{ t:['반가워요! 오늘은 어디로 모실까요?', 'Good to see you! Where shall I take you today?', '반가워요=glad to see you;오늘은=today=오늘;어디로=where to=어디;모실까요=shall I take you (polite)'],
+        c:[ { ko:'해변 근처로 가 주세요.', en:'Near the beach, please.', w:'해변=beach;근처로=near, toward;가=go=가요;주세요=please=주세요', g:'best', to:'dir', also:['해변으로 가 주세요', '바다로 가 주세요'] },
+            { ko:'시장 앞으로 가 주세요.', en:'In front of the market, please.', w:'시장=market;앞으로=to the front;가=go=가요;주세요=please=주세요', g:'best', to:'dir', also:['시장 가 주세요', '시장으로 가 주세요'] },
+            { ko:'해변 근처예요.', en:'It is near the beach.', w:'해변=beach;근처예요=it is near', g:'oops', hint:'Add 가 주세요 (please take me): 해변 근처로 가 주세요.' } ] },
+      dir:{ t:['여기서 왼쪽으로 갈까요, 오른쪽으로 갈까요?', 'Should we turn left or right here?', '여기서=here=여기;왼쪽으로=to the left;갈까요=shall we go=가요;오른쪽으로=to the right;갈까요=shall we go=가요'],
+        c:[ { ko:'왼쪽으로 가 주세요.', en:'Turn left, please.', w:'왼쪽으로=to the left;가=go=가요;주세요=please=주세요', g:'best', to:'stop', also:['왼쪽이요', '왼쪽으로요'] },
+            { ko:'오른쪽으로 가 주세요.', en:'Turn right, please.', w:'오른쪽으로=to the right;가=go=가요;주세요=please=주세요', g:'best', to:'stop', also:['오른쪽이요', '오른쪽으로요'] } ] },
+      stop:{ t:['어디에서 세워 드릴까요?', 'Where should I pull over?', '어디에서=where=어디;세워=stop;드릴까요=shall I do for you'],
+        c:[ { ko:'저기 앞에서 세워 주세요.', en:'Please stop up ahead.', w:'저기=over there;앞에서=in front;세워=stop;주세요=please=주세요', g:'best', to:'end', also:['여기서 세워 주세요', '앞에서 내려 주세요'] },
+            { ko:'조금만 더 가 주세요.', en:'Go just a bit further, please.', w:'조금만=just a bit;더=more;가=go=가요;주세요=please=주세요', g:'best', to:'end', also:['조금 더 가 주세요'] } ] },
+      end:{ t:['조심히 내리세요. 좋은 시간 보내세요!', 'Step out safely. Have a great time!', '조심히=carefully;내리세요=please get out;좋은=good;시간=time;보내세요=spend (have)'], end:true }
+    } } },
 
     { id:'subway', en:'Subway helper', ko:'역 직원', place:'At the subway station', icon:'train', start:'a', nodes:{
       a:{ t:['무엇을 도와드릴까요?', 'How can I help you?', '무엇을=what=뭐;도와드릴까요=shall I help you'],
@@ -173,7 +226,19 @@
       buy:{ t:['편의점에서 살 수 있어요.', 'You can buy one at a convenience store.', '편의점에서=at a convenience store;살=buy=사요;수=can (with 있어요);있어요=can (with 수)=있어요'],
         c:[ { ko:'아, 네. 감사합니다.', en:'Oh, okay. Thank you.', w:'아=oh;네=okay, yes;감사합니다=thank you=감사합니다', g:'best', to:'end', also:['감사합니다', '네 감사합니다', '알겠어요'] } ] },
       end:{ t:['네, 조심히 가세요.', 'You are welcome. Take care on your way.', '네=yes, you are welcome;조심히=carefully, safely;가세요=go (polite)=가요'], end:true }
-    } },
+    },
+    tier2:{ label:'Regular visit', start:'a', nodes:{
+      a:{ t:['안녕하세요! 오늘은 어느 역에 가세요?', 'Hello! Which station are you heading to today?', '안녕하세요=hello;오늘은=today=오늘;어느=which;역에=to station=역;가세요=are you going=가요'],
+        c:[ { ko:'어디에서 갈아타요?', en:'Where do I transfer?', w:'어디에서=where=어디;갈아타요=do I transfer', g:'best', to:'xfer', also:['어디서 갈아타요', '환승 어디서 해요'] },
+            { ko:'교통카드 충전하고 싶어요.', en:'I want to top up my transit card.', w:'교통카드=transit card;충전하고=recharge;싶어요=I want to', g:'best', to:'topup', also:['카드 충전하고 싶어요', '충전 어디서 해요'] },
+            { ko:'교통카드 충전하세요.', en:'Please top up your transit card.', w:'교통카드=transit card;충전하세요=please recharge (to someone else)', g:'oops', hint:'충전하세요 tells the helper to top up! Say 교통카드 충전하고 싶어요 (I want to top up).' } ] },
+      xfer:{ t:['다음 역에서 이 호선으로 갈아타세요.', 'Transfer to Line 2 at the next station.', '다음=next;역에서=at station=역;이=two;호선으로=to line;갈아타세요=please transfer'],
+        c:[ { ko:'네, 감사합니다!', en:'Okay, thank you!', w:'네=yes;감사합니다=thank you=감사합니다', g:'best', to:'end', also:['감사합니다', '알겠어요'] },
+            { ko:'몇 번 출구로 나가요?', en:'Which exit do I take?', w:'몇=which, how many=몇;번=number;출구로=by exit;나가요=do I go out', g:'best', to:'end', also:['몇 번 출구예요'] } ] },
+      topup:{ t:['저기 충전 기계에서 만 원 넣으세요.', 'Put ten thousand won in the machine over there.', '저기=over there;충전=recharge;기계에서=at machine;만=ten thousand;원=won=원;넣으세요=please insert'],
+        c:[ { ko:'네, 알겠어요. 감사합니다.', en:'Okay, got it. Thank you.', w:'네=yes;알겠어요=got it;감사합니다=thank you=감사합니다', g:'best', to:'end', also:['감사합니다', '네'] } ] },
+      end:{ t:['즐거운 여행 되세요!', 'Have a pleasant trip!', '즐거운=enjoyable;여행=trip;되세요=have (become)'], end:true }
+    } } },
 
     { id:'hotel', en:'Hotel front desk', ko:'호텔 직원', place:'At the hotel', icon:'bed', start:'a', nodes:{
       a:{ t:['안녕하세요. 체크인하시겠어요?', 'Hello. Are you checking in?', '안녕하세요=hello;체크인하시겠어요=will you check in (polite)'],
@@ -202,7 +267,19 @@
       wifi:{ t:['방 카드 뒷면에 있어요.', 'It is on the back of your room card.', '방=room=방;카드=card;뒷면에=on the back (side)=뒷면;있어요=it is=있어요'],
         c:[ { ko:'네, 감사합니다.', en:'Okay, thank you.', w:'네=okay, yes;감사합니다=thank you=감사합니다', g:'best', to:'end', also:['감사합니다', '알겠어요', '고마워요'] } ] },
       end:{ t:['편히 쉬세요.', 'Have a restful stay.', '편히=comfortably;쉬세요=please rest'], end:true }
-    } },
+    },
+    tier2:{ label:'Regular visit', start:'a', nodes:{
+      a:{ t:['안녕하세요! 도움이 필요하세요?', 'Hello! Do you need any help?', '안녕하세요=hello;도움이=help;필요하세요=do you need (polite)=필요해요'],
+        c:[ { ko:'수건 좀 더 주세요.', en:'More towels, please.', w:'수건=towel;좀=a little;더=more;주세요=please give me=주세요', g:'best', to:'towel', also:['수건 더 주세요', '수건 하나 더 주세요'] },
+            { ko:'체크아웃이 몇 시예요?', en:'What time is checkout?', w:'체크아웃이=checkout;몇=what=몇;시예요=o\'clock is it=시', g:'best', to:'late', also:['체크아웃 몇 시예요', '몇 시에 나가요'] },
+            { ko:'수건 좀 있어요.', en:'There are some towels.', w:'수건=towel;좀=some;있어요=there is=있어요', g:'oops', hint:'Use 주세요 to ask for more: 수건 좀 더 주세요.' } ] },
+      towel:{ t:['네, 방으로 바로 보내 드릴게요.', 'Yes, I will send them right to your room.', '네=yes;방으로=to room=방;바로=right away;보내=send;드릴게요=I will do for you'],
+        c:[ { ko:'감사합니다!', en:'Thank you!', w:'감사합니다=thank you=감사합니다', g:'best', to:'end', also:['네 감사합니다', '고마워요'] } ] },
+      late:{ t:['열한 시까지예요. 짐도 맡길 수 있어요.', 'Until eleven. We can hold your luggage too.', '열한=eleven;시까지예요=until o\'clock=시;짐도=luggage too;맡길=leave, store;수=can;있어요=can=있어요'],
+        c:[ { ko:'그럼 짐 좀 맡겨 주세요.', en:'Then please hold my luggage.', w:'그럼=then;짐=luggage;좀=a bit;맡겨=hold, store;주세요=please=주세요', g:'best', to:'end', also:['짐 맡겨 주세요', '네 맡길게요'] },
+            { ko:'네, 감사합니다.', en:'Okay, thank you.', w:'네=yes;감사합니다=thank you=감사합니다', g:'ok', to:'end', also:['감사합니다'] } ] },
+      end:{ t:['편안한 하루 보내세요!', 'Have a comfortable day!', '편안한=comfortable;하루=day;보내세요=spend (have)'], end:true }
+    } } },
 
     { id:'pharmacy', en:'Pharmacist', ko:'약사', place:'At the pharmacy', icon:'plus', start:'a', nodes:{
       a:{ t:['어서 오세요. 어디가 불편하세요?', 'Welcome. What seems to be the trouble?', '어서=welcome (with 오세요)=어서 오세요;오세요=welcome, please come in=어서 오세요;어디가=where=어디;불편하세요=are you uncomfortable (polite)'],
@@ -231,7 +308,19 @@
         c:[ { ko:'아, 네. 감사합니다. 얼마예요?', en:'Oh, okay. Thank you. How much is it?', w:'아=oh;네=okay, yes;감사합니다=thank you=감사합니다;얼마예요=how much is it=얼마', g:'best', to:'end',
               also:['얼마예요', '감사합니다', '알겠어요'] } ] },
       end:{ t:['오천 원이에요. 빨리 나으세요.', 'It is five thousand won. Get well soon.', '오천=five thousand;원이에요=won it is=원;빨리=soon, quickly;나으세요=please get better'], end:true }
-    } },
+    },
+    tier2:{ label:'Regular visit', start:'a', nodes:{
+      a:{ t:['어서 오세요. 오늘은 어디가 불편하세요?', 'Welcome. What bothers you today?', '어서=welcome=어서 오세요;오세요=welcome=어서 오세요;오늘은=today=오늘;어디가=where=어디;불편하세요=are you uncomfortable (polite)'],
+        c:[ { ko:'소화가 잘 안 돼요.', en:'I have an upset stomach.', w:'소화가=digestion;잘=well;안=not;돼요=works', g:'best', to:'dose', also:['배가 아파요', '소화제 주세요'] },
+            { ko:'밴드 하나 주세요.', en:'One bandage, please.', w:'밴드=bandage;하나=one=하나;주세요=please give me=주세요', g:'best', to:'dose', also:['밴드 주세요', '반창고 주세요'] },
+            { ko:'밴드 하나 있어요.', en:'There is one bandage.', w:'밴드=bandage;하나=one=하나;있어요=there is=있어요', g:'oops', hint:'To buy one, say 밴드 하나 주세요 (please give me a bandage).' } ] },
+      dose:{ t:['식전 말고 식후에 드세요.', 'Take it after meals, not before.', '식전=before meals;말고=not;식후에=after meals;드세요=please take (polite)'],
+        c:[ { ko:'네, 하루에 몇 번 먹어요?', en:'Okay, how many times a day do I take it?', w:'네=yes;하루에=per day;몇=how many=몇;번=times;먹어요=eat, take=먹어요', g:'best', to:'times', also:['하루에 몇 번 먹어요', '몇 번 드세요'] },
+            { ko:'네, 알겠어요. 감사합니다.', en:'Okay, got it. Thank you.', w:'네=yes;알겠어요=got it;감사합니다=thank you=감사합니다', g:'ok', to:'end', also:['감사합니다', '알겠어요'] } ] },
+      times:{ t:['아침 저녁으로 두 번 드세요.', 'Take it twice, morning and evening.', '아침=morning=아침;저녁으로=and evening;두=two=둘;번=times;드세요=please take (polite)'],
+        c:[ { ko:'네, 감사합니다.', en:'Okay, thank you.', w:'네=yes;감사합니다=thank you=감사합니다', g:'best', to:'end', also:['감사합니다', '알겠어요'] } ] },
+      end:{ t:['푹 쉬시고 빨리 나으세요.', 'Rest well and get better soon.', '푹=deeply;쉬시고=rest and;빨리=soon;나으세요=please get better'], end:true }
+    } } },
 
     { id:'friend', en:'A new friend', ko:'새 친구 수아', place:'Meeting someone', icon:'wave', start:'a', nodes:{
       a:{ t:['안녕하세요! 저는 수아예요. 만나서 반가워요.', 'Hi! I am Sua. Nice to meet you.', '안녕하세요=hello;저는=I=저;수아예요=am Sua;만나서=meeting you, so=만나요;반가워요=I am glad'],
@@ -265,5 +354,15 @@
             { ko:'미안해요, 내일은 바빠요.', en:'Sorry, I am busy tomorrow.', w:'미안해요=sorry;내일은=tomorrow=내일;바빠요=I am busy', g:'ok', to:'later', also:['내일은 바빠요', '미안해요', '죄송해요 내일은 바빠요'] } ] },
       end:{ t:['열두 시 어때요? 내일 봐요!', 'How about twelve? See you tomorrow!', '열두=twelve=열두;시=o\'clock=시;어때요=how about it=어때요;내일=tomorrow=내일;봐요=see you=봐요'], end:true },
       later:{ t:['괜찮아요. 다음에 같이 먹어요!', 'That is okay. Let us eat together next time!', '괜찮아요=it is okay=괜찮아요;다음에=next time;같이=together;먹어요=let us eat=먹어요'], end:true }
-    } }
+    },
+    tier2:{ label:'Regular visit', start:'a', nodes:{
+      a:{ t:['안녕! 오랜만이에요. 주말에 뭐 해요?', 'Hi! Long time no see. What are you doing this weekend?', '안녕=hi;오랜만이에요=long time no see;주말에=on the weekend;뭐=what=뭐;해요=do you do=해요'],
+        c:[ { ko:'바다에 놀러 갈 거예요.', en:'I am going to hang out at the beach.', w:'바다에=to the sea=바다;놀러=to play, hang out=놀아요;갈=go=가요;거예요=will', g:'best', to:'plan', also:['바다에 갈 거예요', '여행 갈 거예요'] },
+            { ko:'집에서 쉴 거예요.', en:'I am going to rest at home.', w:'집에서=at home=집;쉴=rest;거예요=will', g:'best', to:'plan', also:['집에 있을 거예요', '쉴 거예요'] },
+            { ko:'저도 오랜만이에요.', en:'Long time no see too.', w:'저도=me too=저;오랜만이에요=long time no see', g:'ok', to:'plan', also:['오랜만이에요'] } ] },
+      plan:{ t:['좋겠네요! 사진도 많이 찍어요.', 'Sounds fun! Take lots of photos too.', '좋겠네요=that sounds nice;사진도=photos too;많이=lots;찍어요=take (photos)'],
+        c:[ { ko:'네! 같이 가실래요?', en:'Yes! Want to come together?', w:'네=yes;같이=together;가실래요=would you like to go (polite)=가요', g:'best', to:'end', also:['같이 갈래요', '같이 가요'] },
+            { ko:'네, 다음에 같이 놀아요.', en:'Yes, let us hang out together next time.', w:'네=yes;다음에=next time;같이=together;놀아요=let us hang out=놀아요', g:'best', to:'end', also:['다음에 같이 놀아요'] } ] },
+      end:{ t:['좋아요! 주말에 연락해요.', 'Sounds good! Let us text this weekend.', '좋아요=sounds good=좋아요;주말에=on the weekend;연락해요=let us stay in touch'], end:true }
+    } } }
   ];
