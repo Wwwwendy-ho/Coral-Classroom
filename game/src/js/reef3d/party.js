@@ -320,16 +320,43 @@
     var shellBase = mesh(new THREE.SphereGeometry(.5, 20, 10, 0, Math.PI * 2, Math.PI * .55, Math.PI * .45), M('#f2b5c8'), 0, -.22, 0); shellBase.raycast = function(){}; pearl.add(shellBase);
     pearl.userData.halo = ph; view.scene.add(pearl); party.pearl = pearl;
     reef3dPearlShow(view);
-    // the clam gate: two big shell halves on the path between two spaces; the top half lifts when it's open
+    // the clam gate: a sculpted fluted scallop clam seated cleanly across the gap between two spaces (never overlapping either tile)
     var gi = sp.gateAt;
     if(gi != null && gi >= 0 && sp[gi + 1]){
       var a = sp[gi], b = sp[gi + 1], gate = new THREE.Group();
-      gate.position.set((a.x + b.x) / 2, ((a.y || 0) + (b.y || 0)) / 2, (a.z + b.z) / 2); gate.rotation.y = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2;
+      var gdx = b.x - a.x, gdz = b.z - a.z, gap = Math.hypot(gdx, gdz) || 3.4;
+      gate.position.set((a.x + b.x) / 2, ((a.y || 0) + (b.y || 0)) / 2, (a.z + b.z) / 2);
+      // Local +Z points along a -> b, so local +X spans cleanly perpendicular across the path!
+      gate.rotation.y = Math.atan2(gdx, gdz);
+      var maxHalfD = Math.max(.20, Math.min(.32, (gap - 2.38) * .32));
+      var halfW = Math.min(1.02, Math.max(.68, maxHalfD * 2.95));
+      var shellH = Math.min(.44, Math.max(.32, maxHalfD * 1.35));
       var shellM = M(night ? '#8c6aa8' : '#c9a0dc');
-      var low = mesh(new THREE.SphereGeometry(1.1, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), shellM, 0, .35, 0); low.scale.set(1.4, .55, .5); gate.add(low);
-      var lid = new THREE.Group(); lid.position.set(0, .35, -.5); gate.add(lid);
-      var top = mesh(new THREE.SphereGeometry(1.1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), shellM, 0, 0, .5); top.scale.set(1.4, .6, .5); lid.add(top);
-      for(var r = -3; r <= 3; r++){ var rib = mesh(new THREE.BoxGeometry(.05, .62, .04), M(night ? '#a888c2' : '#e2c3ef'), r * .2, .28, .78); rib.rotation.z = r * .14; lid.add(rib); }
+      var lipM = M(night ? '#d8c4ea' : '#fff0e6');
+      var innerM = M(night ? '#f2c4dc' : '#ffd8e8');
+      function flutedHalfGeo(isTop){
+        var g = new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, isTop ? 0 : Math.PI / 2, Math.PI / 2);
+        var p = g.attributes.position;
+        for(var vi = 0; vi < p.count; vi++){
+          var vx = p.getX(vi), vy = p.getY(vi), vz = p.getZ(vi);
+          var ang = Math.atan2(vx, Math.abs(vz) + .18);
+          var flute = 1 + .07 * Math.cos(ang * 9) * (1 - Math.abs(vy) * .65);
+          p.setXYZ(vi, vx * halfW * flute, vy * shellH, vz * maxHalfD * flute);
+        }
+        g.computeVertexNormals();
+        return g;
+      }
+      var low = new THREE.Mesh(flutedHalfGeo(false), shellM);
+      low.position.set(0, .28, 0); gate.add(low);
+      var lowRim = new THREE.Mesh(new THREE.TorusGeometry(1, .055, 8, 28), lipM);
+      lowRim.rotation.x = Math.PI / 2; lowRim.scale.set(halfW * .98, maxHalfD * .98, 1); lowRim.position.set(0, .28, 0); gate.add(lowRim);
+      var pearlIn = new THREE.Mesh(new THREE.SphereGeometry(.18, 14, 10), innerM);
+      pearlIn.position.set(0, .32, 0); gate.add(pearlIn);
+      var lid = new THREE.Group(); lid.position.set(0, .28, -maxHalfD * .88); gate.add(lid);
+      var top = new THREE.Mesh(flutedHalfGeo(true), shellM);
+      top.position.set(0, 0, maxHalfD * .88); lid.add(top);
+      var topRim = new THREE.Mesh(new THREE.TorusGeometry(1, .05, 8, 28), lipM);
+      topRim.rotation.x = Math.PI / 2; topRim.scale.set(halfW * .98, maxHalfD * .98, 1); topRim.position.set(0, .01, maxHalfD * .88); lid.add(topRim);
       gate.traverse(function(o){ o.raycast = function(){}; });
       gate.userData = { lid: lid, open: reefBoard().gateOpen ? 1 : 0, want: reefBoard().gateOpen ? 1 : 0 };
       view.scene.add(gate); party.gate = gate;
