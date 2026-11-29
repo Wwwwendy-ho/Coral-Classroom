@@ -840,3 +840,52 @@ body.r3-full .r3-dice-ui{ bottom:max(22px, env(safe-area-inset-bottom, 0px)); }
   .r3-map-hint{ margin:0 0 6px; font-size:.86rem; }
 }
 body.reef-calm .r3-map.sea-on .r3-sea, body.reef-calm .r3-sea-me{ animation:none; }
+
+/* ---------- Mario Party-Style Cinematic Letterbox Bars & Region Intro Title Banner ---------- */
+.r3-cine{ position:absolute; inset:0; z-index:48; pointer-events:none; overflow:hidden; }
+.r3-cine.has-banner{ pointer-events:auto; cursor:pointer; }
+.r3-cine-bar{ position:absolute; left:0; right:0; height:clamp(26px, 6.2vh, 54px);
+  background:linear-gradient(180deg, #071625, #0c2236);
+  box-shadow:0 0 26px rgba(3, 14, 26, .52);
+  transition:transform .48s cubic-bezier(.22, 1, .36, 1), opacity .42s ease; }
+.r3-cine-bar.top{ top:0; border-bottom:2px solid rgba(255, 218, 122, .52); transform:translateY(-105%); }
+.r3-cine-bar.bot{ bottom:0; border-top:2px solid rgba(255, 218, 122, .52); transform:translateY(105%); }
+.r3-cine.bars-only .r3-cine-bar{ height:clamp(18px, 4.2vh, 36px); }
+.r3-cine.in .r3-cine-bar.top, .r3-cine.in .r3-cine-bar.bot{ transform:translateY(0); }
+.r3-cine.out .r3-cine-bar.top{ transform:translateY(-105%); opacity:0; }
+.r3-cine.out .r3-cine-bar.bot{ transform:translateY(105%); opacity:0; }
+.r3-cine-banner{ position:absolute; left:50%; bottom:calc(clamp(38px, 8.8vh, 72px) + env(safe-area-inset-bottom, 0px));
+  transform:translate(-50%, 24px) scale(.92); opacity:0;
+  display:flex; align-items:center; gap:14px; padding:11px 22px 12px 14px; max-width:min(460px, calc(100% - 32px));
+  border-radius:22px;
+  background:linear-gradient(180deg, #fffdf4 0%, #f6e7c4 100%);
+  border:2.5px solid #c9923d;
+  box-shadow:0 5px 0 #8a5b1a, 0 16px 38px rgba(8, 32, 48, .38), inset 0 2px 0 rgba(255, 255, 255, .85);
+  color:#3c220c; font-family:'Baloo 2',system-ui,sans-serif;
+  transition:transform .56s cubic-bezier(.16, 1, .3, 1) .14s, opacity .44s ease .14s; }
+.r3-cine.in .r3-cine-banner{ opacity:1; transform:translate(-50%, 0) scale(1); }
+.r3-cine .r3-cine-banner.out, .r3-cine.out .r3-cine-banner{ opacity:0; transform:translate(-50%, 16px) scale(.95); transition-delay:0s; transition-duration:.38s; }
+.r3-cine.night .r3-cine-banner{
+  background:linear-gradient(180deg, rgba(16, 42, 68, .94) 0%, rgba(9, 24, 44, .96) 100%);
+  border-color:#6de8ec; color:#effdff;
+  box-shadow:0 5px 0 #07192b, 0 16px 40px rgba(3, 12, 26, .62), 0 0 26px rgba(96, 236, 242, .28), inset 0 1px 0 rgba(190, 252, 255, .36); }
+.r3-cine-medallion{ width:48px; height:48px; flex:none; border-radius:16px; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(180deg, #ffe27a 0%, #e8a234 100%); color:#4f2804;
+  border:2px solid #fff7dc; box-shadow:0 3px 0 #9c6210, inset 0 1px 0 rgba(255, 255, 255, .7); }
+.r3-cine-medallion .cc-ic{ width:26px; height:26px; }
+.r3-cine.night .r3-cine-medallion{
+  background:linear-gradient(180deg, #42d4df 0%, #1d7a9c 100%); color:#052232;
+  border-color:#b2fcf8; box-shadow:0 3px 0 #0a3c54, 0 0 14px rgba(102, 244, 246, .42); }
+.r3-cine-copy{ display:flex; flex-direction:column; min-width:0; line-height:1.12; }
+.r3-cine-eyebrow{ font:800 .68rem/1 'Nunito Sans',system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; color:#a26720; }
+.r3-cine.night .r3-cine-eyebrow{ color:#84f2f4; }
+.r3-cine-title{ font:900 clamp(1.3rem, 3.6vw, 1.82rem)/1.08 'Baloo 2',system-ui,sans-serif; letter-spacing:-.01em; margin-top:2px; }
+.r3-cine-sub{ font:700 .8rem/1.22 'Nunito Sans',system-ui,sans-serif; color:#73502b; margin-top:2px; }
+.r3-cine.night .r3-cine-sub{ color:#bfe8f2; }
+.r3-cine-spark{ font-size:1.2rem; color:#e59d28; opacity:.9; margin-left:4px; animation:r3CineSpark 1.6s ease-in-out infinite; }
+.r3-cine.night .r3-cine-spark{ color:#88fcf8; }
+@keyframes r3CineSpark{ 0%,100%{ transform:scale(.9) rotate(0deg); opacity:.7; } 50%{ transform:scale(1.22) rotate(24deg); opacity:1; } }
+/* Tuck HUD pills cleanly out of the way while the Mario-Party intro banner & letterbox bars play */
+body.r3-cine-active .r3-hud, body.r3-cine-active .r3-topbtn, body.r3-cine-active .r3-menubtn, body.r3-cine-active .rb-overlay, body.r3-cine-active .rb-guide{ opacity:0 !important; transform:translateY(-10px); pointer-events:none !important; transition:opacity .26s ease, transform .26s ease; }
+.r3-hud, .r3-topbtn, .r3-menubtn, .rb-overlay{ transition:opacity .38s ease, transform .38s ease; }
+body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; transition:none !important; }

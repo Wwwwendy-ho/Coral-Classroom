@@ -130,42 +130,128 @@
       }
     } catch(e){}
   }
-  // Short bespoke musical arrival motif (in each region's exact key & instrument character!) played once on region entry.
-  function reefRegionArrivalSting(name){
+  // Mario Party-inspired Board Intro Fanfares (multi-voice harmony + sparkling lead + bass swell + spatial echo,
+  // in each region's exact key & instrument vibe!) paired with smooth BGM ducking during the cinematic flyover.
+  var RM_FANFARE_LAST = 0;
+  function reefRegionArrivalSting(name, force){
     if(!name || !RM_VIBES[name] || !reefSoundOn() || !reefMusicOn() || document.hidden) return;
+    if(!force && typeof reefCalm === 'function' && reefCalm()) return;
+    var nowMs = Date.now();
+    if(nowMs - RM_FANFARE_LAST < 1200) return;
+    RM_FANFARE_LAST = nowMs;
+    var c = RM.busCtx || reefMusicCtx();
+    if(!c || typeof c.createOscillator !== 'function') return;
+    if(c.state === 'suspended' && c.resume){ try { c.resume(); } catch(e){} }
+    if(c.state !== 'running') return;
+    var fanfares = {
+      // Coral Cove (Day): Sunlit marimba & steel-bell Mario Party island fanfare (C Major9)
+      'day-song':                 { bass: [130.81, 196.00, 130.81], chord: [261.63, 329.63, 392.00, 493.88, 587.33], lead: [[523.25,.00,.14],[659.25,.13,.14],[783.99,.26,.16],[659.25,.42,.12],[1046.50,.56,.42],[987.77,.98,.16],[1046.50,1.15,.95]], type: 'triangle', lead2: 'sine', dly: .20, fb: .34, wet: .28, vol: .115 },
+      // Midnight Reef (Night Cove): Bioluminescent celesta & harp fanfare (A Minor9)
+      'night-song':               { bass: [110.00, 164.81, 110.00], chord: [220.00, 261.63, 329.63, 392.00, 493.88], lead: [[440.00,.00,.18],[523.25,.16,.18],[659.25,.32,.20],[783.99,.52,.18],[987.77,.70,.42],[880.00,1.14,1.05]], type: 'sine', lead2: 'triangle', dly: .34, fb: .42, wet: .36, vol: .105 },
+      // Echo Caves: Crystalline cathedral chime cascade with dramatic cavernous echo (A Dorian)
+      'region-caves-song':        { bass: [110.00, 146.83, 110.00], chord: [220.00, 261.63, 329.63, 369.99, 440.00], lead: [[440.00,.00,.16],[523.25,.14,.16],[659.25,.28,.16],[739.99,.42,.20],[880.00,.62,.42],[1046.50,1.02,.22],[1318.51,1.24,.95]], type: 'sine', lead2: 'sine', dly: .31, fb: .50, wet: .42, vol: .11 },
+      'region-caves-night-song':  { bass: [110.00, 130.81, 110.00], chord: [220.00, 293.66, 329.63, 369.99, 440.00], lead: [[440.00,.00,.20],[587.33,.18,.20],[659.25,.36,.22],[739.99,.58,.24],[1046.50,.82,.42],[880.00,1.26,1.05]], type: 'sine', lead2: 'sine', dly: .38, fb: .54, wet: .46, vol: .10 },
+      // Captain's Deck: Heroic galleon brass horn fifths & triumphant sea-shanty cadence (D Minor / D5)
+      'region-captain-song':      { bass: [146.83, 220.00, 146.83], chord: [293.66, 349.23, 440.00, 587.33], lead: [[293.66,.00,.14],[440.00,.14,.14],[440.00,.28,.10],[523.25,.38,.14],[587.33,.52,.38],[698.46,.92,.18],[880.00,1.12,.95]], type: 'sawtooth', lead2: 'triangle', lp: 2600, dly: .16, fb: .28, wet: .24, vol: .095 },
+      'region-captain-night-song':{ bass: [146.83, 174.61, 146.83], chord: [293.66, 349.23, 440.00, 523.25], lead: [[293.66,.00,.18],[349.23,.18,.18],[440.00,.36,.22],[523.25,.58,.22],[587.33,.82,1.10]], type: 'triangle', lead2: 'sine', lp: 2200, dly: .24, fb: .34, wet: .30, vol: .105 },
+      // Bottle Beach: Breezy sunlit tropical steel-drum & island guitar fanfare (C Lydian)
+      'region-beach-song':        { bass: [130.81, 196.00, 130.81], chord: [261.63, 329.63, 369.99, 493.88], lead: [[523.25,.00,.12],[659.25,.11,.12],[739.99,.22,.14],[783.99,.36,.12],[987.77,.48,.34],[783.99,.84,.14],[1046.50,.98,.98]], type: 'triangle', lead2: 'sine', dly: .22, fb: .32, wet: .26, vol: .115 },
+      'region-beach-night-song':  { bass: [130.81, 164.81, 130.81], chord: [261.63, 329.63, 392.00, 493.88], lead: [[392.00,.00,.18],[493.88,.18,.18],[587.33,.36,.20],[739.99,.58,.32],[659.25,.94,1.05]], type: 'sine', lead2: 'triangle', dly: .28, fb: .36, wet: .32, vol: .105 },
+      // Story Lagoon: Enchanted storybook harp glissando + lyrical flute duet (D Major7)
+      'region-lagoon-song':       { bass: [146.83, 220.00, 146.83], chord: [293.66, 369.99, 440.00, 554.37], lead: [[293.66,.00,.12],[369.99,.10,.12],[440.00,.20,.12],[587.33,.30,.16],[739.99,.46,.32],[659.25,.80,.18],[880.00,.98,1.00]], type: 'sine', lead2: 'triangle', dly: .30, fb: .40, wet: .34, vol: .11 },
+      'region-lagoon-night-song': { bass: [146.83, 185.00, 146.83], chord: [293.66, 369.99, 440.00, 587.33], lead: [[587.33,.00,.18],[739.99,.18,.18],[880.00,.36,.22],[1108.73,.60,.36],[1174.66,.98,1.05]], type: 'sine', lead2: 'sine', dly: .36, fb: .44, wet: .38, vol: .095 },
+      // The Lighthouse: Majestic coastal stone-rotunda brass & harbor bell fanfare (Eb Major)
+      'region-light-song':        { bass: [155.56, 233.08, 155.56], chord: [311.13, 392.00, 466.16, 622.25], lead: [[311.13,.00,.16],[466.16,.16,.16],[622.25,.32,.22],[587.33,.54,.14],[622.25,.68,.26],[932.33,.96,1.05]], type: 'triangle', lead2: 'sine', dly: .15, fb: .40, wet: .32, vol: .115 },
+      'region-light-night-song':  { bass: [155.56, 196.00, 155.56], chord: [311.13, 392.00, 466.16, 587.33], lead: [[311.13,.00,.20],[392.00,.20,.20],[466.16,.40,.22],[622.25,.64,.36],[587.33,1.02,1.05]], type: 'triangle', lead2: 'sine', dly: .21, fb: .44, wet: .36, vol: .105 },
+      // Harbor Town: Sunny Mediterranean harbor accordion-swing (Day) / Velvety jazz vibraharp (Night) (G6)
+      'region-town-song':         { bass: [196.00, 293.66, 196.00], chord: [392.00, 493.88, 587.33, 659.25], lead: [[392.00,.00,.10],[493.88,.10,.10],[587.33,.20,.12],[659.25,.32,.14],[783.99,.46,.32],[659.25,.80,.14],[783.99,.94,.92]], type: 'triangle', lead2: 'sine', dly: .11, fb: .22, wet: .18, vol: .115 },
+      'region-town-night-song':   { bass: [196.00, 246.94, 196.00], chord: [392.00, 493.88, 659.25, 739.99], lead: [[392.00,.00,.18],[493.88,.18,.18],[659.25,.36,.22],[739.99,.60,.34],[783.99,.96,1.05]], type: 'sine', lead2: 'triangle', dly: .22, fb: .32, wet: .28, vol: .105 },
+      // Pattern Pier: Snappy rhythmic Mario-Party boardwalk marimba & chime flourish (F Major)
+      'region-patterns-song':     { bass: [174.61, 261.63, 174.61], chord: [349.23, 440.00, 523.25, 659.25], lead: [[349.23,.00,.09],[440.00,.09,.09],[523.25,.18,.09],[587.33,.27,.10],[698.46,.38,.28],[587.33,.68,.10],[698.46,.80,.92]], type: 'triangle', lead2: 'sine', dly: .09, fb: .18, wet: .14, vol: .115 },
+      'region-patterns-night-song':{ bass: [174.61, 220.00, 174.61], chord: [349.23, 440.00, 523.25, 659.25], lead: [[349.23,.00,.14],[523.25,.14,.14],[659.25,.28,.16],[698.46,.46,.32],[880.00,.82,1.00]], type: 'sine', lead2: 'triangle', dly: .16, fb: .24, wet: .20, vol: .10 }
+    };
+    var mf = fanfares[name]; if(!mf) return;
+    try {
+      // Gently duck BGM beneath the ~2.3s Mario Party board intro fanfare, then bloom smoothly into the region theme!
+      try { reefMusicDuck(2.35); } catch(e0){}
+      var t0 = c.currentTime + .03, master = c.createGain(), lp = c.createBiquadFilter(), dly = c.createDelay(1), fb = c.createGain(), wet = c.createGain();
+      lp.type = 'lowpass'; lp.frequency.value = mf.lp || 4600; lp.Q.value = .35;
+      dly.delayTime.value = mf.dly; fb.gain.value = mf.fb; wet.gain.value = mf.wet;
+      master.gain.setValueAtTime(.0001, t0);
+      master.gain.exponentialRampToValueAtTime(1.0, t0 + .05);
+      master.gain.setValueAtTime(1.0, t0 + 1.85);
+      master.gain.exponentialRampToValueAtTime(.0001, t0 + 2.65);
+      lp.connect(master); lp.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(master);
+      master.connect(c.destination);
+      // 1. Warm bass foundation swell
+      mf.bass.forEach(function(freq, bi){
+        var o = c.createOscillator(), g = c.createGain(), st = t0 + bi * .52;
+        o.type = 'triangle'; o.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(.0001, st); g.gain.exponentialRampToValueAtTime(mf.vol * .58, st + .06);
+        g.gain.exponentialRampToValueAtTime(.0001, st + .68);
+        o.connect(g); g.connect(lp); o.start(st); o.stop(st + .74);
+      });
+      // 2. Lush bloom chord arriving right on the big title-card reveal beat (~0.52s)
+      mf.chord.forEach(function(freq, ci){
+        var o = c.createOscillator(), g = c.createGain(), st = t0 + .46 + ci * .025;
+        o.type = 'sine'; o.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(.0001, st); g.gain.exponentialRampToValueAtTime((mf.vol * .65) / mf.chord.length, st + .14);
+        g.gain.exponentialRampToValueAtTime(.0001, st + 1.65);
+        o.connect(g); g.connect(lp); o.start(st); o.stop(st + 1.72);
+      });
+      // 3. Sparkling Mario-Party melodic lead + octave shimmer
+      mf.lead.forEach(function(nt){
+        var freq = nt[0], st = t0 + nt[1], dur = nt[2];
+        var o = c.createOscillator(), g = c.createGain();
+        o.type = mf.type; o.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(.0001, st); g.gain.exponentialRampToValueAtTime(mf.vol, st + .016);
+        g.gain.exponentialRampToValueAtTime(.0001, st + dur);
+        o.connect(g); g.connect(lp); o.start(st); o.stop(st + dur + .06);
+        // Delicate sparkle overtone
+        var o2 = c.createOscillator(), g2 = c.createGain();
+        o2.type = mf.lead2 || 'sine'; o2.frequency.setValueAtTime(freq * 2, st);
+        g2.gain.setValueAtTime(.0001, st); g2.gain.exponentialRampToValueAtTime(mf.vol * .24, st + .012);
+        g2.gain.exponentialRampToValueAtTime(.0001, st + Math.min(dur, .45));
+        o2.connect(g2); g2.connect(lp); o2.start(st); o2.stop(st + Math.min(dur, .45) + .05);
+      });
+    } catch(e){}
+  }
+  // Crisp Mario-Party cinematic transition sound effects (voyage bell, star-current warp glide, joyful tile land!)
+  function reefTransitionSfx(kind){
+    if(!reefSoundOn() || document.hidden) return;
     if(typeof reefCalm === 'function' && reefCalm()) return;
     var c = RM.busCtx || reefMusicCtx();
-    if(!c || c.state !== 'running' || typeof c.createOscillator !== 'function') return;
-    var motifs = {
-      'region-caves-song':         { notes: [440, 523.25, 659.25, 739.99, 880], step: .12, type: 'sine',     dur: .95, vol: .095, dly: .28 }, // A Dorian crystal chime
-      'region-caves-night-song':   { notes: [440, 587.33, 659.25, 739.99, 1046.5], step: .15, type: 'sine',  dur: 1.15, vol: .085, dly: .36 },
-      'region-captain-song':       { notes: [293.66, 440, 587.33, 698.46],     step: .11, type: 'triangle', dur: .78, vol: .11,  dly: .14 }, // D Minor heroic horn call
-      'region-captain-night-song': { notes: [293.66, 349.23, 440, 587.33],     step: .15, type: 'triangle', dur: 1.0, vol: .09,  dly: .22 },
-      'region-beach-song':         { notes: [523.25, 659.25, 739.99, 987.77],  step: .10, type: 'triangle', dur: .75, vol: .095, dly: .20 }, // C Lydian steel-drum sparkle
-      'region-beach-night-song':   { notes: [392.00, 493.88, 587.33, 739.99],  step: .14, type: 'sine',     dur: .95, vol: .085, dly: .25 },
-      'region-lagoon-song':        { notes: [293.66, 369.99, 440, 587.33, 739.99], step: .11, type: 'sine', dur: 1.0, vol: .09,  dly: .30 }, // D Major storybook harp
-      'region-lagoon-night-song':  { notes: [587.33, 739.99, 880, 1174.66],    step: .14, type: 'sine',     dur: 1.05, vol: .075, dly: .34 },
-      'region-light-song':         { notes: [311.13, 466.16, 622.25, 932.33],  step: .14, type: 'sine',     dur: .95, vol: .095, dly: .12 }, // Eb Major lighthouse bell
-      'region-light-night-song':   { notes: [311.13, 392.00, 466.16, 622.25],  step: .16, type: 'triangle', dur: 1.05, vol: .085, dly: .18 },
-      'region-town-song':          { notes: [392.00, 493.88, 587.33, 659.25, 783.99], step: .08, type: 'triangle', dur: .62, vol: .095, dly: .09 }, // G6 harbor swing
-      'region-town-night-song':    { notes: [392.00, 493.88, 659.25, 739.99],  step: .14, type: 'sine',     dur: .92, vol: .085, dly: .20 },
-      'region-patterns-song':      { notes: [349.23, 440, 523.25, 587.33, 698.46], step: .075, type: 'triangle', dur: .52, vol: .095, dly: .06 }, // F Major marimba pattern
-      'region-patterns-night-song':{ notes: [349.23, 523.25, 659.25, 698.46],  step: .11, type: 'sine',     dur: .80, vol: .080, dly: .14 }
-    };
-    var mf = motifs[name]; if(!mf) return;
+    if(!c || typeof c.createOscillator !== 'function') return;
+    if(c.state === 'suspended' && c.resume){ try { c.resume(); } catch(e){} }
+    if(c.state !== 'running') return;
     try {
-      var t0 = c.currentTime + .03, out = c.createGain(), dly = c.createDelay(1), fb = c.createGain(), wet = c.createGain();
-      dly.delayTime.value = mf.dly; fb.gain.value = .36; wet.gain.value = .32;
-      out.gain.value = 1;
-      out.connect(c.destination); out.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(c.destination);
-      mf.notes.forEach(function(freq, idx){
-        var o = c.createOscillator(), g = c.createGain(), st = t0 + idx * mf.step;
-        o.type = mf.type; o.frequency.setValueAtTime(freq, st);
-        g.gain.setValueAtTime(.0001, st);
-        g.gain.exponentialRampToValueAtTime(mf.vol, st + .018);
-        g.gain.exponentialRampToValueAtTime(.0001, st + mf.dur);
-        o.connect(g); g.connect(out); o.start(st); o.stop(st + mf.dur + .05);
-      });
+      var t0 = c.currentTime + .01, out = c.createGain(); out.gain.value = 1; out.connect(c.destination);
+      function note(f0, f1, at, dur, vol, type){
+        var o = c.createOscillator(), g = c.createGain(), st = t0 + at;
+        o.type = type || 'sine'; o.frequency.setValueAtTime(f0, st);
+        if(f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, st + dur * .9);
+        g.gain.setValueAtTime(.0001, st); g.gain.exponentialRampToValueAtTime(vol, st + .014);
+        g.gain.exponentialRampToValueAtTime(.0001, st + dur);
+        o.connect(g); g.connect(out); o.start(st); o.stop(st + dur + .04);
+      }
+      if(kind === 'sail'){
+        // Ship's brass bell double-chime + airy sea-breeze rising shimmer
+        note(587.33, 587.33, .00, .42, .085, 'triangle');
+        note(1174.66, 1174.66, .00, .30, .035, 'sine');
+        note(880.00, 880.00, .14, .58, .095, 'triangle');
+        note(1760.00, 1760.00, .14, .40, .040, 'sine');
+        note(330.00, 660.00, .06, .55, .038, 'sine');
+      } else if(kind === 'warp'){
+        // Shimmering Mario-Party star-stream ascending glissando
+        [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98].forEach(function(f, i){
+          note(f, f * 1.04, i * .065, .36, .065, i % 2 ? 'sine' : 'triangle');
+        });
+      } else if(kind === 'land'){
+        // Joyful sparkly Mario-Party arrival double-pop chime
+        note(659.25, 659.25, .00, .20, .085, 'triangle');
+        note(987.77, 987.77, .07, .32, .095, 'triangle');
+        note(1318.51, 1318.51, .14, .46, .085, 'sine');
+      }
     } catch(e){}
   }
   function reefMusicEl(name){
@@ -323,7 +409,7 @@
     });
     var prevCur = RM.cur;
     RM.cur = tg ? tg.name : null;
-    if(RM.cur && prevCur && RM.cur !== prevCur && /^region-/.test(RM.cur)){
+    if(RM.cur && prevCur && RM.cur !== prevCur && (/^region-/.test(RM.cur) || RM.cur === 'day-song' || RM.cur === 'night-song')){
       reefRegionArrivalSting(RM.cur);
     }
     if(RM.bus && RM.busCtx){

@@ -128,64 +128,357 @@
   }
   function reef3dCelebrate(view){ reef3dEmote(view, 'dance'); reef3dConfetti(view); }
 
+  /* ---------- Mario Party-Style Cinematic Letterbox + Region Title Banner + Tile-to-Tile Crane ---------- */
+  var R3_CINE_META = {
+    cove:     { title: 'Coral Cove',     nightTitle: 'Midnight Reef', icon: 'map',        sub: 'Sunlit Coral Kingdom',            nightSub: 'Bioluminescent Reef Kingdom' },
+    town:     { title: 'Harbor Town',    nightTitle: 'Harbor Town',   icon: 'talk',       sub: 'Hillside Bay & Market Streets',   nightSub: 'Lantern-Lit Harbor Bay' },
+    lagoon:   { title: 'Story Lagoon',   nightTitle: 'Story Lagoon',  icon: 'story',      sub: 'Emerald Valley of Waterfalls',    nightSub: 'Firefly Reed Sanctuary' },
+    caves:    { title: 'Echo Caves',     nightTitle: 'Echo Caves',    icon: 'mic',        sub: 'Crystalline Sea-Cliff Grotto',    nightSub: 'Resonant Starlight Cavern' },
+    patterns: { title: 'Pattern Pier',   nightTitle: 'Pattern Pier',  icon: 'sentence',   sub: 'Painted Seaside Boardwalk',       nightSub: 'Twilight Carnival Jetty' },
+    beach:    { title: 'Bottle Beach',   nightTitle: 'Bottle Beach',  icon: 'bottle',     sub: 'Inside the Giant Sea-Glass Bottle', nightSub: 'Moonlit Bottle Cove' },
+    light:    { title: 'The Lighthouse', nightTitle: 'The Lighthouse',icon: 'lighthouse', sub: 'Grand Coastal Cliffside Spire',   nightSub: 'Storm-Lit Fresnel Rotunda' },
+    captain:  { title: "Captain's Deck", nightTitle: "Captain's Deck",icon: 'anchor',     sub: 'Flagship of the Archipelago',     nightSub: 'Candlelit Captain’s Cabin' }
+  };
+  function reef3dCineOverlayShow(view, rid, showBanner){
+    if(!view || !view.wrap) return null;
+    reef3dCineOverlayHide(view, true);
+    var night = !!view.night;
+    var meta = R3_CINE_META[rid || 'cove'] || R3_CINE_META.cove;
+    var el = document.createElement('div');
+    el.className = 'r3-cine' + (night ? ' night' : '') + (showBanner ? ' has-banner' : ' bars-only');
+    el.setAttribute('aria-hidden', 'true');
+    var title = night ? (meta.nightTitle || meta.title) : meta.title;
+    var sub = night ? (meta.nightSub || meta.sub) : meta.sub;
+    var ic = typeof ccIcon === 'function' ? ccIcon(meta.icon || 'map') : '';
+    el.innerHTML =
+      '<div class="r3-cine-bar top"></div>' +
+      '<div class="r3-cine-bar bot"></div>' +
+      (showBanner
+        ? '<div class="r3-cine-banner">' +
+            '<span class="r3-cine-medallion">' + ic + '</span>' +
+            '<div class="r3-cine-copy">' +
+              '<span class="r3-cine-eyebrow">WELCOME TO</span>' +
+              '<strong class="r3-cine-title">' + (typeof esc === 'function' ? esc(title) : title) + '</strong>' +
+              '<span class="r3-cine-sub">' + (typeof esc === 'function' ? esc(sub) : sub) + '</span>' +
+            '</div>' +
+            '<span class="r3-cine-spark" aria-hidden="true">✦</span>' +
+          '</div>'
+        : '');
+    view.wrap.appendChild(el);
+    view.wrap.classList.add('r3-cine-active');
+    if(document.body) document.body.classList.add('r3-cine-active');
+    view._cineEl = el;
+    // Allow quick graceful skip if player taps during an intro flyover (after first 450ms)
+    if(showBanner){
+      var skipFn = function(){
+        if(view.flyIn && view.flyIn.t0 != null && performance.now() - view.flyIn.t0 > 450){
+          view.flyIn.skipping = true;
+        }
+      };
+      el.addEventListener('pointerdown', skipFn);
+      view._cineSkip = skipFn;
+    }
+    requestAnimationFrame(function(){ if(el.isConnected) el.classList.add('in'); });
+    return el;
+  }
+  function reef3dCineOverlayHide(view, immediate){
+    if(!view) return;
+    if(view.wrap) view.wrap.classList.remove('r3-cine-active');
+    if(document.body) document.body.classList.remove('r3-cine-active');
+    var el = view._cineEl;
+    if(!el) return;
+    view._cineEl = null;
+    if(immediate){ try { el.remove(); } catch(e){} return; }
+    el.classList.remove('in');
+    el.classList.add('out');
+    setTimeout(function(){ try { el.remove(); } catch(e){} }, 520);
+  }
+
+  /* Mario-Party Cinematic Tile-to-Tile Fast Travel (replaces jarring vertical zoom-out!).
+     - The Lighthouse: sweeps on an interior helical crane inside the rotunda (zero wall clipping!).
+     - Captain's Deck & Echo Caves: glides on an interior-clamped tracking dolly inside the room/vault!
+     - Outdoor Islands: swoops on a banked low-altitude Mario-Party aerial crane with a golden star-comet! */
+  function reef3dTileCinematicStart(view, targetIdx, onDone){
+    var THREE = window.THREE;
+    if(!view || !view.spaces || !view.spaces[targetIdx]){ if(onDone) onDone(); return; }
+    var slow = window.__reefSlowMo || 1;
+    var rid = view.region ? view.region.id : 'cove';
+    var sFrom = view.spaces[view.at] || view.spaces[0];
+    var sTo = view.spaces[targetIdx];
+    var fromP = new THREE.Vector3(view.guide.position.x, view.guide.position.y || 0, view.guide.position.z);
+    var toP = new THREE.Vector3(sTo.x, (sTo.y || 0) + .3, sTo.z);
+    var dist = fromP.distanceTo(toP);
+    var cam0 = view.cam.position.clone(), look0 = view.camLook.clone();
+    // Compute exact destination follow camera ahead of time without visibly snapping yet
+    var savedAt = view.at, savedPos = view.guide.position.clone(), savedRotY = view.guide.rotation.y;
+    reef3dPlace(view, targetIdx);
+    var cam1 = new THREE.Vector3(), look1 = new THREE.Vector3();
+    reef3dCamTarget(view, cam1, look1);
+    // Restore Shelly at origin briefly for takeoff anticipation burst, then carry her as a star-comet!
+    reef3dPlace(view, savedAt);
+    view.guide.position.copy(savedPos);
+    view.guide.rotation.y = savedRotY;
+
+    // Build a sparkling golden Mario-Party Star-Current Comet mesh & trail following the arc!
+    var cometGrp = new THREE.Group();
+    var haloTex = typeof reef3dBlobTex === 'function' ? reef3dBlobTex(true) : null;
+    var core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(.42, 0),
+      new THREE.MeshBasicMaterial({ color: '#fff3a0', fog: false })
+    );
+    var halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: haloTex, color: view.night ? '#8ffcf4' : '#ffd86b', transparent: true, opacity: .92,
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    }));
+    halo.scale.setScalar(2.6);
+    cometGrp.add(core, halo);
+    var trail = [];
+    for(var ti = 0; ti < 10; ti++){
+      var ts = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: haloTex, color: ti % 2 ? '#ffe074' : '#a8fff8', transparent: true, opacity: .75 * (1 - ti / 11),
+        depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+      }));
+      ts.scale.setScalar(1.25 * (1 - ti / 12));
+      ts.position.copy(fromP);
+      view.scene.add(ts);
+      trail.push(ts);
+    }
+    cometGrp.position.copy(fromP);
+    cometGrp.traverse(function(o){ o.raycast = function(){}; });
+    view.scene.add(cometGrp);
+
+    // Pre-compute board center for Lighthouse interior helix
+    var b = view.spaces.bounds || { minX: -14, maxX: 14, minZ: -14, maxZ: 14 };
+    var cx = (b.minX + b.maxX) * .5, cz = (b.minZ + b.maxZ) * .5;
+    var dur = Math.round(Math.max(1350, Math.min(2250, 1200 + dist * 34)) * slow);
+    view.moving = true; view.emote = null; view.zoomNow = 0; view.zoomAnim = null; view.zoomGoal = null;
+    view.tileCinematic = {
+      t0: performance.now(), dur: dur, rid: rid, targetIdx: targetIdx, targetSpace: sTo,
+      fromP: fromP, toP: toP, cam0: cam0, look0: look0, cam1: cam1, look1: look1,
+      cx: cx, cz: cz, dist: dist, comet: cometGrp, core: core, trail: trail, hist: [],
+      landed: false, onDone: onDone || null, baseFov: view.cam.fov
+    };
+    if(typeof reef3dDiceBurst === 'function') reef3dDiceBurst(view, fromP);
+    if(typeof reefTransitionSfx === 'function') reefTransitionSfx('warp');
+    reef3dCineOverlayShow(view, rid, false);
+  }
+  function reef3dTileCinematicFrame(view, now){
+    var tc = view.tileCinematic;
+    if(!tc) return false;
+    var THREE = window.THREE, cam = view.cam;
+    var p = Math.min(1, Math.max(0, (now - tc.t0) / Math.max(1, tc.dur)));
+    // Smooth quintic S-curve for cinema camera glide
+    var e = p < .5 ? (16 * p * p * p * p * p) : (1 - Math.pow(-2 * p + 2, 5) * .5);
+    var arc = Math.sin(p * Math.PI);
+    var rid = tc.rid;
+
+    // Hide Shelly mid-flight while she rides the glowing star-comet, then reveal her gracefully on landing!
+    if(p > .10 && p < .88){
+      view.guide.visible = false;
+    } else {
+      view.guide.visible = true;
+    }
+    if(p >= .84 && !tc.landed){
+      tc.landed = true;
+      reef3dPlace(view, tc.targetIdx);
+      reef3dSavePosition(view, tc.targetIdx);
+      view.camPos.copy(tc.cam1);
+      view.camLook.copy(tc.look1);
+      if(typeof reef3dHopLandingFx === 'function') reef3dHopLandingFx(view, tc.targetSpace);
+      if(typeof reef3dDiceBurst === 'function') reef3dDiceBurst(view, tc.toP);
+      if(typeof reefTransitionSfx === 'function') reefTransitionSfx('land');
+    }
+
+    // 1. Star-Comet position arcing cleanly from origin tile to destination tile
+    var cometP = (view._tcComet || (view._tcComet = new THREE.Vector3()));
+    if(rid === 'light'){
+      // Spiral gracefully along the helical staircase path!
+      var a0 = Math.atan2(tc.fromP.z - tc.cz, tc.fromP.x - tc.cx);
+      var a1 = Math.atan2(tc.toP.z - tc.cz, tc.toP.x - tc.cx);
+      var da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
+      var r0 = Math.hypot(tc.fromP.x - tc.cx, tc.fromP.z - tc.cz);
+      var r1 = Math.hypot(tc.toP.x - tc.cx, tc.toP.z - tc.cz);
+      var aCur = a0 + da * e, rCur = r0 + (r1 - r0) * e;
+      cometP.set(tc.cx + Math.cos(aCur) * rCur, tc.fromP.y + (tc.toP.y - tc.fromP.y) * e + arc * 1.4, tc.cz + Math.sin(aCur) * rCur);
+    } else {
+      cometP.lerpVectors(tc.fromP, tc.toP, e);
+      var liftC = rid === 'captain' ? 1.55 : rid === 'caves' ? 2.6 : Math.min(4.6, 2.2 + tc.dist * .10);
+      cometP.y += arc * liftC;
+    }
+    tc.comet.position.copy(cometP);
+    tc.comet.visible = p > .05 && p < .92;
+    tc.core.rotation.y = now * .012;
+    tc.core.rotation.x = now * .009;
+    tc.hist.unshift(cometP.clone());
+    if(tc.hist.length > 22) tc.hist.length = 22;
+    for(var ti = 0; ti < tc.trail.length; ti++){
+      var hp = tc.hist[Math.min(tc.hist.length - 1, ti * 2 + 1)] || cometP;
+      tc.trail[ti].position.copy(hp);
+      tc.trail[ti].visible = tc.comet.visible;
+    }
+
+    // 2. Interior-safe / Outdoor-sweeping Cinema Crane Camera
+    var curP = (view._tcCam || (view._tcCam = new THREE.Vector3()));
+    var curL = (view._tcLook || (view._tcLook = new THREE.Vector3()));
+    if(rid === 'light'){
+      // Strictly inside the circular rotunda (radius <= 13.5u, well inside rWall = 23u!)
+      var ca0 = Math.atan2(tc.cam0.z - tc.cz, tc.cam0.x - tc.cx);
+      var ca1 = Math.atan2(tc.cam1.z - tc.cz, tc.cam1.x - tc.cx);
+      var cda = Math.atan2(Math.sin(ca1 - ca0), Math.cos(ca1 - ca0));
+      var cr0 = Math.min(13.5, Math.hypot(tc.cam0.x - tc.cx, tc.cam0.z - tc.cz));
+      var cr1 = Math.min(13.5, Math.hypot(tc.cam1.x - tc.cx, tc.cam1.z - tc.cz));
+      var cr = (cr0 + (cr1 - cr0) * e) * (1 - arc * .22);
+      var ca = ca0 + cda * e;
+      var cy = tc.cam0.y + (tc.cam1.y - tc.cam0.y) * e + arc * 1.8;
+      curP.set(tc.cx + Math.cos(ca) * cr, Math.min(26, Math.max(2.2, cy)), tc.cz + Math.sin(ca) * cr);
+      curL.lerpVectors(tc.look0, tc.look1, e).lerp(cometP, arc * .45);
+    } else if(rid === 'captain' || rid === 'caves'){
+      // Strictly interior-clamped smooth tracking dolly inside Captain's Cabin / Echo Caves Vault
+      curP.lerpVectors(tc.cam0, tc.cam1, e);
+      var maxY = rid === 'captain' ? 3.9 : 8.2;
+      curP.y = Math.min(maxY, curP.y + arc * (rid === 'captain' ? 0.9 : 2.2));
+      curL.lerpVectors(tc.look0, tc.look1, e).lerp(cometP, arc * .48);
+    } else {
+      // Outdoor Islands: Dramatic banked low-altitude Mario-Party crane gliding smoothly over the scenery!
+      curP.lerpVectors(tc.cam0, tc.cam1, e);
+      var craneLift = Math.min(6.4, 3.6 + tc.dist * .12);
+      curP.y += arc * craneLift;
+      // Gentle cinematic lateral sweep toward the island center so the whole route sweeps past below
+      curP.x += (tc.cx - curP.x) * arc * .22;
+      curP.z += (tc.cz - curP.z) * arc * .22;
+      curL.lerpVectors(tc.look0, tc.look1, e).lerp(cometP, arc * .52);
+    }
+    cam.position.copy(curP);
+    cam.lookAt(curL);
+    // Subtle dynamic FOV rush during mid-flight (+5.5 deg) settling smoothly back on arrival
+    var wantFov = (tc.baseFov || 42) + arc * 5.2;
+    if(Math.abs(cam.fov - wantFov) > .05){ cam.fov = wantFov; cam.updateProjectionMatrix(); }
+    view.touchAt = now;
+
+    if(p >= 1){
+      // Clean up star-comet & hand control cleanly back to the player
+      view.scene.remove(tc.comet);
+      tc.trail.forEach(function(ts){ view.scene.remove(ts); ts.material.dispose(); });
+      tc.core.geometry.dispose(); tc.core.material.dispose();
+      cam.fov = tc.baseFov || 42; cam.updateProjectionMatrix();
+      view.guide.visible = true;
+      view.moving = false; view.dirty = true;
+      view.camPos.copy(tc.cam1); view.camLook.copy(tc.look1);
+      var doneCb = tc.onDone;
+      view.tileCinematic = null;
+      reef3dCineOverlayHide(view, false);
+      reef3dEmote(view, 'hello');
+      if(doneCb) doneCb();
+    }
+    return true;
+  }
+
   /* The camera's extra moves. Called after the usual follow camera is placed (not while pinching to the map). */
   function reef3dCamLife(view, now, t, calm){
     var THREE = window.THREE, cam = view.cam;
-    // Cinematic Mario-Party bird's-eye whole-map zoom-in when entering any region!
-    // Holds briefly high above the entire island while meshes/textures settle, then arcs smoothly down onto Shelly/Lumi.
+    if(view.tileCinematic){
+      if(calm){
+        // Instant finish under Calm Motion
+        view.tileCinematic.t0 = now - view.tileCinematic.dur;
+      }
+      if(reef3dTileCinematicFrame(view, now)) return;
+    }
+    // Cinematic Mario-Party 3-Stage Aerial Board Intro when entering ANY region!
+    // Holds high in panoramic bird's-eye overview while hidden/warming up, then plays a glorious 3.2s
+    // orbital establishing sweep -> banked crane descent -> hero arrival behind Shelly/Lumi with Title Banner & Fanfare!
     var f = view.flyIn;
     if(f){
       if(calm || view.encounter || view.camPin || view.moving){
+        if(f.baseFov && Math.abs(cam.fov - f.baseFov) > .05){ cam.fov = f.baseFov; cam.updateProjectionMatrix(); }
+        reef3dCineOverlayHide(view, true);
         view.flyIn = null; view._flyInH = 0; view._flyInFog = false;
       } else {
         if(f.cx == null){
-          // Pre-compute whole-map center & bird's-eye overview framing from board bounds
           var b = (view.spaces && view.spaces.bounds) || { minX: -14, maxX: 14, minZ: -14, maxZ: 14 };
           f.cx = (b.minX + b.maxX) * .5;
           f.cz = (b.minZ + b.maxZ) * .5;
           f.rad = Math.max(12, Math.hypot((b.maxX - b.minX) * .5, (b.maxZ - b.minZ) * .5));
-          f.cy = f.rid === 'light' ? 7.5 : 0.4;
-          f.birdH = f.rid === 'light' ? 28.0 : f.rid === 'caves' ? Math.min(34, f.rad * 1.65) : Math.max(36, f.rad * 2.15);
-          f.birdBack = f.rid === 'light' ? 16.0 : Math.max(15, f.rad * .92);
+          f.cy = f.rid === 'light' ? 7.8 : 0.6;
+          f.baseFov = cam.fov || 42;
+          // Frame the entire island + coastlines cleanly in Stage 1 (keeping interior venues inside their architecture!)
+          if(f.rid === 'light'){
+            f.birdH = 26.5; f.birdBack = 14.5;
+          } else if(f.rid === 'captain'){
+            f.birdH = 24.0; f.birdBack = 20.0;
+          } else if(f.rid === 'caves'){
+            f.birdH = Math.min(30, f.rad * 1.48); f.birdBack = Math.max(14, f.rad * .82);
+          } else {
+            f.birdH = Math.max(36, f.rad * 2.05); f.birdBack = Math.max(18, f.rad * 1.05);
+          }
         }
-        // Hold camera at high bird's-eye vantage while voyage veil / loading cover / first 3 shader-warmup frames run
-        // so the map loads 100% unseen and the full silky cinematic zoom-in starts cleanly once visible!
-        var veiled = !!(window.__reefTx || (document.body && document.body.classList.contains('r3-loading')));
+        // Hold camera at high bird's-eye establishing vantage while fully covered (before arrival curtain begins dissolving)
+        // so the map loads 100% unseen, and immediately begins soaring live as soon as the curtain starts parting!
+        var veiled = !!((window.__reefTx && !window.__reefTxLive) || (document.body && document.body.classList.contains('r3-loading')));
         if(veiled){ f.warmFrames = 0; f.t0 = null; }
-        else if((f.warmFrames || 0) < 3){ f.warmFrames = (f.warmFrames || 0) + 1; f.t0 = now; }
+        else if((f.warmFrames || 0) < 2){ f.warmFrames = (f.warmFrames || 0) + 1; f.t0 = now; }
         else if(f.t0 == null){ f.t0 = now; }
-        var elapsed = f.t0 == null ? 0 : Math.max(0, now - f.t0), hold = f.hold || 360, total = f.dur || 2150;
+        // Launch Mario-Party Title Banner & Intro Fanfare the exact moment the curtain parts!
+        if(!veiled && !f.started){
+          f.started = true;
+          reef3dCineOverlayShow(view, f.rid || 'cove', true);
+          if(typeof reefRegionArrivalSting === 'function'){
+            var trackName = f.rid && f.rid !== 'cove'
+              ? (view.night ? 'region-' + f.rid + '-night-song' : 'region-' + f.rid + '-song')
+              : (view.night ? 'night-song' : 'day-song');
+            reefRegionArrivalSting(trackName, false);
+          }
+        }
+        if(f.skipping && f.t0 != null){
+          // Smoothly fast-forward the remaining sweep (~350ms settle) if player tapped to skip
+          f.t0 -= 85;
+        }
+        var elapsed = f.t0 == null ? 0 : Math.max(0, now - f.t0), hold = f.hold || 520, total = f.dur || 3250;
         if(elapsed >= total){
           if(f.visitKey && typeof R3 !== 'undefined') R3.flownFor = f.visitKey;
+          if(f.baseFov && Math.abs(cam.fov - f.baseFov) > .05){ cam.fov = f.baseFov; cam.updateProjectionMatrix(); }
+          reef3dCineOverlayHide(view, false);
           view.flyIn = null; view._flyInH = 0; view._flyInFog = false;
+          // Joyous Mario-Party welcome wave as camera hands control to the player!
+          if(!f.skipping && !view.moving && !view.emote) reef3dEmote(view, 'hello');
         } else {
-          // Gentle slow aerial drift during the initial hold, then a silky cubic-quintic sweeping descent!
+          // Stage 1 (0..hold): panoramic aerial orbit high above the entire island & coastline
+          // Stage 2 (hold..total): dramatic sweeping Mario-Party descent curving smoothly behind Shelly/Lumi!
           var u = elapsed <= hold ? 0 : Math.min(1, (elapsed - hold) / Math.max(1, total - hold));
           var ease = u < .5 ? (4 * u * u * u) : (1 - Math.pow(-2 * u + 2, 3) * .5);
-          var h = 1 - ease; // 1 = full bird's-eye whole-map overview, 0 = settled behind Shelly/Lumi
+          var h = 1 - ease; // 1 = panoramic bird's-eye overview, 0 = settled behind Shelly/Lumi
           view._flyInH = h;
           view._flyInFog = h > .02;
-          // Compute bird's-eye vantage with a graceful 32° cinematic orbital sweep around the island center
-          var sweepAng = (1 - ease) * .56 - (elapsed / total) * .12;
+          // Graceful 54-degree Mario-Party orbital sweep around the island during the aerial flyover
+          var orbitProg = elapsed / total;
+          var sweepAng = 0.72 * (1 - ease) - orbitProg * 0.28;
           var bx = f.cx + Math.sin(sweepAng) * f.birdBack;
           var bz = f.cz + Math.cos(sweepAng) * f.birdBack;
-          var by = f.birdH + (1 - u) * 2.4;
+          var by = f.birdH + (1 - u) * 3.0;
           var birdPos = (view._flyBirdP || (view._flyBirdP = new THREE.Vector3())).set(bx, by, bz);
           var birdLook = (view._flyBirdL || (view._flyBirdL = new THREE.Vector3())).set(f.cx, f.cy, f.cz);
-          // Blend smoothly from whole-map bird's-eye vista -> Shelly/Lumi follow camera with a gentle lifted arc
+          // Blend smoothly from whole-map bird's-eye vista -> Shelly/Lumi follow camera with a dramatic lifted arc
           var curP = (view._flyCurP || (view._flyCurP = new THREE.Vector3())).lerpVectors(view.camPos, birdPos, h);
-          curP.y += Math.sin(u * Math.PI) * 3.2;
-          var curL = (view._flyCurL || (view._flyCurL = new THREE.Vector3())).lerpVectors(view.camLook, birdLook, Math.pow(h, .82));
+          curP.y += Math.sin(u * Math.PI) * 4.4;
+          var curL = (view._flyCurL || (view._flyCurL = new THREE.Vector3())).lerpVectors(view.camLook, birdLook, Math.pow(h, .78));
           cam.position.copy(curP);
           cam.lookAt(curL);
-          // Push fog out cleanly while high above so the entire island is sharp & luminous in bird's-eye view!
+          // Subtle cinema FOV breathing (+6.5° wide panoramic overview -> normal crisp hero FOV)
+          var wantFovI = (f.baseFov || 42) + h * 6.5;
+          if(Math.abs(cam.fov - wantFovI) > .05){ cam.fov = wantFovI; cam.updateProjectionMatrix(); }
+          // Begin gliding the title banner out cleanly at 78% so the player sees Shelly/Lumi clearly on arrival
+          if(orbitProg > 0.78 && view._cineEl && !f.bannerOut){
+            f.bannerOut = true;
+            var bn = view._cineEl.querySelector('.r3-cine-banner');
+            if(bn) bn.classList.add('out');
+          }
+          // Push fog out cleanly while high above so the entire island + surrounding coastline are luminous & crisp!
           var fog = view.scene && view.scene.fog;
           if(fog){
             if(!view.fog0) view.fog0 = { near: fog.near, far: fog.far, cam: cam.far };
             var extraF = curP.distanceTo(view.camPos);
-            fog.near = view.fog0.near + extraF * 1.05;
-            fog.far = view.fog0.far + extraF * 1.45;
-            cam.far = Math.max(view.fog0.cam, fog.far + 90);
+            fog.near = view.fog0.near + extraF * 1.15;
+            fog.far = view.fog0.far + extraF * 1.65;
+            cam.far = Math.max(view.fog0.cam, fog.far + 140);
             cam.updateProjectionMatrix();
           }
           view.touchAt = now;

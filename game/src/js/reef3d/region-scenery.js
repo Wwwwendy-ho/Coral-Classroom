@@ -1655,7 +1655,7 @@
     // Large floors keep their colour and construction in the baked geometry.
     // A shared world grid gives paving staggered joints and deck planks a single
     // longitudinal direction, even where the route bends around the harbour.
-    function painted(polygons,y,col,kind){
+    function painted(polygons,y,col,kind,surfKind){
       var p=[],c=[],base=new T.Color(col);
       polygons.forEach(function(poly){
         for(var n=1;n<poly.length-1;n++){
@@ -1667,7 +1667,7 @@
       });
       var g=own(new T.BufferGeometry()); g.setAttribute('position',new T.Float32BufferAttribute(p,3));
       g.setAttribute('color',new T.Float32BufferAttribute(c,3)); g.computeVertexNormals();
-      var o=add(g,'#ffffff',0,0,0,0,0,0,false); o.userData.reefStructure=kind; o.userData.reefGround=true; return o;
+      var o=add(g,'#ffffff',0,0,0,0,0,0,surfKind||false); o.userData.reefStructure=kind; o.userData.reefGround=true; return o;
     }
     function clipped(poly,axis,limit,greater){
       var out=[];
@@ -1699,7 +1699,7 @@
           }
         }
       });
-      return painted(out,y,wood?'#b78d65':'#d8c8aa',wood?'longitudinal-planks':'staggered-paving');
+      return painted(out,y,wood?'#b78d65':'#d8c8aa',wood?'longitudinal-planks':'staggered-paving',wood?'timber':'stone');
     }
     // M9 + m7: Seamless repeating MP8-style procedural CanvasTextures for Lighthouse meadow turf,
     // Pattern Reef turquoise coral-sand seabed, and Harbor Town weathered stone curb blocks.
@@ -2445,33 +2445,33 @@
       var floor;
       if(patFloorMat){ floor=mesh(geo,patFloorMat,0,0,0); root.add(floor); }
       else {
-        // Apply rich shared world-surfaces atlas texture ('stone' / 'sand' / 'grass') so Harbor Town, Bottle Beach & Story Lagoon
-        // floors have genuine tactile surface grain instead of plain flat polygons (while staying 100% pureAtlas!).
-        var surfKind = id==='town' ? 'stone' : (id==='beach' ? 'sand' : (id==='lagoon' ? 'grass' : 'stone'));
+        // Apply valid shared world-surfaces atlas texture ('stone' / 'sand' / 'coral') so Harbor Town, Bottle Beach & Story Lagoon
+        // floors have genuine tactile surface grain instead of plain flat polygons (100% pureAtlas!).
+        var surfKind = id==='town' ? 'stone' : (id==='beach' ? 'sand' : (id==='lagoon' ? 'coral' : 'stone'));
         floor=add(geo,id==='town'?'#c8bba2':top,0,0,0,0,0,0,surfKind);
       }
       floor.userData.reefStructure='broad-ground';floor.userData.reefGround=true;
       if(id==='town')pattern(tops,deckY+.006,false);
-      // Add rich sculpted inlaid ground craft directly on pureAtlas islands (wind-rippled sand bars & shells on Beach,
-      // mossy river-stone stepping flagstones & wildflower clusters on Lagoon, sun-baked limestone plazas on Town!).
+      // Add rich sculpted inlaid ground craft directly on pureAtlas islands (wind-rippled sand bars, driftwood planks & sea-glass shells on Beach,
+      // mossy river-stone stepping flagstones & clover clusters on Lagoon, sun-baked terracotta & limestone plaza mosaics on Town!).
       if(id==='beach' || id==='lagoon' || id==='town'){
         for(var fi0=0;fi0<main.length;fi0++){
           var fs=main[fi0], fn=main[(fi0+1)%main.length];
           var fmx=(fs.x+fn.x)*.5, fmz=(fs.z+fn.z)*.5;
           var fang=Math.atan2(fn.x-fs.x,fn.z-fs.z);
           if(id==='beach'){
-            // Sun-sculpted wind-rippled golden sandbar ribs & pearly beach pebbles framing the sandy route
-            var rib=add(cyl(1.35,1.55,.04,10),fi0%2?'#f4dfac':'#e6c98e',fmx,deckY+.014,fmz,0,fang,0,'sand');
-            rib.scale.set(1.35,1,.58); rib.userData.reefGround=true;
+            // Weathered driftwood boardwalk stepping planks, pearly scallop shells & sea-glass pebbles along the textured golden sand!
+            var dPlk=block(1.68,.038,.36,fi0%2?'#b98a58':'#a67848',fmx,deckY+.022,fmz,fang,'timber');
+            dPlk.userData.reefGround=true;
             if(fi0%2===0){
-              var shP=add(cyl(.22,.26,.04,7),'#fff2dc',fmx+(fi0%4?1.5:-1.5),deckY+.022,fmz+(fi0%3?1.1:-1.1),0,fi0,0,'stone');
+              var shP=add(cyl(.22,.26,.042,7),fi0%4?'#fff0d8':'#f6b8a8',fmx+(fi0%4?1.65:-1.65),deckY+.024,fmz+(fi0%3?1.1:-1.1),0,fi0,0,'coral');
               shP.userData.reefGround=true;
             }
           } else if(id==='lagoon'){
-            // Inlaid warm mossy limestone stepping flagstones & emerald clover tufts along the lagoon promenade
+            // Inlaid warm mossy limestone stepping flagstones & lush coral-grain moss tufts along the lagoon promenade
             var st1=add(cyl(.78,.86,.045,8),fi0%2?'#d9d2b6':'#cfc8a8',fmx,deckY+.018,fmz,0,fang+.3,0,'stone');
             st1.scale.set(1.2,1,.85); st1.userData.reefGround=true;
-            var moss=add(cyl(.55,.68,.032,7),fi0%2?'#5db668':'#4ea45c',fmx+(fi0%2?1.6:-1.6),deckY+.014,fmz+(fi0%3?-1.2:1.2),0,fi0,0,'grass');
+            var moss=add(cyl(.55,.68,.032,7),fi0%2?'#5db668':'#4ea45c',fmx+(fi0%2?1.6:-1.6),deckY+.014,fmz+(fi0%3?-1.2:1.2),0,fi0,0,'coral');
             moss.userData.reefGround=true;
           } else if(id==='town'){
             // Inlaid warm Mediterranean terracotta & ivory plaza mosaic flagstones between cobblestones
@@ -2502,13 +2502,12 @@
         wGeo.computeVertexNormals();
         var wMesh=mesh(wGeo,patFloorMat,0,0,0); wMesh.userData.reefStructure='wet-shore'; wMesh.userData.reefGround=true; root.add(wMesh);
       }else{
-        painted(wet,deckY+.012,top,'wet-shore');
+        painted(wet,deckY+.012,top,'wet-shore',id==='beach'?'sand':(id==='town'?'stone':'coral'));
       }
       // Curved water-level surf foam collars for beach, caves & patterns (replaces straight rigid shoreline bar blocks!)
       if(id==='beach'){
         var smBeachOut=catmullLoop(outer,4), smBeachIn=catmullLoop(inner,4);
-        // Rubric v4.5: Rich 4-band sunlit coastal sand relief (bleached dry crest, sunlit mid-dune,
-        // organic wave-carved ripple troughs & warm honey damp-shore collar — pureAtlas opaque!)
+        // Rich 4-band sunlit coastal sand relief with photographic 'sand' atlas texture on EVERY band (pureAtlas opaque!)
         var dryCrest=[], duneCrown=[], midRipple=[], shoreWarm=[], bn=smBeachOut.length;
         for(var bi2=0;bi2<bn;bi2++){
           var bni=(bi2+1)%bn;
@@ -2518,32 +2517,33 @@
           // 1. Soft bleached sunlit inner dry-sand crest
           var dA0=bLerp(in0,out0,.16+w0), dA1=bLerp(in1,out1,.16+w1);
           var dB0=bLerp(in0,out0,.44+w0), dB1=bLerp(in1,out1,.44+w1);
-          var sd0=1.00+.024*Math.sin(bi2*.52), sd1=1.00+.024*Math.sin(bni*.52);
-          dryCrest.push([[dA0[0],dA0[1],sd0*.97],[dB0[0],dB0[1],sd0],[dB1[0],dB1[1],sd1],[dA1[0],dA1[1],sd1*.97]]);
-          // 2. Warm golden mid-beach promenade with soft sunlit contour modulation
+          var sd0=1.00+.032*Math.sin(bi2*.52), sd1=1.00+.032*Math.sin(bni*.52);
+          dryCrest.push([[dA0[0],dA0[1],sd0*.96],[dB0[0],dB0[1],sd0],[dB1[0],dB1[1],sd1],[dA1[0],dA1[1],sd1*.96]]);
+          // 2. Warm golden mid-beach promenade with sunlit wind-carved dune contrast
           var p0=bLerp(in0,out0,.42+w0), p1=bLerp(in1,out1,.42+w1);
           var q0=bLerp(in0,out0,.74-w0*.5), q1=bLerp(in1,out1,.74-w1*.5);
-          var sh0=.975+.032*Math.cos(bi2*.62), sh1=.975+.032*Math.cos(bni*.62);
-          duneCrown.push([[p0[0],p0[1],sh0],[q0[0],q0[1],sh0*.97],[q1[0],q1[1],sh1*.97],[p1[0],p1[1],sh1]]);
+          var sh0=.965+.048*Math.cos(bi2*.62), sh1=.965+.048*Math.cos(bni*.62);
+          duneCrown.push([[p0[0],p0[1],sh0],[q0[0],q0[1],sh0*.95],[q1[0],q1[1],sh1*.95],[p1[0],p1[1],sh1]]);
           // 3. Delicate wind-swept sunlit sand ripple scallops along the outer walk
           var r0=bLerp(in0,out0,.70+w0), r1=bLerp(in1,out1,.70+w1);
           var r2=bLerp(in0,out0,.87), r3=bLerp(in1,out1,.87);
-          var rs0=.95+.042*Math.sin(bi2*1.45), rs1=.95+.042*Math.sin(bni*1.45);
-          midRipple.push([[r0[0],r0[1],rs0],[r2[0],r2[1],rs0*.96],[r3[0],r3[1],rs1*.96],[r1[0],r1[1],rs1]]);
-          // 4. Warm damp-sand shore wash blending cleanly into the turquoise surf foam
+          var rs0=.94+.052*Math.sin(bi2*1.45), rs1=.94+.052*Math.sin(bni*1.45);
+          midRipple.push([[r0[0],r0[1],rs0],[r2[0],r2[1],rs0*.94],[r3[0],r3[1],rs1*.94],[r1[0],r1[1],rs1]]);
+          // 4. Warm damp honey-caramel shore wash blending cleanly into the turquoise surf foam
           var stA0=bLerp(in0,out0,.86), stA1=bLerp(in1,out1,.86);
           var stB0=bLerp(in0,out0,.97), stB1=bLerp(in1,out1,.97);
-          shoreWarm.push([[stA0[0],stA0[1],.98],[stB0[0],stB0[1],.90],[stB1[0],stB1[1],.90],[stA1[0],stA1[1],.98]]);
-          // Scattered tiny sunlit shell & pebble flecks along the outer tideline (every 3rd segment)
+          shoreWarm.push([[stA0[0],stA0[1],.97],[stB0[0],stB0[1],.87],[stB1[0],stB1[1],.87],[stA1[0],stA1[1],.97]]);
+          // Scattered tiny sunlit shell & sea-glass pebble flecks along the outer tideline (every 3rd segment)
           if(bi2%3===0){
             var flk=bLerp(in0,out0,.80+(bi2%5)*.025);
-            pebble(flk[0],deckY+.005,flk[1],.095+(bi2%2)*.035,bi2%6===0?'#fff2db':bi2%9===0?'#f6b8a8':'#e8d0a2');
+            pebble(flk[0],deckY+.005,flk[1],.095+(bi2%2)*.035,bi2%6===0?'#fff2db':bi2%9===0?'#f6b8a8':'#8ce6df');
           }
         }
-        painted(dryCrest,deckY+.007,'#f8e7be','beach-sand-crest');
-        painted(duneCrown,deckY+.009,'#f2daa3','beach-sand-ripples');
-        painted(midRipple,deckY+.011,'#ebd098','beach-sand-mid');
-        painted(shoreWarm,deckY+.013,'#dfbe86','beach-sand-strata');
+        // Rich golden sunlit coastal sand pigments (peak ~0.85-0.89 so world-surfaces.js 'sand' ripples render at full tactile contrast!)
+        painted(dryCrest,deckY+.007,'#e4c98c','beach-sand-crest','sand');
+        painted(duneCrown,deckY+.009,'#dbb874','beach-sand-ripples','sand');
+        painted(midRipple,deckY+.011,'#cfa660','beach-sand-mid','sand');
+        painted(shoreWarm,deckY+.013,'#bf9252','beach-sand-strata','sand');
         curvedSurfFoam(smBeachOut,true,waterY+.062,.74,1.32,'#eefcfd','#aceef2','beach-shore-foam');
         curvedSurfFoam(smBeachOut,true,waterY+.055,1.44,1.76,'#c2f4f7',null,'beach-shore-foam');
         curvedSurfFoam(smBeachIn,false,waterY+.062,.64,1.14,'#eefcfd','#aceef2','beach-shore-foam');
@@ -2639,12 +2639,16 @@
     }
     if(id==='town') strip(4,4,'#c5bba5','#777e79',.8);
     else if(id==='lagoon') main.forEach(function(s,i){
-      // True enclosed emerald lagoon: mossy stone & dark-teak over-water stilt platforms (zero sandy beach pads!)
-      add(cyl(i%3===0?2.15:1.58,i%3===0?2.35:1.72,.28,11),'#2b6e56',s.x,-.38,s.z,0,0,0,'stone').userData.reefGround=true;
-      add(cyl(i%3===0?1.88:1.38,i%3===0?1.98:1.48,.07,11),'#8a613c',s.x,-.21,s.z,0,0,0,'timber').userData.reefGround=true;
+      // True enclosed emerald lagoon: mossy carved stone islands + weathered cedar plank decks + stepping flagstones!
+      var radL = i%3===0 ? 2.18 : 1.62;
+      add(cyl(radL,radL+.18,.28,12),'#3c7d5e',s.x,-.38,s.z,0,i*.4,0,'coral').userData.reefGround=true;
+      add(cyl(radL-.22,radL-.12,.08,12),'#9e7348',s.x,-.21,s.z,0,i*.3,0,'timber').userData.reefGround=true;
+      // Inlaid mossy river flagstones & weathered timber deck cross-beams on each stilt island!
+      block(radL*1.32,.038,.32,'#825b37',s.x,-.165,s.z,i*.6,'timber').userData.reefGround=true;
+      add(cyl(.44,.50,.042,7),i%2?'#d6ceb0':'#c7c0a0',s.x+Math.cos(i*1.7)*(radL*.45),-.165,s.z+Math.sin(i*1.7)*(radL*.45),0,i,0,'stone').userData.reefGround=true;
       if(i%2===0){
         for(var lp=0;lp<4;lp++){
-          var lpa=lp*Math.PI*.5+.4, lpr=i%3===0?1.85:1.32;
+          var lpa=lp*Math.PI*.5+.4, lpr=radL-.30;
           post(.095,1.15,'#5e4028',s.x+Math.cos(lpa)*lpr,-1.18,s.z+Math.sin(lpa)*lpr);
         }
       }
@@ -9085,204 +9089,10 @@
       //    rolled parchment scrolls & crimson wax ties visible inside!
       // =========================================================================
       (function buildGiantSeaGlassBottleWorld(){
-        var botGrp=new T.Group();
-        botGrp.name='beach-giant-glass-bottle';
         var isNight=!!view.night;
-
-        // Colossal lying glass bottle frame enclosing the ENTIRE Bottle Beach island & cove!
-        // Origin centered over the cove, longitudinal axis F angled slightly oblique so BOTH curved glass
-        // walls sweep visibly up the left & right edges of 11-bottle-beach AND 17-jisu while the horizon
-        // neck, braided rope collar, & sculpted cork read in iconic 3/4 profile cleanly below top HUD!
-        var botRad = 11.5;
-        var bScale = 1.0;
-        var bMidX = bounds ? (bounds.minX + bounds.maxX) * 0.5 : -24.5;
-        var bMidZ = bounds ? (bounds.minZ + bounds.maxZ) * 0.5 : -12.5;
-        var F=new T.Vector3(0.95, 0.008, -0.31).normalize();
-        var O=new T.Vector3(bMidX - 18.0, -1.2, bMidZ - 42.0);
-        var U0=new T.Vector3(0, 1, 0);
-        var R=new T.Vector3().crossVectors(F, U0).normalize();
-        var U=new T.Vector3().crossVectors(R, F).normalize();
-
-        function radiusAt(s){
-          if(s <= 8){
-            var bt = Math.max(0.05, s / 8.0);
-            return botRad * Math.sin(bt * Math.PI * 0.5);
-          }
-          if(s <= 32) return botRad;
-          if(s <= 46){
-            var t=(s - 32) / 14.0;
-            var sm=t * t * (3 - 2 * t);
-            return botRad * (1 - sm) + 4.2 * sm;
-          }
-          return 4.2;
-        }
-        function vScaleAt(s){
-          return 0.85;
-        }
-        function yOffAt(s){
-          return 0.0;
-        }
-        function maxElevDegAt(s){
-          // Full 90 deg closed cylindrical sea-glass bottle body, shoulder, & flared neck!
-          return 90.0;
-        }
-        function bottlePt(s, side, degElev, rBoost){
-          var rad=radiusAt(s) + (rBoost || 0);
-          var el=degElev * Math.PI / 180;
-          var vSc=vScaleAt(s);
-          return new T.Vector3(
-            O.x + F.x * s + R.x * (side * Math.cos(el) * rad) + U.x * (yOffAt(s) + Math.sin(el) * rad * vSc),
-            O.y + F.y * s + R.y * (side * Math.cos(el) * rad) + U.y * (yOffAt(s) + Math.sin(el) * rad * vSc),
-            O.z + F.z * s + R.z * (side * Math.cos(el) * rad) + U.z * (yOffAt(s) + Math.sin(el) * rad * vSc)
-          );
-        }
-
-        // 1. Clean Closed Horizontal 3/4 Corked Sea-Glass Bottle on Far Turquoise Horizon (1 continuous LatheGeometry, zero internal seams!)
-        var glassMat=new T.MeshPhongMaterial({
-          color:isNight?'#16787e':'#1fa8a0',
-          shininess:220, specular:isNight?'#b8f0f4':'#ffffff',
-          emissive:isNight?'#0a3a40':'#0f5452', emissiveIntensity:isNight?0.26:0.28,
-          transparent:true, opacity:isNight?0.72:0.68,
-          depthWrite:true, side:T.DoubleSide, fog:false
-        });
-        var glassLipMat=new T.MeshPhongMaterial({
-          color:isNight?'#48c4cc':'#6aece4',
-          shininess:225, specular:'#ffffff',
-          emissive:isNight?'#165860':'#1e7c7e', emissiveIntensity:0.30,
-          transparent:true, opacity:isNight?0.80:0.76,
-          depthWrite:true, side:T.DoubleSide, fog:false
-        });
-        var neckRoot=new T.Group();
-        neckRoot.position.set(bMidX - 8.5, -1.35, bMidZ - 44.0);
-        neckRoot.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), F);
-        // Single continuous closed LatheGeometry profile seated physically in the turquoise horizon sea!
-        var botPts=[
-          new T.Vector2(0.0, 0.0),
-          new T.Vector2(2.8, 0.4),
-          new T.Vector2(5.4, 1.2),
-          new T.Vector2(7.0, 2.2),
-          new T.Vector2(7.6, 3.4),
-          new T.Vector2(7.6, 21.0)
-        ];
-        for(var shi=1;shi<=10;shi++){
-          var st=shi/10, sm=st*st*(3-2*st);
-          botPts.push(new T.Vector2(7.6*(1-sm)+2.80*sm, 21.0+9.5*st));
-        }
-        botPts.push(
-          new T.Vector2(2.80, 36.2),
-          new T.Vector2(3.15, 36.8),
-          new T.Vector2(3.32, 37.5),
-          new T.Vector2(2.98, 38.0),
-          new T.Vector2(2.48, 37.7)
-        );
-        botPts.reverse();
-        var giantBotGeo=new T.LatheGeometry(botPts, 36);
-        var giantBotMesh=new T.Mesh(giantBotGeo, glassMat);
-        giantBotMesh.renderOrder=2;
-        neckRoot.add(giantBotMesh);
-        // 4 subtle arched translucent sea-glass hull ribs for sculpted glass silhouette
-        [6.5, 11.5, 16.5, 20.5].forEach(function(ry){
-          var rib=new T.Mesh(new T.TorusGeometry(7.68, 0.20, 8, 28, Math.PI * 1.15), glassLipMat);
-          rib.position.set(0, ry, 0);
-          rib.rotation.x=Math.PI * 0.5;
-          rib.rotation.z=-Math.PI * 0.08;
-          rib.renderOrder=3;
-          neckRoot.add(rib);
-        });
-        // Rolled parchment treasure scroll + crimson silk ribbon visible inside the sea-glass bottle
-        var bigScroll=new T.Mesh(new T.CylinderGeometry(2.9, 2.9, 12.5, 16), new T.MeshToonMaterial({color:isNight?'#cbb88e':'#f7e6bf', gradientMap:view.kit.grad, fog:false}));
-        bigScroll.position.set(0, 12.5, 0); bigScroll.rotation.z=0.06;
-        neckRoot.add(bigScroll);
-        var bigRibbon=new T.Mesh(new T.CylinderGeometry(3.08, 3.08, 1.4, 16), new T.MeshToonMaterial({color:'#d64844', gradientMap:view.kit.grad, fog:false}));
-        bigRibbon.position.set(0, 12.5, 0); bigRibbon.rotation.z=0.06;
-        neckRoot.add(bigRibbon);
-        // Rolled double-beaded glass mouth lip
-        var lipRing=new T.Mesh(new T.TorusGeometry(3.22, 0.40, 12, 28), glassLipMat);
-        lipRing.position.set(0, 37.4, 0); lipRing.rotation.x=Math.PI * 0.5; lipRing.renderOrder=4;
-        neckRoot.add(lipRing);
-        var neckCollar=new T.Mesh(new T.TorusGeometry(3.02, 0.28, 10, 26), glassLipMat);
-        neckCollar.position.set(0, 36.1, 0); neckCollar.rotation.x=Math.PI * 0.5; neckCollar.renderOrder=4;
-        neckRoot.add(neckCollar);
-        // Tight flush braided hemp twine coils hugging the bottle neck (zero gaps!)
-        var ropeHempMat=new T.MeshToonMaterial({color:isNight?'#9c7a4c':'#c69a5c', gradientMap:view.kit.grad, fog:false});
-        var ropeHempAltMat=new T.MeshToonMaterial({color:isNight?'#7d5d34':'#9e7038', gradientMap:view.kit.grad, fog:false});
-        [32.0, 32.48, 32.96, 33.44, 33.92].forEach(function(ry, ri){
-          var rLoop=new T.Mesh(new T.TorusGeometry(2.96, 0.32, 10, 26), ri % 2 ? ropeHempAltMat : ropeHempMat);
-          rLoop.position.set(0, ry, 0);
-          rLoop.rotation.x=Math.PI * 0.5 + (ri % 2 ? 0.02 : -0.02);
-          neckRoot.add(rLoop);
-        });
-        var rKnot=new T.Mesh(new T.SphereGeometry(0.44, 8, 6), ropeHempMat);
-        rKnot.position.set(2.98, 33.2, 0.54); neckRoot.add(rKnot);
-
-        // Sculpted Solid Cylindrical Tapered Natural Cork Stopper plugging the bottle mouth!
-        var corkGrp=new T.Group();
-        corkGrp.position.set(0.0, 38.4, 0.0);
-        corkGrp.rotation.set(0.02, 0.03, -0.04);
-        var corkGeo=new T.CylinderGeometry(3.24, 2.58, 4.8, 28, 6, false);
-        var cPos=corkGeo.attributes.position, cCol=[];
-        var cBase=new T.Color(isNight?'#9e6632':'#cf9350'),
-            cHi=new T.Color(isNight?'#c48a52':'#e6b376'),
-            cPore=new T.Color(isNight?'#5a3414':'#9a6232'),
-            cMidDark=new T.Color(isNight?'#7a4a20':'#b3773e'),
-            cWork=new T.Color();
-        for(var ci=0;ci<cPos.count;ci++){
-          var vx=cPos.getX(ci), vy=cPos.getY(ci), vz=cPos.getZ(ci);
-          var ang=Math.atan2(vz, vx);
-          var grain1=Math.sin(ang * 11 + vy * 0.65) * Math.cos(ang * 7 - vy * 1.1);
-          var grain2=Math.sin(ang * 19 - vy * 2.1) * Math.sin(vy * 2.6 + ang * 5);
-          var grain3=Math.sin(ang * 31 + vy * 4.3) * Math.cos(ang * 23 - vy * 3.7);
-          cWork.copy(cBase);
-          if(grain3 < -0.46) cWork.lerp(cPore, Math.min(1, (-grain3 - 0.46) * 2.3));
-          else if(grain2 < -0.34) cWork.lerp(cPore, Math.min(1, (-grain2 - 0.34) * 1.9));
-          else if(grain1 < -0.22) cWork.lerp(cMidDark, Math.min(1, (-grain1 - 0.22) * 1.25));
-          else if(grain1 > 0.24) cWork.lerp(cHi, Math.min(1, (grain1 - 0.24) * 0.85));
-          cCol.push(cWork.r, cWork.g, cWork.b);
-        }
-        corkGeo.setAttribute('color', new T.Float32BufferAttribute(cCol, 3));
-        corkGeo.computeVertexNormals();
-        corkGrp.add(new T.Mesh(corkGeo, new T.MeshToonMaterial({color:'#ffffff', vertexColors:true, gradientMap:view.kit.grad, fog:false})));
-        var corkRingMat=new T.MeshToonMaterial({color:isNight?'#4a2810':'#6e3c16', gradientMap:view.kit.grad, fog:false});
-        [-1.8, -0.5, 0.7, 1.8].forEach(function(cy){
-          var rAt=2.55 + (cy / 4.4) * 0.60;
-          var cRing=new T.Mesh(new T.TorusGeometry(rAt, 0.12, 6, 28), corkRingMat);
-          cRing.position.y=cy; cRing.rotation.x=Math.PI * 0.5;
-          corkGrp.add(cRing);
-        });
-        var corkBevel=new T.Mesh(new T.CylinderGeometry(2.60, 2.85, 0.55, 28, 1, false), new T.MeshToonMaterial({color:isNight?'#a67242':'#d4995a', gradientMap:view.kit.grad, fog:false}));
-        corkBevel.position.y=2.45; corkGrp.add(corkBevel);
-        var ringCols=isNight
-          ? ['#c28c58','#6c421c','#b47e4a','#5a3614','#be8854','#744820']
-          : ['#f4cca0','#9e6228','#e8b67a','#824c1c','#f0c48e','#965a24'];
-        [2.55, 2.1, 1.65, 1.2, 0.8, 0.45].forEach(function(rr, ri){
-          var capDisk=new T.Mesh(new T.CylinderGeometry(rr, rr, 0.10, 20), new T.MeshToonMaterial({color:ringCols[ri], gradientMap:view.kit.grad, fog:false}));
-          capDisk.position.y=2.76 + ri * 0.014;
-          corkGrp.add(capDisk);
-        });
-        neckRoot.add(corkGrp);
-        botGrp.add(neckRoot);
-        // Waterline surf-foam collar hugging the colossal sea-glass bottle where it meets the turquoise sea
-        var botFoamMat=new T.MeshBasicMaterial({color:isNight?'#7ec8d2':'#e4fbfc',transparent:true,opacity:isNight?0.45:0.72,depthWrite:false,side:T.DoubleSide,fog:false});
-        var botFoamRing=new T.Mesh(new T.RingGeometry(4.2, 11.4, 36), botFoamMat);
-        botFoamRing.rotation.x=-Math.PI*0.5;
-        botFoamRing.position.set(bMidX - 8.5 + F.x * 16.0, waterY + 0.08, bMidZ - 44.0 + F.z * 16.0);
-        botFoamRing.scale.set(1.9, 0.82, 1.0);
-        botFoamRing.rotation.z=-Math.atan2(F.z, F.x);
-        botFoamRing.renderOrder=3;
-        botGrp.add(botFoamRing);
-        var corkFoamRing=new T.Mesh(new T.RingGeometry(2.4, 6.2, 28), botFoamMat);
-        corkFoamRing.rotation.x=-Math.PI*0.5;
-        corkFoamRing.position.set(bMidX - 8.5 + F.x * 36.2, waterY + 0.08, bMidZ - 44.0 + F.z * 36.2);
-        corkFoamRing.scale.set(1.35, 0.85, 1.0);
-        corkFoamRing.rotation.z=-Math.atan2(F.z, F.x);
-        corkFoamRing.renderOrder=3;
-        botGrp.add(corkFoamRing);
-
-        botGrp.traverse(function(o){ if(o.isMesh){ o.receiveShadow=false; o.castShadow=false; } });
-        extras.add(botGrp);
-
-        // Compact all standalone translucent sea-glass beach bottles (from bottle(), messageBottle(), floatingBottle())
-        // into ONE single glossy Phong draw call (opacity: 0.62) in extras!
+        // Bottle Beach is enclosed inside ONE unified giant hand-blown sea-glass bottle built in board.js
+        // (avoiding any rival half-submerged giant bottle on the left horizon that would break the inside-the-bottle illusion!).
+        // Compact all standalone translucent sea-glass beach message bottles into ONE glossy Phong draw call in extras!
         if(beachGlassGrp.children.length){
           beachGlassGrp.updateMatrixWorld(true);
           var totV=0, bMeshes=[];
@@ -9664,11 +9474,62 @@
         var fGeo=new T.BufferGeometry();
         fGeo.setAttribute('position',new T.Float32BufferAttribute(fPos,3));
         fGeo.setAttribute('color',new T.Float32BufferAttribute(fCol,3));
+        // Planar polar/world UVs + rich 512x512 procedural carved radial travertine ashlar & inlaid coastal mosaic floor texture!
+        var fUvs=[], fRadMax=rWallBase+1.6;
+        for(var fiU=0;fiU<fPos.length;fiU+=3){
+          fUvs.push((fPos[fiU]-cxL)/(fRadMax*2)+.5, (fPos[fiU+2]-czL)/(fRadMax*2)+.5);
+        }
+        fGeo.setAttribute('uv',new T.Float32BufferAttribute(fUvs,2));
         fGeo.setIndex(fIdx); fGeo.computeVertexNormals();
+        var lhFloorTex=null;
+        try {
+          var pcF=makeProcCanvas(512);
+          if(pcF){
+            var gF=pcF.ctx, S=512, mid=256;
+            gF.fillStyle='#f6efe0'; gF.fillRect(0,0,S,S);
+            // Concentric radial carved travertine limestone ashlar courses + alternating warm tone blocks
+            var ringRs=[44,68,94,122,148,176,204,230,254];
+            for(var rkI=0;rkI<ringRs.length-1;rkI++){
+              var rIn=ringRs[rkI], rOut=ringRs[rkI+1], nBlk=18+rkI*6;
+              for(var bi=0;bi<nBlk;bi++){
+                var a0=(bi/nBlk)*Math.PI*2+(rkI%2)*(Math.PI/nBlk), a1=((bi+1)/nBlk)*Math.PI*2+(rkI%2)*(Math.PI/nBlk);
+                var shF=0.92+((bi*17+rkI*31)%11)*0.013;
+                gF.fillStyle='rgb('+Math.round(244*shF)+','+Math.round(233*shF)+','+Math.round(208*shF)+')';
+                gF.beginPath();
+                gF.arc(mid,mid,rOut,a0,a1);
+                gF.arc(mid,mid,rIn,a1,a0,true);
+                gF.closePath(); gF.fill();
+                gF.strokeStyle='rgba(128,106,74,0.34)'; gF.lineWidth=1.4; gF.stroke();
+              }
+            }
+            // Inlaid coastal turquoise-and-gold nautical promenade fretwork ring along the outer floor walkway (r=206..226)!
+            gF.strokeStyle='rgba(44,128,142,0.55)'; gF.lineWidth=14;
+            gF.beginPath(); gF.arc(mid,mid,216,0,Math.PI*2); gF.stroke();
+            gF.strokeStyle='rgba(224,182,86,0.68)'; gF.lineWidth=3.5;
+            gF.beginPath(); gF.arc(mid,mid,208,0,Math.PI*2); gF.stroke();
+            gF.beginPath(); gF.arc(mid,mid,224,0,Math.PI*2); gF.stroke();
+            // Decorative diamond mosaic tesserae around the outer ring so even under the stairs looks richly crafted!
+            for(var td=0;td<48;td++){
+              var ta=(td/48)*Math.PI*2, tx=mid+Math.cos(ta)*216, ty=mid+Math.sin(ta)*216;
+              gF.save(); gF.translate(tx,ty); gF.rotate(ta+Math.PI*.25);
+              gF.fillStyle=td%2?'rgba(246,214,124,0.85)':'rgba(116,226,228,0.82)';
+              gF.fillRect(-3.8,-3.8,7.6,7.6);
+              gF.restore();
+            }
+            // Fine travertine limestone mineral grain & subtle pores across the whole floor
+            for(var grI=0;grI<1600;grI++){
+              var gx=(grI*97+13)%512, gy=(grI*53+29)%512;
+              gF.fillStyle=grI%2?'rgba(126,104,72,0.14)':'rgba(255,252,240,0.18)';
+              gF.fillRect(gx,gy,1.5+(grI%2),1.5);
+            }
+            lhFloorTex=new T.CanvasTexture(pcF.cv);
+            lhFloorTex.anisotropy=4;
+          }
+        } catch(e){}
         var useBake=(typeof reef3dBakeObject==='function' && view.rig && view.bake);
         var fMat=useBake
-          ? new T.MeshLambertMaterial({color:'#ffffff',vertexColors:true})
-          : new T.MeshBasicMaterial({color:'#ffffff',vertexColors:true});
+          ? new T.MeshLambertMaterial({color:'#ffffff',map:lhFloorTex,vertexColors:true})
+          : new T.MeshBasicMaterial({color:'#ffffff',map:lhFloorTex,vertexColors:true});
         var fMesh=new T.Mesh(fGeo,fMat);
         fMesh.receiveShadow=false; fMesh.castShadow=false;
         fMesh.userData.reefGround=true; fMesh.userData.reefStructure='lighthouse-floor';

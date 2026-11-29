@@ -233,17 +233,24 @@
   }
   function regionBoardReturn(region){
     if(!REGION_BOARD_META[region]) return;
-    var st = regionBoardState(region); st.mode = 'board';
-    st.practice = null;
-    st.pendingTownOpen = null;
-    if(region === 'lagoon'){ lagoonStop(); S.view = 'lagoon'; }
-    else if(region === 'town'){ townStop(); S.view = 'town'; }
-    else if(region === 'caves'){ cavesStopAll(); S.caves.sec = null; S.caves.line = null; S.caves.rule = null; S.caves.round = null; S.view = 'caves'; }
-    else if(region === 'patterns'){ S.patterns.id = null; S.patterns.round = null; S.view = 'patterns'; }
-    else if(region === 'beach'){ S.beach.id = null; S.beach.view = 'list'; S.view = 'beach'; }
-    else if(region === 'light'){ S.light.id = null; S.light.view = 'list'; S.view = 'light'; }
-    else if(region === 'captain'){ S.captain.cp = null; S.view = 'captain'; }
-    render(); window.scrollTo(0, 0);
+    function finishReturn(){
+      var st = regionBoardState(region); st.mode = 'board';
+      st.practice = null;
+      st.pendingTownOpen = null;
+      if(region === 'lagoon'){ lagoonStop(); S.view = 'lagoon'; }
+      else if(region === 'town'){ townStop(); S.view = 'town'; }
+      else if(region === 'caves'){ cavesStopAll(); S.caves.sec = null; S.caves.line = null; S.caves.rule = null; S.caves.round = null; S.view = 'caves'; }
+      else if(region === 'patterns'){ S.patterns.id = null; S.patterns.round = null; S.view = 'patterns'; }
+      else if(region === 'beach'){ S.beach.id = null; S.beach.view = 'list'; S.view = 'beach'; }
+      else if(region === 'light'){ S.light.id = null; S.light.view = 'list'; S.view = 'light'; }
+      else if(region === 'captain'){ S.captain.cp = null; S.view = 'captain'; }
+      render(); window.scrollTo(0, 0);
+    }
+    if(typeof reefGo === 'function' && !reefCalm() && !reefBusy){
+      reefGo('surface', null, finishReturn);
+    } else {
+      finishReturn();
+    }
   }
   function regionBoardRender(region){
     if(!REGION_BOARD_META[region]) return false;

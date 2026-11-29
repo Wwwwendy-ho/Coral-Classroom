@@ -66,7 +66,7 @@
     var toDark = !view.night, mode = toDark ? 'dark' : 'light';
     function swap(){ try { setThemeMode(mode, true); } catch(e){} }
     if(view.themeFx || view.moving || document.querySelector('.r3-cycle')) return;
-    if(view.region || reefCalm()){ var w0 = reef3dWash(toDark); setTimeout(swap, 280); setTimeout(function(){ reef3dWashOut(w0); }, 420); return; }
+    if(reefCalm()){ var w0 = reef3dWash(toDark); setTimeout(swap, 280); setTimeout(function(){ reef3dWashOut(w0); }, 420); return; }
     try { reefThemeSting(toDark); } catch(e){}
     view.emote = null; view.themeFx = { cycle: true };
     var stars = '', glints = '', k;
@@ -223,6 +223,7 @@
     }
     if(typeof reef3dSurfaceDispose==='function') reef3dSurfaceDispose(view.bake);
     clearTimeout(view.homeT);
+    if(typeof reef3dCineOverlayHide === 'function') reef3dCineOverlayHide(view, true);
     if(view.raf) cancelAnimationFrame(view.raf);
     view.raf = null;
     reef3dAmbience(view, false);
@@ -235,7 +236,7 @@
   // Keep only an idle regional board while its own lesson or activity list is open.
   // An active animation can have a callback that changes the board, so it still takes the dispose path.
   function reef3dParkable(view){
-    return view && view.region && !view.parked && !view.moving && !view.dice && !view.emote &&
+    return view && view.region && !view.parked && !view.moving && !view.tileCinematic && !view.dice && !view.emote &&
       !(view.fx && view.fx.length) && !view.themeFx && !view.themeIn && !view.flyIn &&
       !view.leaving && !view.mapOpening && !view.zoomAnim && !view.zoomGoal && !view.zoomNow &&
       !view.wrap.querySelector('.r3-panel') && !document.querySelector('.r3-map') &&

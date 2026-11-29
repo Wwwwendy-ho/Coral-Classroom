@@ -705,50 +705,23 @@
       return '<li class="r3-isle ' + st + (u.review ? ' review' : '') + '"><span class="r3-isle-i" aria-hidden="true">' + (u.done ? ccIcon('flag') : i === n.i ? reefGuideMini(view.night) : u.review ? ccIcon('star') : ccIcon('island')) + '</span>' +
         '<span class="r3-isle-t">' + esc(u.title) + '</span><small>' + nice(u.start) + '</small></li>'; }).join('') + '</ol>' + today + '</div>';
   }
-  // A place tapped on the map: she is already standing there, and the camera comes down from the map onto her.
-  // (From a map opened with the button, the camera rises first, so it's the same swoop either way.)
+  // A place tapped on the map: Mario-Party cinematic star-current glide (interior-safe in Lighthouse/Deck/Caves,
+  // low-altitude banked crane sweep outdoors) — never zooms outside the building or reveals structural undersides!
   function reef3dMapJump(view, ov, i){
-    if(view.moving || view.dice && !view.dice.rolling) return;
-    ov.classList.add('closing'); setTimeout(function(){ ov.remove(); }, 380);
+    if(view.moving || view.tileCinematic || (view.dice && !view.dice.rolling)) return;
+    ov.classList.add('closing'); setTimeout(function(){ ov.remove(); }, 340);
     var THREE = window.THREE, tp = new THREE.Vector3(), tl = new THREE.Vector3();
     function land(){
       reef3dPlace(view, i); reef3dSavePosition(view, i); view.dirty = true; view.moving = false;
-      reef3dCamTarget(view, tp, tl); view.camPos.copy(tp); view.camLook.copy(tl);   // the board view waits at her new spot
+      reef3dCamTarget(view, tp, tl); view.camPos.copy(tp); view.camLook.copy(tl);
     }
-    try { Sound.bubbles(3); } catch(e){}
-    if(reefCalm()){ land(); return reef3dZoomTo(view, 0, 1, function(){ view.zoomCenter = null; }); }
-    // Cinematic sweeping tile-to-tile camera arc: rises smoothly to a clean architectural vantage (staying inside
-    // indoor vaults/Lighthouse so you never clip outside!), sweeps gracefully across to the destination tile, and swoops down!
-    var slow = window.__reefSlowMo || 1;   // tests can film it in slow motion
-    var isIndoor = !!(view.region && (view.region.id === 'light' || view.region.id === 'captain' || view.region.id === 'caves'));
-    var s = view.spaces[i], to = new THREE.Vector3(s.x, s.y || 0, s.z), z0 = 0, TOP = isIndoor ? 0.78 : 1.18;
-    var c0 = new THREE.Vector3(view.guide.position.x, view.guide.position.y || 0, view.guide.position.z);
-    view.zoomAnim = null; view.zoomGoal = null; view.moving = true; view.emote = null;
-    if(!view.zoomH){ view.zoomCenter = null; view.zoomNow = .01; reef3dZoomFrame(view, performance.now()); }
-    view.zoomNow = 0; view.zoomCenter = c0.clone();
-    reef3dCamTarget(view, tp, tl); view.camPos.copy(tp); view.camLook.copy(tl);
-    view.fx.push({ t0: performance.now() + 120 * slow, dur: 1150 * slow,
-      step: function(p){
-        if(p <= 0) return;
-        // Silky quintic ease-in-out ascent & glide across the board
-        var e = p < .5 ? (4 * p * p * p) : (1 - Math.pow(-2 * p + 2, 3) * .5);
-        view.zoomNow = z0 + (TOP - z0) * e;
-        if(view.zoomCenter){
-          view.zoomCenter.lerpVectors(c0, to, e);
-          view.zoomCenter.y += Math.sin(p * Math.PI) * (isIndoor ? 1.8 : 2.6);
-        }
-        view.touchAt = performance.now();
-      },
-      end: function(){
-        land();
-        view.zoomCenter = to.clone(); view.zoomNow = TOP;
-        reef3dZoomTo(view, 0, 1250 * slow, function(){
-          view.zoomCenter = null;
-          reef3dEmote(view, 'hello');
-          if(typeof reef3dHopLandingFx === 'function') reef3dHopLandingFx(view, s);
-          try { Sound.bloop(520, 0, .05); } catch(e){}
-        }, true);
-      } });
+    if(reefCalm() || typeof reef3dTileCinematicStart !== 'function'){
+      try { Sound.bubbles(3); } catch(e){}
+      land(); return reef3dZoomTo(view, 0, 1, function(){ view.zoomCenter = null; });
+    }
+    // If the map was opened via pinch-zoom, settle zoomNow cleanly to 0 before launching the cinema crane
+    view.zoomNow = 0; view.zoomAnim = null; view.zoomGoal = null; view.zoomCenter = null;
+    reef3dTileCinematicStart(view, i);
   }
   // Keep the 44px targets apart, with a fine grid of possible offsets around each true route position.
   // If a dense circuit needs more room, stretch the parchment and route together before trying again.

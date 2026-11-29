@@ -20157,17 +20157,24 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
   }
   function regionBoardReturn(region){
     if(!REGION_BOARD_META[region]) return;
-    var st = regionBoardState(region); st.mode = 'board';
-    st.practice = null;
-    st.pendingTownOpen = null;
-    if(region === 'lagoon'){ lagoonStop(); S.view = 'lagoon'; }
-    else if(region === 'town'){ townStop(); S.view = 'town'; }
-    else if(region === 'caves'){ cavesStopAll(); S.caves.sec = null; S.caves.line = null; S.caves.rule = null; S.caves.round = null; S.view = 'caves'; }
-    else if(region === 'patterns'){ S.patterns.id = null; S.patterns.round = null; S.view = 'patterns'; }
-    else if(region === 'beach'){ S.beach.id = null; S.beach.view = 'list'; S.view = 'beach'; }
-    else if(region === 'light'){ S.light.id = null; S.light.view = 'list'; S.view = 'light'; }
-    else if(region === 'captain'){ S.captain.cp = null; S.view = 'captain'; }
-    render(); window.scrollTo(0, 0);
+    function finishReturn(){
+      var st = regionBoardState(region); st.mode = 'board';
+      st.practice = null;
+      st.pendingTownOpen = null;
+      if(region === 'lagoon'){ lagoonStop(); S.view = 'lagoon'; }
+      else if(region === 'town'){ townStop(); S.view = 'town'; }
+      else if(region === 'caves'){ cavesStopAll(); S.caves.sec = null; S.caves.line = null; S.caves.rule = null; S.caves.round = null; S.view = 'caves'; }
+      else if(region === 'patterns'){ S.patterns.id = null; S.patterns.round = null; S.view = 'patterns'; }
+      else if(region === 'beach'){ S.beach.id = null; S.beach.view = 'list'; S.view = 'beach'; }
+      else if(region === 'light'){ S.light.id = null; S.light.view = 'list'; S.view = 'light'; }
+      else if(region === 'captain'){ S.captain.cp = null; S.view = 'captain'; }
+      render(); window.scrollTo(0, 0);
+    }
+    if(typeof reefGo === 'function' && !reefCalm() && !reefBusy){
+      reefGo('surface', null, finishReturn);
+    } else {
+      finishReturn();
+    }
   }
   function regionBoardRender(region){
     if(!REGION_BOARD_META[region]) return false;
@@ -20292,17 +20299,23 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     if(document.hidden || !document.body) { fn(); return true; }
 
     var from = regionTravelFrom(), calm = reefCalm(), previousTx = !!window.__reefTx;
+    var night = typeof reefNight === 'function' && reefNight();
     var profileId = S.profile && S.profile.id;
     var host = app;
-    var token = { done:false, cleaned:false, timer:null, finishTimer:null, observer:null, overlay:null };
+    var token = { done:false, cleaned:false, timer:null, liveTimer:null, finishTimer:null, observer:null, overlay:null };
     regionTravelActive = token;
     reefBusy = true;
     window.__reefTx = true;
+    window.__reefTxLive = false;
+    // Allow every region voyage to open with its Mario Party bird's-eye aerial intro!
+    if(typeof R3 !== 'undefined') R3.flownFor = null;
+    if(!calm && typeof reefTransitionSfx === 'function') reefTransitionSfx('sail');
 
     function cleanup(){
       if(token.cleaned) return;
       token.cleaned = true;
       clearTimeout(token.timer);
+      clearTimeout(token.liveTimer);
       clearTimeout(token.finishTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       if(token.observer) token.observer.disconnect();
@@ -20311,6 +20324,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
         regionTravelActive = null;
         reefBusy = false;
         window.__reefTx = previousTx;
+        window.__reefTxLive = false;
       }
     }
     function swap(){
@@ -20321,6 +20335,9 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
         if(host && host.isConnected && (S.profile && S.profile.id) === profileId) fn();
       } catch(e){ console.error('[Coral Classroom] region travel', e); }
       finally {
+        // Release the 3D render loop immediately so the new region's panoramic bird's-eye camera
+        // renders LIVE right underneath the dissolving golden/starlit sea mist!
+        window.__reefTxLive = true;
         if(token.overlay && token.overlay.isConnected){
           token.overlay.querySelector('.rt-status').textContent = 'Arriving at';
           token.overlay.querySelector('.rt-name').textContent = to.name;
@@ -20334,12 +20351,14 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     try {
       var ov = document.createElement('div');
       token.overlay = ov;
-      ov.className = 'region-travel' + (calm ? ' rt-calm' : '');
+      ov.className = 'region-travel' + (night ? ' rt-night' : '') + (calm ? ' rt-calm' : '');
       ov.dataset.destination = to.id;
       ov.setAttribute('role', 'status');
       ov.setAttribute('aria-live', 'polite');
       ov.setAttribute('aria-atomic', 'true');
-      ov.innerHTML = '<div class="rt-sky"><span class="rt-sun"></span><span class="rt-cloud rt-cloud-one"></span><span class="rt-cloud rt-cloud-two"></span></div>' +
+      ov.innerHTML =
+        '<div class="rt-bars" aria-hidden="true"><i class="rt-bar top"></i><i class="rt-bar bot"></i></div>' +
+        '<div class="rt-sky"><span class="rt-sun"></span><span class="rt-stars"></span><span class="rt-cloud rt-cloud-one"></span><span class="rt-cloud rt-cloud-two"></span><span class="rt-gull rt-gull-one"></span><span class="rt-gull rt-gull-two"></span></div>' +
         '<div class="rt-horizon"><span class="rt-island rt-island-left"></span><span class="rt-island rt-island-right"></span></div>' +
         '<div class="rt-water"><span class="rt-wave rt-wave-one"></span><span class="rt-wave rt-wave-two"></span><span class="rt-wave rt-wave-three"></span><span class="rt-spark rt-spark-one"></span><span class="rt-spark rt-spark-two"></span></div>' +
         '<div class="rt-vessel" aria-hidden="true"><svg viewBox="0 0 240 170" focusable="false"><ellipse cx="118" cy="153" rx="97" ry="12" fill="#c9f9e9" opacity=".36"/>' +
@@ -20350,16 +20369,17 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
         '<path d="M24 126h194l-19 27H47z" fill="#9a6540" stroke="#68412e" stroke-width="4" stroke-linejoin="round"/>' +
         '<path d="M28 132h186M57 145h131" stroke="#d7a770" stroke-width="4" stroke-linecap="round" opacity=".7"/>' +
         '<path d="M15 157q15-9 30 0t30 0m91 0q15-9 30 0t30 0" fill="none" stroke="#e1ffed" stroke-width="5" stroke-linecap="round" opacity=".8"/></svg></div>' +
-        '<div class="rt-caption"><span class="rt-status">Leaving</span><strong class="rt-name"></strong><span class="rt-voyage">A little voyage across the sea</span></div>';
-      ov.querySelector('.rt-name').textContent = from.name;
+        '<div class="rt-caption"><span class="rt-status">Set sail for</span><strong class="rt-name"></strong><span class="rt-voyage"></span></div>';
+      ov.querySelector('.rt-name').textContent = to.name;
+      ov.querySelector('.rt-voyage').textContent = 'Departing ' + from.name;
       document.body.appendChild(ov);
       document.addEventListener('visibilitychange', onVisibility);
       token.observer = new MutationObserver(function(){ if(!ov.isConnected) cleanup(); });
       token.observer.observe(document.body, { childList:true });
-      // Seamless cinematic voyage handoff: swap the new board completely under cover while it warms up in bird's-eye view,
-      // then fade the ocean veil away right as the cinematic bird's-eye zoom-in swoops down onto the island!
-      token.timer = setTimeout(swap, calm ? 80 : 640);
-      token.finishTimer = setTimeout(cleanup, calm ? 260 : 1380);
+      // Seamless Mario-Party voyage handoff: swap under the illustrated crossing, release live 3D rendering so the
+      // bird's-eye aerial intro is already soaring as the curtain dissolves!
+      token.timer = setTimeout(swap, calm ? 80 : 680);
+      token.finishTimer = setTimeout(cleanup, calm ? 260 : 1420);
       return true;
     } catch(e){
       cleanup();
@@ -30370,198 +30390,255 @@ var ReefCraftedWorld = (function(){
         parts.neck = neck;
       } else {
         // Redesigned Plush Lumi: organic sculpted teardrop lantern-spirit matching Shelly's hand-crafted charm!
-        // 1. Custom 512x256 painted canvas UV texture: starry deep-sapphire crown, iridescent ocean-teal flanks,
-        //    glowing bioluminescent swirl/constellation markings along her back & flanks, and creamy pale-mint belly!
+        // 1. Custom 512x512 hand-painted Nintendo-plush UV texture (matching Shelly's soft pastel quality!):
+        //    Cozy twilight-periwinkle velvet crown & back -> soft seafoam-aqua flanks -> warm pearl-cream belly,
+        //    delicate golden constellation star-freckles on her back, and soft airbrushed rosy cheek blush!
         function lumiSkinTexture(){
-          var c = document.createElement('canvas'); c.width = 512; c.height = 256; var g = c.getContext('2d');
-          var bg = g.createLinearGradient(0, 0, 0, 256);
-          bg.addColorStop(0.00, '#143b78');
-          bg.addColorStop(0.28, '#1e5ba0');
-          bg.addColorStop(0.54, '#2e8bc4');
-          bg.addColorStop(0.72, '#7ce0ea');
-          bg.addColorStop(0.84, '#cffaf5');
-          bg.addColorStop(1.00, '#e8fffb');
-          g.fillStyle = bg; g.fillRect(0, 0, 512, 256);
-          // Soft scalloped ocean-wave cape border separating sapphire back from creamy belly
-          g.fillStyle = 'rgba(130, 248, 245, 0.34)';
-          for(var sc = 0; sc < 16; sc++){
-            g.beginPath(); g.arc(sc * 32 + 16, 156, 20, 0, Math.PI * 2); g.fill();
+          var c = document.createElement('canvas'); c.width = 512; c.height = 512; var g = c.getContext('2d');
+          // Note: LatheGeometry UV v=1 is TOP (canvas y=0), v=0 is BOTTOM (canvas y=512);
+          // UV u=0.25 is +Z (FRONT face), u=0.75 is -Z (BACK/tail).
+          var bg = g.createLinearGradient(0, 0, 0, 512);
+          bg.addColorStop(0.00, '#3656b8'); // Cozy twilight-periwinkle crown
+          bg.addColorStop(0.26, '#4d76d4'); // Soft royal periwinkle-lavender back
+          bg.addColorStop(0.46, '#6bb2e8'); // Dreamy pastel sky-aqua flanks
+          bg.addColorStop(0.58, '#a8f0ee'); // Soft seafoam mint cheek blend
+          bg.addColorStop(0.68, '#f8f2e0'); // Warm creamy pearl chin & belly
+          bg.addColorStop(1.00, '#fffaf0'); // Plush ivory underbelly
+          g.fillStyle = bg; g.fillRect(0, 0, 512, 512);
+          // Soft gentle scalloped cream-aqua belly seam wave
+          var seamGr = g.createLinearGradient(0, 278, 0, 345);
+          seamGr.addColorStop(0, 'rgba(255,250,236,0)');
+          seamGr.addColorStop(0.52, 'rgba(255,248,232,0.52)');
+          seamGr.addColorStop(1, 'rgba(255,250,238,0.92)');
+          g.fillStyle = seamGr;
+          g.beginPath(); g.moveTo(0, 512);
+          for(var sx = 0; sx <= 512; sx += 8){
+            var sy = 306 + Math.sin(sx * Math.PI * 2 / 512 * 6) * 9;
+            g.lineTo(sx, sy);
           }
-          // Glowing bioluminescent chevron wave ribbons & pearl star-spots along dorsal & flank regions (rich detail from behind!)
-          g.strokeStyle = 'rgba(148, 255, 248, 0.72)'; g.lineWidth = 5; g.lineCap = 'round';
-          for(var w = 0; w < 4; w++){
-            var wx = 44 + w * 118;
-            g.beginPath(); g.moveTo(wx, 72); g.quadraticCurveTo(wx + 24, 52, wx + 48, 72); g.stroke();
-            g.beginPath(); g.moveTo(wx + 12, 108); g.quadraticCurveTo(wx + 32, 92, wx + 52, 108); g.stroke();
+          g.lineTo(512, 512); g.closePath(); g.fill();
+          // Subtle pastel lavender-rose blush glow around her cheeks (u ≈ 0.18 & 0.32 -> x ≈ 92 & 164, y ≈ 290)
+          [94, 162].forEach(function(bx){
+            var bl = g.createRadialGradient(bx, 286, 4, bx, 286, 30);
+            bl.addColorStop(0, 'rgba(255,152,178,0.72)');
+            bl.addColorStop(0.55, 'rgba(255,168,192,0.34)');
+            bl.addColorStop(1, 'rgba(255,168,192,0)');
+            g.fillStyle = bl; g.beginPath(); g.arc(bx, 286, 30, 0, Math.PI * 2); g.fill();
+          });
+          // Delicate golden star-freckles & tiny pearl constellation dots across her twilight-periwinkle back!
+          function drawStar(cxS, cyS, rS, col){
+            var halo = g.createRadialGradient(cxS, cyS, 1, cxS, cyS, rS * 2.4);
+            halo.addColorStop(0, col); halo.addColorStop(0.45, 'rgba(180,248,255,0.35)'); halo.addColorStop(1, 'rgba(180,248,255,0)');
+            g.fillStyle = halo; g.beginPath(); g.arc(cxS, cyS, rS * 2.4, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#fff9d4';
+            g.beginPath();
+            for(var k = 0; k < 8; k++){
+              var a = k * Math.PI / 4, rr = k % 2 ? rS * .35 : rS;
+              if(k === 0) g.moveTo(cxS + Math.cos(a) * rr, cyS + Math.sin(a) * rr);
+              else g.lineTo(cxS + Math.cos(a) * rr, cyS + Math.sin(a) * rr);
+            }
+            g.closePath(); g.fill();
           }
-          // Soft luminous constellation dots with radial halos
-          var spots = [[64,46,9],[128,62,7],[192,42,10],[256,56,11],[320,44,9],[384,60,8],[448,48,9],
-                       [96,94,8],[160,118,7],[224,96,9],[288,116,8],[352,92,9],[416,114,7],[480,96,8],
-                       [48,132,6],[144,138,6],[256,128,8],[368,138,6],[464,132,6]];
-          spots.forEach(function(sp){
-            var gr = g.createRadialGradient(sp[0], sp[1], 1, sp[0], sp[1], sp[2] * 1.9);
-            gr.addColorStop(0, 'rgba(232,255,252,0.95)');
-            gr.addColorStop(0.45, 'rgba(120,248,242,0.58)');
-            gr.addColorStop(1, 'rgba(120,248,242,0)');
-            g.fillStyle = gr; g.beginPath(); g.arc(sp[0], sp[1], sp[2] * 1.9, 0, Math.PI * 2); g.fill();
+          [[384,116,9],[342,148,6],[426,148,6],[360,192,7],[408,192,7],[384,166,6],
+           [298,136,5],[470,136,5],[268,176,5],[500,176,5],[322,226,5],[446,226,5],
+           [128,96,7],[96,124,4],[160,124,4]].forEach(function(st){
+            drawStar(st[0], st[1], st[2], 'rgba(255,244,184,0.88)');
           });
           var t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
         }
-        // Sculpted graceful curved scalloped fin helper (bezier ExtrudeGeometry just like Shelly's paddle!)
+        // Sculpted graceful betta-ribbon fin helper (tapered, swept, delicately curved!)
         function lumiFinGeo(len, wid, sweep){
           var s = new THREE.Shape();
-          s.moveTo(0, -wid * .38);
-          s.bezierCurveTo(len * .35, -wid * .82, len * .82, -wid * .56 - sweep, len, -sweep * .75);
-          s.quadraticCurveTo(len * 1.06, -sweep * .22, len * .88, wid * .18 - sweep * .35);
-          s.quadraticCurveTo(len * .68, wid * .48, len * .38, wid * .44);
-          s.bezierCurveTo(len * .18, wid * .50, len * .05, wid * .38, 0, wid * .34);
+          s.moveTo(0, -wid * .30);
+          s.bezierCurveTo(len * .30, -wid * .72, len * .78, -wid * .46 - sweep, len, -sweep * .82);
+          s.quadraticCurveTo(len * 1.04, -sweep * .22, len * .86, wid * .20 - sweep * .32);
+          s.quadraticCurveTo(len * .62, wid * .46, len * .34, wid * .38);
+          s.bezierCurveTo(len * .16, wid * .40, len * .04, wid * .28, 0, wid * .24);
           s.closePath();
-          var geo = new THREE.ExtrudeGeometry(s, { depth: .028, bevelEnabled: true, bevelSize: .038, bevelThickness: .038, bevelSegments: 3, curveSegments: 14 });
-          geo.translate(0, 0, -.014);
+          var geo = new THREE.ExtrudeGeometry(s, { depth: .022, bevelEnabled: true, bevelSize: .028, bevelThickness: .028, bevelSegments: 3, curveSegments: 16 });
+          geo.translate(0, 0, -.011);
           return geo;
         }
-        // 2. Sculpted organic teardrop-plush body (LatheGeometry with plump cheeks & graceful tapered rear!)
-        var lPts = [], LN = 28;
+        function plushMat(col, opts){
+          return new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: .72, metalness: .04 }, opts || {}));
+        }
+        // 2. Resculpted Nintendo-plush teardrop baby-lanternfish body (chubby cheeks + tapered mermaid tail peduncle, ZERO black outline!)
+        var lPts = [], LN = 30;
         for(var li = 0; li <= LN; li++){
           var lt = li / LN, th = Math.PI - lt * Math.PI;
           var rBase = Math.sin(th);
-          // Slightly fuller rounded belly & plump plush profile
-          var rPlush = Math.pow(Math.max(0, rBase), .82) * (.68 + .05 * Math.sin(lt * Math.PI * 2));
-          lPts.push(new THREE.Vector2(rPlush, Math.cos(th) * .60));
+          // Soft slightly pear-cheeked profile (fuller cuddly lower cheeks, gentle rounded crown)
+          var rPlush = Math.pow(Math.max(0, rBase), .86) * (.62 + .06 * Math.sin(lt * Math.PI * 1.6));
+          lPts.push(new THREE.Vector2(rPlush, Math.cos(th) * .54));
         }
-        var lGeo = new THREE.LatheGeometry(lPts, 36);
+        var lGeo = new THREE.LatheGeometry(lPts, 40);
         var lPos = lGeo.attributes.position;
         for(var lv = 0; lv < lPos.count; lv++){
           var lx = lPos.getX(lv), ly = lPos.getY(lv), lz = lPos.getZ(lv);
-          // Elongate gently front-to-back, widen plump cheeks in front (+Z), and taper smoothly toward tail (-Z)
-          var frontK = Math.max(0, lz / .70), backK = Math.max(0, -lz / .70);
-          var xNew = lx * (.94 + .10 * frontK - .24 * backK * backK);
-          var yNew = ly * (.96 - .16 * backK * backK) + .04 * backK;
-          var zNew = lz * (1.18 + .10 * backK);
+          var frontK = Math.max(0, lz / .66), backK = Math.max(0, -lz / .66);
+          // Wider soft plump cheeks near the lower face, graceful tapering caudal body toward her flowing fantail!
+          var cheekBoost = frontK * Math.max(0, 1 - Math.abs(ly + .06) * 2.2) * .12;
+          var xNew = lx * (.92 + cheekBoost - .34 * backK * backK);
+          var yNew = ly * (.92 - .22 * backK * backK) + .05 * backK;
+          var zNew = lz * (1.24 + .22 * backK);
           lPos.setXYZ(lv, xNew, yNew, zNew);
         }
         lGeo.computeVertexNormals();
-        var lumiBody = mesh(lGeo, new THREE.MeshToonMaterial({ map: lumiSkinTexture(), gradientMap: grad }), 0, .94, 0);
+        var lumiBodyMat = new THREE.MeshStandardMaterial({
+          map: lumiSkinTexture(), roughness: .74, metalness: .04,
+          emissive: '#3e7cc8', emissiveIntensity: .22
+        });
+        var lumiBody = new THREE.Mesh(lGeo, lumiBodyMat);
+        lumiBody.position.set(0, .92, 0); lumiBody.userData.noOutline = true;
         body.add(lumiBody);
-        // Sculpted plump glowing forehead crown & soft translucent iridescent dorsal ribbon crest (gorgeous from behind!)
+
+        // 3. Dainty opalescent lavender-aqua scalloped dorsal ribbon crest & tiny pearl-gold spine jewels!
         var dorsalRibbon = new THREE.Group();
-        var dColA = M('#54e4ee', { transparent: true, opacity: .88 }), dColB = M('#9efcf8', { transparent: true, opacity: .82 });
-        var crestGeo = lumiFinGeo(.34, .22, -.06);
+        var finMatA = plushMat('#86c8f8', { emissive: '#4aa8e8', emissiveIntensity: .32, transparent: true, opacity: .88, roughness: .42 });
+        var finMatB = plushMat('#c4b4fc', { emissive: '#8e7ef0', emissiveIntensity: .28, transparent: true, opacity: .86, roughness: .42 });
+        var crestGeo = lumiFinGeo(.30, .18, -.08);
         [
-          { y: 1.48, z: -.08, sc: 1.05, rx: -.48, mat: dColA },
-          { y: 1.40, z: -.32, sc: .92,  rx: -.68, mat: dColB },
-          { y: 1.26, z: -.54, sc: .78,  rx: -.86, mat: dColA }
+          { y: 1.40, z: -.08, sc: 1.02, rx: -.52, mat: finMatB },
+          { y: 1.32, z: -.30, sc: .88,  rx: -.72, mat: finMatA },
+          { y: 1.18, z: -.50, sc: .74,  rx: -.92, mat: finMatB }
         ].forEach(function(cr){
-          var fm = mesh(crestGeo, cr.mat, 0, cr.y, cr.z);
+          var fm = new THREE.Mesh(crestGeo, cr.mat);
+          fm.position.set(0, cr.y, cr.z);
           fm.rotation.set(cr.rx, Math.PI * .5, Math.PI * .5);
-          fm.scale.setScalar(cr.sc);
-          fm.userData.noOutline = true;
+          fm.scale.setScalar(cr.sc); fm.userData.noOutline = true;
           dorsalRibbon.add(fm);
         });
         body.add(dorsalRibbon);
-        // Glowing raised pearl-starlight jewels along Lumi's back ridge & cheeks (crisp glowing accents from every angle!)
-        var pearlGlowMat = new THREE.MeshBasicMaterial({ color: '#c4fffb' });
-        [[0, 1.44, -.22, .052], [0, 1.32, -.46, .048], [0, 1.14, -.64, .042],
-         [-.34, 1.24, -.36, .044], [.34, 1.24, -.36, .044],
-         [-.44, 1.04, -.26, .040], [.44, 1.04, -.26, .040],
-         [-.26, 1.04, -.58, .038], [.26, 1.04, -.58, .038]].forEach(function(pt){
-          var pOrb = new THREE.Mesh(new THREE.SphereGeometry(pt[3], 10, 8), pearlGlowMat);
-          pOrb.position.set(pt[0], pt[1], pt[2]); pOrb.userData.noOutline = true; body.add(pOrb);
+        // Subtle golden-pearl constellation stars & freckles down her twilight-periwinkle back (magical from behind!)
+        var pearlDotMat = new THREE.MeshBasicMaterial({ color: '#fff4bc' });
+        [[0, 1.38, -.18, .038], [0, 1.28, -.40, .036], [0, 1.12, -.60, .032],
+         [-.26, 1.22, -.34, .030], [.26, 1.22, -.34, .030],
+         [-.34, 1.04, -.46, .026], [.34, 1.04, -.46, .026]].forEach(function(pt){
+          var pOrb = new THREE.Mesh(new THREE.OctahedronGeometry(pt[3], 0), pearlDotMat);
+          pOrb.position.set(pt[0], pt[1], pt[2]); pOrb.rotation.set(.4, .6, .3); pOrb.userData.noOutline = true; body.add(pOrb);
         });
-        // Adorable plush chubby cheeks, tiny cute iridescent ear-fins, sweet gentle smile & big expressive glossy Nintendo eyes!
+
+        // 4. Sculpted swept fairy-ear fins, airbrushed rosy blush cheeks & sweet dainty ':3' smile!
+        var blushTex = null;
+        try {
+          var bc2 = document.createElement('canvas'); bc2.width = bc2.height = 64;
+          var bg2 = bc2.getContext('2d'), bgr = bg2.createRadialGradient(32, 32, 3, 32, 32, 30);
+          bgr.addColorStop(0, 'rgba(255,148,176,0.92)'); bgr.addColorStop(0.55, 'rgba(255,162,188,0.48)'); bgr.addColorStop(1, 'rgba(255,162,188,0)');
+          bg2.fillStyle = bgr; bg2.fillRect(0, 0, 64, 64);
+          blushTex = new THREE.CanvasTexture(bc2);
+        } catch(e){}
         [-1, 1].forEach(function(sd){
-          // Soft rosy coral-pink Nintendo blush flush right under each eye
-          var ck = new THREE.Mesh(
-            new THREE.SphereGeometry(.105, 14, 10),
-            new THREE.MeshBasicMaterial({ color: '#ff8ab6', transparent: true, opacity: .72, depthWrite: false })
+          // Soft airbrushed rosy coral-pink blush right beneath each cheerful eye
+          var blM = new THREE.Mesh(
+            new THREE.PlaneGeometry(.24, .14),
+            new THREE.MeshBasicMaterial({ map: blushTex, color: '#ff8eb4', transparent: true, opacity: .90, depthWrite: false, side: THREE.DoubleSide })
           );
-          ck.position.set(sd * .34, .95, .69);
-          ck.scale.set(1.16, .58, .22); ck.rotation.y = sd * .44; ck.userData.noOutline = true; body.add(ck);
-          // Cute scalloped iridescent ear-fin framing each side of her head
-          var earF = mesh(lumiFinGeo(.28, .18, -.05), M('#5adcf0', { transparent: true, opacity: .88 }), sd * .50, 1.24, .18);
-          earF.scale.x = sd; earF.rotation.set(.15, -sd * .45, sd * .55); earF.userData.noOutline = true; body.add(earF);
-          // Gentle curved eyelash / brow accent framing her big soulful eyes
-          var lash = mesh(new THREE.TorusGeometry(.11, .016, 6, 12, Math.PI * .65), M('#102848'), sd * .27, 1.24, .69);
-          lash.rotation.set(-.18, sd * .32, Math.PI * .18 - sd * .16); lash.userData.noOutline = true; body.add(lash);
+          blM.position.set(sd * .33, .89, .735);
+          blM.rotation.set(.08, sd * .44, -sd * .06); blM.userData.noOutline = true; body.add(blM);
+          // Cute softly swept opalescent ear-fin framing her face gently (swept backward, not sticking straight out!)
+          var earF = new THREE.Mesh(lumiFinGeo(.26, .16, -.08), finMatB);
+          earF.position.set(sd * .46, 1.18, .12);
+          earF.scale.x = sd; earF.rotation.set(.18, -sd * .68, sd * .38); earF.userData.noOutline = true;
+          body.add(earF);
         });
-        // Sweet friendly ':3' cat-spirit smile (warm & super cute!)
+        // Dainty warm indigo ':3' smile sitting crisply on her plump front muzzle!
+        var smileMat = plushMat('#1e3262', { roughness: .42 });
         [-1, 1].forEach(function(sd){
-          var smL = mesh(new THREE.TorusGeometry(.082, .019, 8, 16, Math.PI * .92), M('#143252'), sd * .078, .82, .77);
-          smL.rotation.z = Math.PI * 1.04; smL.rotation.x = -.18; body.add(smL);
+          var smL = new THREE.Mesh(new THREE.TorusGeometry(.068, .017, 8, 16, Math.PI * .90), smileMat);
+          smL.position.set(sd * .064, .81, .795);
+          smL.rotation.z = Math.PI * 1.05; smL.rotation.x = -.14; smL.userData.noOutline = true;
+          body.add(smL);
         });
-        parts.mouth = new THREE.Object3D(); parts.mouth.position.set(0, .77, .78); body.add(parts.mouth);
-        // Large soulful glossy eyes with aqua iris glow & twin sparkling catchlights
-        function lumiEye(x, y, z, r){
+        parts.mouth = new THREE.Object3D(); parts.mouth.position.set(0, .76, .76); body.add(parts.mouth);
+
+        // 5. Bright, cheerful, wide-eyed Nintendo-plush eyes (joyful & expressive like Shelly — never sleepy!)
+        function lumiEye(side, x, y, z, r){
           var e = new THREE.Group(); e.position.set(x, y, z);
-          e.add(mesh(new THREE.SphereGeometry(r, 18, 14), M('#ffffff')));
-          var iris = mesh(new THREE.SphereGeometry(r * .74, 16, 12), M('#102644'), 0, -.01, r * .44); e.add(iris);
-          var aquaArc = new THREE.Mesh(new THREE.SphereGeometry(r * .50, 12, 10), new THREE.MeshBasicMaterial({ color: '#4cf0f5' }));
-          aquaArc.position.set(0, -r * .26, r * .76); aquaArc.scale.set(.95, .48, .45); aquaArc.userData.noOutline = true; e.add(aquaArc);
-          var glint1 = new THREE.Mesh(new THREE.SphereGeometry(r * .24, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-          glint1.position.set(r * .24, r * .28, r * 1.02); glint1.userData.noOutline = true; e.add(glint1);
-          var glint2 = new THREE.Mesh(new THREE.SphereGeometry(r * .12, 8, 6), new THREE.MeshBasicMaterial({ color: '#d8ffff' }));
-          glint2.position.set(-r * .20, -r * .14, r * 1.01); glint2.userData.noOutline = true; e.add(glint2);
+          e.rotation.y = side * .28; // Follows cheek contour naturally (never bug-eyed!)
+          // Bright warm-white sclera gently flattened so it nestles smoothly into the face
+          var scl = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), plushMat('#fffdf8', { roughness: .32 }));
+          scl.scale.set(.94, 1.06, .56); scl.userData.noOutline = true; e.add(scl);
+          // Deep lustrous twilight-sapphire iris with glossy inner pupil & glowing aqua lower crescent!
+          var iris = new THREE.Mesh(new THREE.SphereGeometry(r * .78, 16, 12), plushMat('#1e3882', { emissive: '#1e4ea8', emissiveIntensity: .38, roughness: .16 }));
+          iris.position.set(0, .005, r * .24); iris.scale.set(.94, 1.06, .52); iris.userData.noOutline = true; e.add(iris);
+          var pupil = new THREE.Mesh(new THREE.SphereGeometry(r * .46, 14, 10), new THREE.MeshBasicMaterial({ color: '#0c1638' }));
+          pupil.position.set(0, .018, r * .46); pupil.scale.set(.94, 1.05, .34); pupil.userData.noOutline = true; e.add(pupil);
+          var aquaCres = new THREE.Mesh(new THREE.SphereGeometry(r * .48, 12, 10), new THREE.MeshBasicMaterial({ color: '#82f6ff' }));
+          aquaCres.position.set(0, -r * .28, r * .46); aquaCres.scale.set(.94, .44, .32); aquaCres.userData.noOutline = true; e.add(aquaCres);
+          // Twin sparkling Nintendo starlight catchlights
+          var gl1 = new THREE.Mesh(new THREE.SphereGeometry(r * .25, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+          gl1.position.set(r * .24, r * .28, r * .58); gl1.scale.set(1, 1, .45); gl1.userData.noOutline = true; e.add(gl1);
+          var gl2 = new THREE.Mesh(new THREE.SphereGeometry(r * .12, 8, 6), new THREE.MeshBasicMaterial({ color: '#e6ffff' }));
+          gl2.position.set(-r * .22, -r * .14, r * .56); gl2.scale.set(1, 1, .45); gl2.userData.noOutline = true; e.add(gl2);
+          // High cheerful upper eyelid accent & joyful arched lash (leaves 90% of eye wide, bright & smiling!)
+          var lid = new THREE.Mesh(new THREE.SphereGeometry(r * 1.04, 16, 10, 0, Math.PI * 2, 0, Math.PI * .22), plushMat('#466cc8', { emissive: '#264694', emissiveIntensity: .20 }));
+          lid.scale.set(.96, 1.06, .60); lid.rotation.x = -.36; lid.userData.noOutline = true; e.add(lid);
+          var lash = new THREE.Mesh(new THREE.TorusGeometry(r * .94, .014, 6, 16, Math.PI * .74), smileMat);
+          lash.position.set(0, r * .24, r * .26); lash.rotation.z = Math.PI * .13; lash.scale.set(.96, 1.02, .45); lash.userData.noOutline = true; e.add(lash);
           return e;
         }
-        var eL2 = lumiEye(.26, 1.12, .65, .195), eR2 = lumiEye(-.26, 1.12, .65, .195);
+        var eL2 = lumiEye(1, .23, 1.05, .64, .165), eR2 = lumiEye(-1, -.23, 1.05, .64, .165);
         body.add(eL2, eR2); parts.eyes = [eL2, eR2];
-        parts.hat = new THREE.Group(); parts.hat.position.set(0, 1.48, -.08); parts.hat.userData.size = .42; body.add(parts.hat);
-        // Graceful twin-lobed translucent butterfly/crescent caudal tail fin (ExtrudeGeometry!)
-        var tailP = new THREE.Group(); tailP.position.set(0, .96, -.78); body.add(tailP);
-        var tailLobeGeo = lumiFinGeo(.62, .36, .16);
+        parts.hat = new THREE.Group(); parts.hat.position.set(0, 1.44, -.06); parts.hat.userData.size = .42; body.add(parts.hat);
+
+        // 6. Lush sweeping twin-lobed iridescent betta/mermaid fantail (gorgeous silhouette from behind!)
+        var tailP = new THREE.Group(); tailP.position.set(0, .92, -.74); body.add(tailP);
+        var tailLobeGeo = lumiFinGeo(.82, .46, .22);
         [1, -1].forEach(function(sd){
-          var lobe = mesh(tailLobeGeo, M(sd > 0 ? '#4cd2ec' : '#36a8d6', { transparent: true, opacity: .90 }), 0, sd * .04, -.04);
+          var lobe = new THREE.Mesh(tailLobeGeo, sd > 0 ? finMatA : finMatB);
+          lobe.position.set(0, sd * .04, -.02);
           lobe.rotation.y = Math.PI * .5;
-          lobe.rotation.x = sd * .46;
+          lobe.rotation.x = sd * .44;
           if(sd < 0) lobe.scale.y = -1;
+          lobe.userData.noOutline = true;
           tailP.add(lobe);
-          var tipGlow = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: '#a8fffb', transparent: true, opacity: .80 }));
-          tipGlow.position.set(0, sd * .34, -.52); tipGlow.scale.set(.24, .78, 1.25); tipGlow.userData.noOutline = true; tailP.add(tipGlow);
+          var tipGlow = new THREE.Mesh(new THREE.SphereGeometry(.10, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff3ba', transparent: true, opacity: .85 }));
+          tipGlow.position.set(0, sd * .38, -.68); tipGlow.scale.set(.22, .72, 1.28); tipGlow.userData.noOutline = true; tailP.add(tipGlow);
         });
         parts.tail = tailP; parts.flippers = [];
-        // Sculpted scalloped translucent pectoral paddle-fins (bezier ExtrudeGeometry!)
-        var pecFinGeo = lumiFinGeo(.56, .30, .14);
+
+        // 7. Gracefully swept-back opalescent pectoral ribbon-fins hugging her flanks naturally (NOT stiff 90° sticks!)
+        var pecFinGeo = lumiFinGeo(.48, .26, .16);
         pecFinGeo.rotateX(Math.PI * .5);
         [1, -1].forEach(function(s){
-          var fp = new THREE.Group(); fp.position.set(s * .58, .86, .14); body.add(fp);
-          var fin = mesh(pecFinGeo, M('#54d8f2', { transparent: true, opacity: .90 }), 0, 0, 0);
-          fin.scale.x = s; fin.rotation.y = -s * .32; fin.rotation.z = -s * .14;
+          var fp = new THREE.Group(); fp.position.set(s * .50, .82, .06); body.add(fp);
+          var fin = new THREE.Mesh(pecFinGeo, finMatA);
+          fin.scale.x = s; fin.rotation.y = -s * .72; fin.rotation.z = -s * .28; fin.userData.noOutline = true;
           fp.add(fin);
-          var fTip = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), new THREE.MeshBasicMaterial({ color: '#b4fffb', transparent: true, opacity: .80 }));
-          fTip.position.set(s * .44, -.06, -.10); fTip.scale.set(1.15, .26, .68); fTip.userData.noOutline = true; fp.add(fTip);
+          var fTip = new THREE.Mesh(new THREE.SphereGeometry(.075, 8, 6), new THREE.MeshBasicMaterial({ color: '#e8d8ff', transparent: true, opacity: .78 }));
+          fTip.position.set(s * .30, -.10, -.26); fTip.scale.set(.95, .24, .70); fTip.userData.noOutline = true; fp.add(fTip);
           fp.userData.side = s; parts.flippers.push(fp);
         });
-        // Signature magical golden-aqua starlight lantern lure curving gracefully over Lumi's brow!
+
+        // 8. Jewel-like miniature Golden Star-Lantern Lure curving gracefully over her brow (crisp & warm, never washing out her face!)
         var lureGrp = new THREE.Group(); body.add(lureGrp);
-        var stalk = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, 1.44, .18), new THREE.Vector3(0, 1.96, .32),
-          new THREE.Vector3(0, 1.98, .66), new THREE.Vector3(0, 1.72, .86)
-        ]), 18, .032, 8), M('#54c4dc'));
+        var stalk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 1.38, .12), new THREE.Vector3(0, 1.88, .24),
+          new THREE.Vector3(0, 1.94, .58), new THREE.Vector3(0, 1.72, .80)
+        ]), 20, .026, 8), plushMat('#d8b264', { emissive: '#6e5218', emissiveIntensity: .25, roughness: .35, metalness: .35 }));
         stalk.userData.noOutline = true; lureGrp.add(stalk);
-        // Luminous crystal bubble globe (additive translucent sheen, never dark!) cradling a bright golden 3D star-pearl!
+        // Sculpted miniature burnished-gold filigree lantern bell-cap
+        var capBell = new THREE.Mesh(new THREE.ConeGeometry(.10, .09, 10), plushMat('#e8bc58', { emissive: '#7a5210', emissiveIntensity: .3, roughness: .3, metalness: .4 }));
+        capBell.position.set(0, 1.73, .81); capBell.userData.noOutline = true; lureGrp.add(capBell);
+        // Crisp dainty crystal teardrop glass globe (r = 0.135 — jewel-like, never blocking her face!)
         var lanternDome = new THREE.Mesh(
-          new THREE.SphereGeometry(.22, 18, 14),
-          new THREE.MeshBasicMaterial({ color: '#78fff8', transparent: true, opacity: .34, depthWrite: false, blending: THREE.AdditiveBlending })
+          new THREE.SphereGeometry(.135, 16, 12),
+          new THREE.MeshBasicMaterial({ color: '#fff0be', transparent: true, opacity: .34, depthWrite: false, blending: THREE.AdditiveBlending })
         );
-        lanternDome.position.set(0, 1.62, .88); lanternDome.userData.noOutline = true; lureGrp.add(lanternDome);
-        var domeGlint = new THREE.Mesh(
-          new THREE.SphereGeometry(.052, 10, 8),
-          new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .88, depthWrite: false })
-        );
-        domeGlint.position.set(.07, 1.72, 1.04); domeGlint.userData.noOutline = true; lureGrp.add(domeGlint);
-        var bulb = new THREE.Group(); bulb.position.set(0, 1.62, .88);
-        var starMat = new THREE.MeshBasicMaterial({ color: '#fff7a8' });
-        var starA = new THREE.Mesh(new THREE.OctahedronGeometry(.14, 0), starMat);
-        var starB = new THREE.Mesh(new THREE.OctahedronGeometry(.14, 0), new THREE.MeshBasicMaterial({ color: '#ffe278' }));
+        lanternDome.position.set(0, 1.61, .82); lanternDome.userData.noOutline = true; lureGrp.add(lanternDome);
+        var bulb = new THREE.Group(); bulb.position.set(0, 1.61, .82);
+        var starA = new THREE.Mesh(new THREE.OctahedronGeometry(.095, 0), new THREE.MeshBasicMaterial({ color: '#fff8c4' }));
+        var starB = new THREE.Mesh(new THREE.OctahedronGeometry(.095, 0), new THREE.MeshBasicMaterial({ color: '#ffd562' }));
         starB.rotation.set(Math.PI * .25, Math.PI * .25, Math.PI * .25);
         starA.userData.noOutline = starB.userData.noOutline = true;
         bulb.add(starA, starB); lureGrp.add(bulb);
         var bulbHalo = new THREE.Sprite(new THREE.SpriteMaterial({
           map: R3haloTex || (R3haloTex = reef3dBlobTex(true)),
-          color: '#a8fff5', transparent: true, opacity: .92, depthWrite: false, blending: THREE.AdditiveBlending
+          color: '#ffe89c', transparent: true, opacity: .82, depthWrite: false, blending: THREE.AdditiveBlending
         }));
-        bulbHalo.position.copy(bulb.position); bulbHalo.scale.setScalar(1.75); bulbHalo.userData.noOutline = true; lureGrp.add(bulbHalo);
-        var glow = new THREE.PointLight('#98fff2', 2.1, 11, 1.7); glow.position.copy(bulb.position); lureGrp.add(glow);
+        bulbHalo.position.copy(bulb.position); bulbHalo.scale.setScalar(1.15); bulbHalo.userData.noOutline = true; lureGrp.add(bulbHalo);
+        // Cozy warm fairy-lantern PointLight offset gently forward/above so it lights the world softly without blowing out Lumi's face!
+        var glow = new THREE.PointLight('#ffe4a0', .88, 10, 1.8); glow.position.set(0, 1.86, 1.05); lureGrp.add(glow);
         parts.lure = lureGrp; parts.bulb = bulb; parts.glow = glow; parts.bulbHalo = bulbHalo;
       }
       g.userData.body = body; g.userData.parts = parts; return g;
@@ -32441,8 +32518,8 @@ var ReefCraftedWorld = (function(){
     var who = S.profile && S.profile.id;
     var visitKey = (who || 'guest') + ':' + (region ? region.id : 'cove');
     if(R3.flownFor !== visitKey && !reefCalm()){
-      view.flyIn = { t0: null, hold: 380, dur: 2200, rid: region ? region.id : 'cove', visitKey: visitKey };
-    }   // cinematic bird's-eye whole-map zoom-in on every region entry (latches R3.flownFor on completion in life.js)
+      view.flyIn = { t0: null, hold: 680, dur: 3600, rid: region ? region.id : 'cove', visitKey: visitKey };
+    }   // Mario-Party 3-stage cinematic bird's-eye whole-map zoom-in on every region entry (latches R3.flownFor on completion in life.js)
     reef3dPartyBuild(view);
     reef3dStylePearl(view);
     reef3dQApply(view);
@@ -32625,151 +32702,171 @@ var ReefCraftedWorld = (function(){
       bGrp.position.set(cx, 0, cz);
       var bRad = Math.max(rx, rz) + 8.4;
       var bLen = Math.max(rx, rz) * 1.85 + 11.0;
-      // Procedural hand-blown wavy sea-glass distortion & caustic streak texture + condensation bubbles!
+      // Procedural hand-blown curved sea-glass optical refraction & meniscus texture (luminous aqua glass curves & sparkling air-bubbles — zero grey bars!)
       var blownGlassTex = null, corkTex = null;
       try {
         var gc = document.createElement('canvas'); gc.width = 256; gc.height = 256;
         var gg = gc.getContext('2d');
         var gBg = gg.createLinearGradient(0, 0, 0, 256);
-        gBg.addColorStop(0.0, 'rgba(130, 246, 236, 0.28)');
-        gBg.addColorStop(0.32, 'rgba(218, 255, 252, 0.56)');
-        gBg.addColorStop(0.55, 'rgba(92, 224, 218, 0.24)');
-        gBg.addColorStop(0.82, 'rgba(186, 255, 248, 0.44)');
-        gBg.addColorStop(1.0, 'rgba(72, 198, 196, 0.34)');
+        gBg.addColorStop(0.00, 'rgba(130,248,236,0.22)');
+        gBg.addColorStop(0.28, 'rgba(220,255,252,0.10)');
+        gBg.addColorStop(0.55, 'rgba(84,224,218,0.08)');
+        gBg.addColorStop(0.84, 'rgba(42,188,186,0.24)');
+        gBg.addColorStop(1.00, 'rgba(26,158,162,0.42)');
         gg.fillStyle = gBg; gg.fillRect(0, 0, 256, 256);
-        // Wavy optical hand-blown glass distortion bands & specular refraction streaks
-        for(var wi2 = 0; wi2 < 16; wi2++){
-          var wy2 = wi2 * 16 + 6;
-          gg.strokeStyle = wi2 % 3 === 0 ? 'rgba(255,255,255,0.52)' : (wi2 % 2 ? 'rgba(120,248,238,0.34)' : 'rgba(22,126,138,0.22)');
-          gg.lineWidth = wi2 % 3 === 0 ? 4.5 : 3.0;
+        // Gentle hand-blown optical wave streaks running along the glass curvature
+        for(var wi2 = 0; wi2 < 10; wi2++){
+          var wy2 = (wi2 + .4) * (256 / 10);
+          gg.strokeStyle = wi2 % 3 === 0 ? 'rgba(255,255,255,0.58)' : 'rgba(142,252,244,0.30)';
+          gg.lineWidth = wi2 % 3 === 0 ? 3.2 : 2.0;
           gg.beginPath();
           for(var wx2 = 0; wx2 <= 256; wx2 += 16){
-            var yW = wy2 + Math.sin(wx2 * Math.PI * 2 / 256 * 2 + wi2 * .9) * 7.5 + Math.cos(wx2 * Math.PI * 2 / 256 * 3 - wi2) * 3.5;
+            var yW = wy2 + Math.sin(wx2 * Math.PI * 2 / 256 * 2 + wi2 * .9) * 6.5 + Math.cos(wx2 * Math.PI * 2 / 256 * 3 - wi2) * 2.8;
             if(wx2 === 0) gg.moveTo(wx2, yW); else gg.lineTo(wx2, yW);
           }
           gg.stroke();
         }
-        // Subtle shimmering trapped air bubbles & coastal sea-spray droplets in the hand-blown glass
-        for(var sb = 0; sb < 38; sb++){
-          var sbx = (sb * 73 + 19) % 244 + 6, sby = (sb * 47 + 31) % 244 + 6, sbr = 2.2 + (sb % 4) * 1.4;
-          gg.strokeStyle = 'rgba(255,255,255,0.62)'; gg.lineWidth = 1.4;
+        // Crisp crystalline trapped air-bubbles inside the hand-blown sea-glass
+        for(var sb = 0; sb < 46; sb++){
+          var sbx = (sb * 73 + 19) % 244 + 6, sby = (sb * 47 + 31) % 244 + 6, sbr = 1.8 + (sb % 4) * 1.3;
+          gg.strokeStyle = 'rgba(255,255,255,0.68)'; gg.lineWidth = 1.3;
           gg.beginPath(); gg.arc(sbx, sby, sbr, 0, Math.PI * 2); gg.stroke();
-          gg.fillStyle = 'rgba(255,255,255,0.75)'; gg.beginPath(); gg.arc(sbx - sbr * .35, sby - sbr * .35, sbr * .32, 0, Math.PI * 2); gg.fill();
+          gg.fillStyle = 'rgba(255,255,255,0.85)'; gg.beginPath(); gg.arc(sbx - sbr * .35, sby - sbr * .35, sbr * .34, 0, Math.PI * 2); gg.fill();
         }
         blownGlassTex = new THREE.CanvasTexture(gc);
         blownGlassTex.wrapS = THREE.RepeatWrapping; blownGlassTex.wrapT = THREE.RepeatWrapping;
         blownGlassTex.repeat.set(3, 2);
 
-        // Fine organic warm honey-tan cork grain (subtle 1-3px pores & soft horizontal rings — zero blocky dark tiles!)
+        // Warm sunlit golden-honey natural cork grain (rich organic pores & sunlit cork rings — never dark muddy brown!)
         var cc2 = document.createElement('canvas'); cc2.width = 256; cc2.height = 128;
         var cg2 = cc2.getContext('2d');
         var cGr = cg2.createLinearGradient(0, 0, 256, 0);
-        cGr.addColorStop(0, '#d89f60'); cGr.addColorStop(.5, '#e6b274'); cGr.addColorStop(1, '#cf9354');
+        cGr.addColorStop(0, '#e6b272'); cGr.addColorStop(.5, '#f2c588'); cGr.addColorStop(1, '#dda564');
         cg2.fillStyle = cGr; cg2.fillRect(0, 0, 256, 128);
         for(var cl2 = 0; cl2 < 24; cl2++){
-          cg2.fillStyle = cl2 % 2 ? 'rgba(255,232,192,0.22)' : 'rgba(148,94,42,0.16)';
+          cg2.fillStyle = cl2 % 2 ? 'rgba(255,240,208,0.28)' : 'rgba(166,106,46,0.18)';
           cg2.fillRect(0, cl2 * 5.5, 256, 2);
         }
-        for(var cp = 0; cp < 720; cp++){
+        for(var cp = 0; cp < 780; cp++){
           var cpx = (cp * 59 + 11) % 256, cpy = (cp * 37 + 7) % 128, cpw = 1.4 + (cp % 3) * 1.1, cph = 1 + (cp % 2) * 1.1;
-          cg2.fillStyle = cp % 3 === 0 ? 'rgba(112,68,28,0.28)' : (cp % 3 === 1 ? 'rgba(252,222,174,0.34)' : 'rgba(154,102,48,0.24)');
+          cg2.fillStyle = cp % 3 === 0 ? 'rgba(128,76,30,0.32)' : (cp % 3 === 1 ? 'rgba(255,234,192,0.38)' : 'rgba(176,118,58,0.26)');
           cg2.fillRect(cpx, cpy, cpw, cph);
         }
         corkTex = new THREE.CanvasTexture(cc2); corkTex.wrapS = THREE.RepeatWrapping; corkTex.wrapT = THREE.RepeatWrapping;
         corkTex.repeat.set(2, 2);
       } catch(e){}
       var glassMat = new THREE.MeshPhongMaterial({
-        color: night ? '#3cb2be' : '#7ef4e8',
+        color: night ? '#3ab8c8' : '#7ef4ea',
         map: blownGlassTex,
-        emissive: night ? '#124a58' : '#1b7a80',
-        emissiveIntensity: night ? .30 : .16,
-        specular: '#ffffff', shininess: 260,
-        transparent: true, opacity: night ? .32 : .28,
+        emissive: night ? '#14586a' : '#248c8e',
+        emissiveIntensity: night ? .30 : .18,
+        specular: '#ffffff', shininess: 280,
+        transparent: true, opacity: night ? .30 : .26,
         side: THREE.DoubleSide, depthWrite: false
       });
       var ribMat = new THREE.MeshPhongMaterial({
-        color: night ? '#9cf8fc' : '#e6fffc',
-        specular: '#ffffff', shininess: 260,
-        transparent: true, opacity: night ? .52 : .44,
+        color: night ? '#8cf8fc' : '#ccfff9',
+        emissive: night ? '#1e6e7c' : '#329e9a',
+        emissiveIntensity: .26,
+        specular: '#ffffff', shininess: 280,
+        transparent: true, opacity: night ? .56 : .52,
         depthWrite: false
       });
-      // Main curved horizontal hand-blown glass barrel arching overhead like a giant terrarium bottle
-      var barrel = new THREE.Mesh(new THREE.CylinderGeometry(bRad, bRad, bLen, 36, 4, true, -Math.PI * .14, Math.PI * 1.28), glassMat);
+      // Main curved horizontal hand-blown sea-glass barrel arching gracefully over the entire beach cove!
+      var barrel = new THREE.Mesh(new THREE.CylinderGeometry(bRad, bRad, bLen, 40, 4, true, -Math.PI * .16, Math.PI * 1.32), glassMat);
       barrel.rotation.z = Math.PI * .5;
-      barrel.position.y = 1.4;
+      barrel.position.y = 1.6;
       barrel.renderOrder = 6;
       bGrp.add(barrel);
-      // Prominent glossy curved optical glass sheen arches & thick seam rings framing the curved bottle ceiling!
+      // Thick emerald sea-glass meniscus base edges curving visibly out of the waterline on both sides!
+      [-1, 1].forEach(function(sideM){
+        var baseMen = new THREE.Mesh(new THREE.CylinderGeometry(.68, .85, bLen * .96, 12), ribMat);
+        baseMen.rotation.z = Math.PI * .5;
+        baseMen.position.set(0, .25, sideM * (bRad - .3));
+        baseMen.renderOrder = 7;
+        bGrp.add(baseMen);
+      });
+      // Luminous curved sea-glass arch hoops catching the sky highlight overhead
       for(var ri = -2; ri <= 2; ri++){
-        var hoop = new THREE.Mesh(new THREE.TorusGeometry(bRad - .14, ri === 2 ? .52 : .34, 8, 40, Math.PI * 1.20), ribMat);
+        var hoop = new THREE.Mesh(new THREE.TorusGeometry(bRad - .14, ri === 2 ? .58 : .32, 8, 40, Math.PI * 1.24), ribMat);
         hoop.rotation.y = Math.PI * .5;
-        hoop.rotation.z = -Math.PI * .10;
-        hoop.position.set(ri * (bLen * .20), 1.4, 0);
+        hoop.rotation.z = -Math.PI * .12;
+        hoop.position.set(ri * (bLen * .20), 1.6, 0);
         hoop.renderOrder = 7;
         bGrp.add(hoop);
       }
-      // Dramatic sunlit glossy skylight reflection streak running along the upper curved bottle ceiling
+      // Dramatic sunlit glossy glass specular skylight ribbons running along the curved bottle ceiling!
       var streakMat = new THREE.MeshBasicMaterial({
-        color: night ? '#8cf6ff' : '#ffffff', transparent: true, opacity: night ? .20 : .26,
+        color: night ? '#9cf8ff' : '#ffffff', transparent: true, opacity: night ? .22 : .32,
         depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
       });
-      [-.32, .38].forEach(function(angS, si){
-        var st = new THREE.Mesh(new THREE.PlaneGeometry(bLen * .96, si ? 2.6 : 4.2), streakMat);
-        st.position.set(0, 1.4 + Math.cos(angS) * (bRad - .4), Math.sin(angS) * (bRad - .4));
+      [-.42, .34].forEach(function(angS, si){
+        var st = new THREE.Mesh(new THREE.PlaneGeometry(bLen * .96, si ? 2.8 : 4.6), streakMat);
+        st.position.set(0, 1.6 + Math.cos(angS) * (bRad - .38), Math.sin(angS) * (bRad - .38));
         st.rotation.x = Math.PI * .5 - angS;
         st.renderOrder = 7;
         bGrp.add(st);
       });
-      // Tapered sea-glass bottle shoulder, sleek elevated bottleneck, rolled emerald glass lip, coiled rope collar & warm honey-cork stopper!
-      // Framed cleanly in the upper-right sky so the complete bottle silhouette (shoulder -> neck -> lip -> cork) reads unmistakably without blocking the horizon!
-      var neckX = bLen * .5, neckY = 6.4, neckR = bRad * .165;
-      var shoulder = new THREE.Mesh(new THREE.CylinderGeometry(neckR, bRad, 11.5, 32, 2, true), glassMat);
+      // Sculpted iconic sea-glass bottle shoulder, sleek cylindrical neck, double-rolled emerald lip, braided hemp rope + wax-sealed parchment tag & warm sunlit honey-gold cork stopper!
+      var neckX = bLen * .5, neckY = 8.4, neckR = bRad * .135;
+      var shoulder = new THREE.Mesh(new THREE.CylinderGeometry(neckR, bRad, 13.5, 36, 2, true), glassMat);
       shoulder.rotation.z = -Math.PI * .5;
-      shoulder.position.set(neckX + 5.6, neckY * .62, 0);
+      shoulder.position.set(neckX + 6.4, neckY * .62, 0);
       shoulder.renderOrder = 6;
       bGrp.add(shoulder);
-      var neck = new THREE.Mesh(new THREE.CylinderGeometry(neckR * .96, neckR, 8.6, 28, 2, true), glassMat);
+      var neck = new THREE.Mesh(new THREE.CylinderGeometry(neckR * .97, neckR, 8.8, 30, 2, true), glassMat);
       neck.rotation.z = -Math.PI * .5;
-      neck.position.set(neckX + 15.2, neckY, 0);
+      neck.position.set(neckX + 16.8, neckY, 0);
       neck.renderOrder = 6;
       bGrp.add(neck);
-      // Heavy double-rolled bottle mouth glass collar lip (immediately recognizable glass bottle rim!)
+      // Double-rolled gleaming emerald-aqua bottle mouth collar lip (unmistakable glass bottle rim!)
       var lip = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.12, .52, 12, 32), ribMat);
       lip.rotation.y = Math.PI * .5;
-      lip.position.set(neckX + 19.4, neckY, 0);
+      lip.position.set(neckX + 21.0, neckY, 0);
       lip.renderOrder = 8;
       bGrp.add(lip);
-      // Coiled nautical hemp rope tied around the bottleneck!
-      for(var rk = 0; rk < 3; rk++){
-        var ropeRing = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.08, .28, 8, 28), mkMat('#e6c484', { roughness: .85 }));
+      var lip2 = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.04, .32, 10, 28), ribMat);
+      lip2.rotation.y = Math.PI * .5;
+      lip2.position.set(neckX + 19.8, neckY, 0);
+      lip2.renderOrder = 8;
+      bGrp.add(lip2);
+      // Braided golden nautical hemp rope coiled snugly around the bottleneck + cute hanging parchment bottle tag!
+      for(var rk = 0; rk < 4; rk++){
+        var ropeRing = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.06, .28, 8, 28), new THREE.MeshBasicMaterial({ color: rk % 2 ? '#efd090' : '#dcb46c' }));
         ropeRing.rotation.y = Math.PI * .5;
-        ropeRing.position.set(neckX + 14.8 + rk * .62, neckY, 0);
+        ropeRing.position.set(neckX + 15.6 + rk * .56, neckY, 0);
         bGrp.add(ropeRing);
       }
-      // Warm sunlit honey-tan tapered cork stopper protruding cleanly from the glass bottle mouth!
-      var corkMat = new THREE.MeshStandardMaterial({
-        color: '#e2a866', map: corkTex,
-        emissive: night ? '#3c2410' : '#70441a', emissiveIntensity: night ? .26 : .30,
-        roughness: .84, metalness: .02
+      var tagParch = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.1, .12), new THREE.MeshBasicMaterial({ color: '#fff5d8' }));
+      tagParch.position.set(neckX + 16.6, neckY - neckR - 1.5, 1.1);
+      tagParch.rotation.set(.15, -.35, .18);
+      bGrp.add(tagParch);
+      var waxSeal = new THREE.Mesh(new THREE.CylinderGeometry(.30, .30, .16, 12), new THREE.MeshBasicMaterial({ color: '#e2524a' }));
+      waxSeal.rotation.x = Math.PI * .5;
+      waxSeal.position.set(neckX + 16.6, neckY - neckR - 1.1, 1.18);
+      bGrp.add(waxSeal);
+      // Warm sunlit golden-honey tapered natural cork stopper protruding cleanly from the glass bottle mouth!
+      var corkMat = new THREE.MeshBasicMaterial({
+        color: night ? '#b8844c' : '#f4c88c', map: corkTex
       });
-      var cork = new THREE.Mesh(new THREE.CylinderGeometry(neckR * 1.14, neckR * .86, 6.4, 24), corkMat);
+      var cork = new THREE.Mesh(new THREE.CylinderGeometry(neckR * 1.16, neckR * .86, 6.8, 28), corkMat);
       cork.rotation.z = -Math.PI * .5;
-      cork.position.set(neckX + 21.4, neckY, 0);
+      cork.position.set(neckX + 23.0, neckY, 0);
       bGrp.add(cork);
-      // Rounded cork crown cap protruding past the rolled glass lip so the cork silhouette pops cleanly against the sky!
-      var corkCap = new THREE.Mesh(new THREE.SphereGeometry(neckR * 1.12, 20, 12, 0, Math.PI * 2, 0, Math.PI * .5), corkMat);
+      // Chamfered warm-gold cork crown cap protruding past the rolled glass lip so the cork pops cleanly against the sky!
+      var corkCap = new THREE.Mesh(new THREE.SphereGeometry(neckR * 1.15, 22, 12, 0, Math.PI * 2, 0, Math.PI * .5), corkMat);
       corkCap.rotation.z = -Math.PI * .5;
-      corkCap.scale.set(1, .34, 1);
-      corkCap.position.set(neckX + 24.5, neckY, 0);
+      corkCap.scale.set(1, .36, 1);
+      corkCap.position.set(neckX + 26.2, neckY, 0);
       bGrp.add(corkCap);
       // Thick rounded glass punt base at the opposite end
-      var baseDome = new THREE.Mesh(new THREE.SphereGeometry(bRad, 24, 14, 0, Math.PI * 2, 0, Math.PI * .45), glassMat);
+      var baseDome = new THREE.Mesh(new THREE.SphereGeometry(bRad, 28, 14, 0, Math.PI * 2, 0, Math.PI * .45), glassMat);
       baseDome.rotation.z = Math.PI * .5;
       baseDome.scale.set(1, .35, 1);
-      baseDome.position.set(-neckX, 1.4, 0);
+      baseDome.position.set(-neckX, 1.6, 0);
       bGrp.add(baseDome);
-      // Angle the bottle in a clean 3/4 diagonal so the tapered shoulder, glass neck, lip & honey cork frame crisply in the open upper-right sky!
-      bGrp.rotation.y = 0.44;
+      // Frame cleanly in upper-right open sky at 3/4 diagonal so shoulder, glass lip, rope tag & bright honey cork read unmistakably!
+      bGrp.rotation.y = 0.52;
       bGrp.userData.glassTex = blownGlassTex;
       bGrp.traverse(function(o){ o.raycast = function(){}; });
       lw.root.add(bGrp);
@@ -33089,6 +33186,237 @@ var ReefCraftedWorld = (function(){
           lw.root.add(tHalo); lw.lanterns.push(tHalo);
         }
       }
+    }
+
+    // 9. SOCIOLOGICALLY & GEOGRAPHICALLY GROUNDED REGION OUTSKIRTS & COASTLINES (bright sunlit Nintendo pastel palette,
+    //    proper architectural coastal shelves & terraced hillsides — ZERO dark muddy walls or buried roofs!)
+    if(rid !== 'cove'){
+      var outGrp = new THREE.Group();
+      outGrp.name = 'RegionOutskirts-' + rid;
+      var oRnd = reefRand(911 + rid.charCodeAt(0) * 41);
+      var R_base = Math.max(rx, rz, rid === 'light' ? 25 : 18);
+      var mMatCache = {};
+      function oMat(col){
+        if(!mMatCache[col]){
+          // Balanced Nintendo coastal sunlit shading: rich saturation & soft sky-fill without chalky white blowout!
+          mMatCache[col] = new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: night ? .20 : .16 });
+        }
+        return mMatCache[col];
+      }
+      // Sculpted organic rounded coastal mountain headland (smooth Ghibli / Mario Sunshine rolling bluffs — never sharp cones or dark walls!)
+      function addRidge(x, z, rBot, h, colRock, colGrass){
+        var base = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * .52), oMat(colRock));
+        base.scale.set(rBot * 1.18, h * .88, rBot * .92);
+        base.position.set(x, -.95, z);
+        base.rotation.y = oRnd() * Math.PI * 2;
+        outGrp.add(base);
+        if(colGrass){
+          var top = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 9, 0, Math.PI * 2, 0, Math.PI * .46), oMat(colGrass));
+          top.scale.set(rBot * .98, h * .66, rBot * .78);
+          top.position.set(x, -.95 + h * .34, z);
+          top.rotation.y = base.rotation.y + .4;
+          outGrp.add(top);
+        }
+      }
+      function addCottage(x, y, z, yaw, wallCol, roofCol, sc){
+        var k = sc || 1, cG = new THREE.Group();
+        cG.position.set(x, y, z); cG.rotation.y = yaw;
+        var bdy = new THREE.Mesh(new THREE.BoxGeometry(2.8 * k, 2.2 * k, 2.3 * k), oMat(wallCol));
+        bdy.position.y = 1.1 * k; cG.add(bdy);
+        var rf = new THREE.Mesh(new THREE.ConeGeometry(2.3 * k, 1.35 * k, 4), oMat(roofCol));
+        rf.position.y = 2.86 * k; rf.rotation.y = Math.PI * .25; cG.add(rf);
+        var winM = new THREE.MeshBasicMaterial({ color: night ? '#ffd478' : '#fff0be' });
+        [-.66, .66].forEach(function(wx){
+          var w = new THREE.Mesh(new THREE.PlaneGeometry(.50 * k, .62 * k), winM);
+          w.position.set(wx * k, 1.25 * k, 1.17 * k); cG.add(w);
+        });
+        outGrp.add(cG);
+      }
+      function addCypress(x, y, z, h, col){
+        var tr = new THREE.Mesh(new THREE.CylinderGeometry(.18, .26, h * .34, 6), oMat(night ? '#4a3626' : '#805a3a'));
+        tr.position.set(x, y + h * .17, z); outGrp.add(tr);
+        var cn = new THREE.Mesh(new THREE.ConeGeometry(h * .28, h * .82, 7), oMat(col || (night ? '#265c4a' : '#4ca462')));
+        cn.position.set(x, y + h * .62, z); outGrp.add(cn);
+      }
+      function addStoneArchBridge(x0, z0, x1, z1, yDeck, arches, width){
+        var dxB = x1 - x0, dzB = z1 - z0, lenB = Math.hypot(dxB, dzB), angB = Math.atan2(dxB, dzB);
+        var br = new THREE.Group(); br.position.set((x0 + x1) * .5, yDeck, (z0 + z1) * .5); br.rotation.y = angB;
+        br.add(new THREE.Mesh(new THREE.BoxGeometry(width, .65, lenB), oMat(night ? '#7a7874' : '#ded0b6')));
+        [-width * .46, width * .46].forEach(function(px){
+          var wall = new THREE.Mesh(new THREE.BoxGeometry(.35, .85, lenB), oMat(night ? '#686664' : '#efe4ce'));
+          wall.position.set(px, .68, 0); br.add(wall);
+        });
+        for(var pi = 0; pi <= arches; pi++){
+          var pz = -lenB * .5 + (pi / arches) * lenB;
+          var pier = new THREE.Mesh(new THREE.BoxGeometry(width * 1.06, 5.4, 1.25), oMat(night ? '#5a5c62' : '#c0b298'));
+          pier.position.set(0, -2.7, pz); br.add(pier);
+        }
+        outGrp.add(br);
+      }
+
+      if(rid === 'town'){
+        // HARBOR TOWN: Bright sunlit Mediterranean terraced hillside & coastal mountains rising gracefully behind the town,
+        // with full pastel hillside cottages perched cleanly on sunlit limestone terraces + sheltered harbor breakwaters!
+        var mtStone = night ? '#3c526e' : '#c4baa4', mtGreen = night ? '#245850' : '#6cc078', mtFar = night ? '#2c4666' : '#84c6aa';
+        var houseCols = night ? ['#8a8480', '#7e909e', '#9c8276', '#849488'] : ['#fff6e2', '#ffe2cc', '#dcf4f0', '#ffecbe'];
+        var roofCols  = night ? ['#7c443c', '#48627e', '#8c5242'] : ['#e46652', '#447ea0', '#eb8056'];
+        for(var mh = 0; mh < 11; mh++){
+          var ma = -Math.PI * 1.08 + (mh / 10) * (Math.PI * 1.16);
+          var dist1 = R_base + 30 + (mh % 2) * 5;
+          var h1 = 10 + Math.sin((mh / 10) * Math.PI) * 11 + (mh % 3) * 2;
+          var hx = cx + Math.cos(ma) * dist1, hz = cz + Math.sin(ma) * dist1;
+          addRidge(hx, hz, 14 + (mh % 2) * 2.5, h1, mtStone, mtGreen);
+          if(mh % 2 === 0){
+            var dist2 = dist1 + 20;
+            addRidge(cx + Math.cos(ma) * dist2, cz + Math.sin(ma) * dist2, 20, h1 * 1.45, night ? '#2c425e' : '#96c2be', mtFar);
+          }
+          // Terraced hillside neighborhood cottages sitting cleanly ABOVE sunlit retaining walls!
+          var faceYaw = Math.atan2(cx - hx, cz - hz);
+          for(var ti = 0; ti < 2; ti++){
+            var tr = dist1 - 11.5 + ti * 5.2, ta = ma + (ti ? .08 : -.06);
+            var tx = cx + Math.cos(ta) * tr, tz = cz + Math.sin(ta) * tr;
+            var ty = 1.8 + ti * 3.8;
+            var ledge = new THREE.Mesh(new THREE.BoxGeometry(6.8, ty + 1.8, 5.2), oMat(night ? '#5a606c' : '#d6cab2'));
+            ledge.position.set(tx, ty * .5 - .8, tz); ledge.rotation.y = faceYaw; outGrp.add(ledge);
+            addCottage(tx, ty, tz, faceYaw, houseCols[(mh + ti) % houseCols.length], roofCols[(mh + ti) % roofCols.length], 1.25 + ti * .14);
+            addCypress(tx + Math.cos(ta + .22) * 3.4, ty, tz + Math.sin(ta + .22) * 3.4, 4.2 + ti * .8);
+          }
+        }
+        // Sheltered bay stone seawall breakwaters guarding the seaward harbor entrance (+Z)
+        [-1, 1].forEach(function(side){
+          var ba = side > 0 ? 0.56 : Math.PI - 0.56;
+          var bx0 = cx + Math.cos(ba) * (R_base + 14), bz0 = cz + Math.sin(ba) * (R_base + 14);
+          var bx1 = cx + side * 8.5, bz1 = cz + R_base + 24;
+          addStoneArchBridge(bx0, bz0, bx1, bz1, .85, 3, 2.6);
+          var bcn = new THREE.Mesh(new THREE.CylinderGeometry(.55, .75, 4.2, 10), oMat(side > 0 ? '#e05848' : '#f6f0e2'));
+          bcn.position.set(bx1, 2.8, bz1); outGrp.add(bcn);
+          var lamp = new THREE.Mesh(new THREE.SphereGeometry(.42, 10, 8), new THREE.MeshBasicMaterial({ color: side > 0 ? '#ff9a76' : '#96fff6' }));
+          lamp.position.set(bx1, 5.1, bz1); outGrp.add(lamp);
+        });
+      } else if(rid === 'light'){
+        // THE LIGHTHOUSE: Sunlit coastal cliff headland connected by a 4-arch stone causeway + Keeper's coastal cottage!
+        var clStone = night ? '#3c4c64' : '#b8ae9c', clGrass = night ? '#265c52' : '#68be72';
+        for(var lhI = 0; lhI < 9; lhI++){
+          var la = -Math.PI * 1.05 + (lhI / 8) * (Math.PI * 0.92);
+          var lr = R_base + 26 + (lhI % 2) * 6;
+          var lhH = 10 + Math.sin((lhI / 8) * Math.PI) * 11;
+          var lhx = cx + Math.cos(la) * lr, lhz = cz + Math.sin(la) * lr;
+          addRidge(lhx, lhz, 15 + (lhI % 2) * 3, lhH, clStone, clGrass);
+          if(lhI % 2 === 1) addCypress(lhx * .92 + cx * .08, lhH * .65, lhz * .92 + cz * .08, 4.8);
+        }
+        var cwAng = -Math.PI * 0.62;
+        addStoneArchBridge(
+          cx + Math.cos(cwAng) * (R_base + 1.2), cz + Math.sin(cwAng) * (R_base + 1.2),
+          cx + Math.cos(cwAng) * (R_base + 24.0), cz + Math.sin(cwAng) * (R_base + 24.0),
+          1.35, 4, 3.6
+        );
+        var kx = cx + Math.cos(cwAng) * (R_base + 26.0), kz = cz + Math.sin(cwAng) * (R_base + 26.0);
+        var kTerr = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 11.2, 6.2, 12), oMat(clStone));
+        kTerr.position.set(kx, 2.2, kz); outGrp.add(kTerr);
+        var kTop = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.6, .6, 12), oMat(clGrass));
+        kTop.position.set(kx, 5.5, kz); outGrp.add(kTop);
+        addCottage(kx, 5.8, kz, Math.atan2(cx - kx, cz - kz), night ? '#948e84' : '#fff6e4', '#dc5448', 1.6);
+        addCypress(kx - 4.4, 5.8, kz + 1.8, 5.0);
+        addCypress(kx + 4.4, 5.8, kz - 1.4, 4.6);
+        [0.42, 0.85, 2.35].forEach(function(sa, si){
+          addRidge(cx + Math.cos(sa) * (R_base + 38 + si * 6), cz + Math.sin(sa) * (R_base + 38 + si * 6), 11 + si * 2, 7 + si * 2, clStone, clGrass);
+        });
+      } else if(rid === 'patterns'){
+        // PATTERN PIER: Real sunlit golden coastal beachfront & weathered timber promenade lined with warm pastel seaside shops
+        // and rolling emerald coastal hills rising smoothly behind the town!
+        var pSand = night ? '#5e5a4e' : '#d8be88', pBoard = night ? '#5e4632' : '#ad7a48', pHill = night ? '#205246' : '#56a662', pCliff = night ? '#324256' : '#a49c88';
+        for(var sh = 0; sh < 7; sh++){
+          var saP = -Math.PI * 0.90 + (sh / 6) * (Math.PI * 0.80);
+          var srP = R_base + 23;
+          var sxP = cx + Math.cos(saP) * srP, szP = cz + Math.sin(saP) * srP;
+          var faceP = Math.atan2(cx - sxP, cz - szP);
+          // Warm low coastal beach embankment & dark-teak boardwalk promenade deck
+          var shelf = new THREE.Mesh(new THREE.BoxGeometry(14.5, 1.8, 10.5), oMat(pSand));
+          shelf.position.set(sxP, -.45, szP); shelf.rotation.y = faceP; outGrp.add(shelf);
+          var deckB = new THREE.Mesh(new THREE.BoxGeometry(14.2, .38, 6.8), oMat(pBoard));
+          deckB.position.set(sxP, .62, szP); deckB.rotation.y = faceP; outGrp.add(deckB);
+          // Cozy pastel seaside boardwalk shops standing cleanly on the timber promenade!
+          var shopC = ['#f4e4c4', '#f2cbb8', '#c6e6e0', '#f0d8a8'][sh % 4];
+          var awnC  = ['#d85050', '#26a89c', '#de8c48', '#3c8ec4'][sh % 4];
+          addCottage(sxP, .82, szP, faceP, shopC, awnC, 1.38);
+          addCypress(sxP + Math.cos(saP + .12) * 4.4, .82, szP + Math.sin(saP + .12) * 4.4, 4.4);
+          // Rolling Ghibli-green coastal bluffs rising softly behind the promenade!
+          addRidge(cx + Math.cos(saP) * (srP + 20), cz + Math.sin(saP) * (srP + 20), 17, 13 + (sh % 3) * 3.5, pCliff, pHill);
+        }
+        // Timber approach bridge visibly connecting Pattern Pier's boardwalk straight back to the beachfront promenade!
+        addStoneArchBridge(cx, cz - R_base + 2.5, cx, cz - R_base - 19.5, .55, 3, 4.2);
+        addRidge(cx + 42, cz + 28, 16, 10, pCliff, pHill);
+      } else if(rid === 'lagoon'){
+        // STORY LAGOON: Lush rich emerald mountain-valley sanctuary with rolling jungle ridges & terraced shrines!
+        var jRock = night ? '#243c4e' : '#64927e', jLeaf = night ? '#1c5044' : '#42985a', jBright = night ? '#246452' : '#58b068';
+        for(var lg = 0; lg < 12; lg++){
+          var laG = -Math.PI * 1.15 + (lg / 11) * (Math.PI * 1.65);
+          var lrG = R_base + 28 + (lg % 2) * 6;
+          var lhG = 11 + (lg % 3) * 4.5;
+          var lxG = cx + Math.cos(laG) * lrG, lzG = cz + Math.sin(laG) * lrG;
+          addRidge(lxG, lzG, 15 + (lg % 2) * 3, lhG, jRock, lg % 2 ? jLeaf : jBright);
+          if(lg % 3 === 0){
+            var sxL = cx + Math.cos(laG) * (lrG - 10), szL = cz + Math.sin(laG) * (lrG - 10);
+            var stP = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.5, 2.4, 8), oMat(jRock));
+            stP.position.set(sxL, .3, szL); outGrp.add(stP);
+            addCottage(sxL, 1.5, szL, Math.atan2(cx - sxL, cz - szL), night ? '#847460' : '#f2dfc0', night ? '#2c6c60' : '#3a9474', 1.22);
+          }
+          addCypress(cx + Math.cos(laG + .08) * (lrG - 11), 0.6, cz + Math.sin(laG + .08) * (lrG - 11), 5.0, jBright);
+        }
+      } else if(rid === 'caves'){
+        // ECHO CAVES: Massive 360° subterranean slate sea-cavern amphitheater walls & glowing crystal ledges!
+        var cvWall = night ? '#223254' : '#364e76', cvPeak = night ? '#2e446e' : '#4a6898';
+        for(var cvI = 0; cvI < 14; cvI++){
+          var caV = (cvI / 14) * Math.PI * 2;
+          var crV = R_base + 24 + (cvI % 2) * 5;
+          var chV = 18 + (cvI % 3) * 5;
+          var vx = cx + Math.cos(caV) * crV, vz = cz + Math.sin(caV) * crV;
+          addRidge(vx, vz, 14, chV, cvWall, cvPeak);
+          var cry = new THREE.Mesh(new THREE.ConeGeometry(1.4, 5.2 + (cvI % 3) * 1.8, 6), new THREE.MeshBasicMaterial({ color: cvI % 2 ? '#56ecff' : '#b882ff' }));
+          cry.position.set(cx + Math.cos(caV) * (crV - 9.5), 2.2 + (cvI % 3) * 1.4, cz + Math.sin(caV) * (crV - 9.5));
+          cry.rotation.z = (cvI % 2 ? 1 : -1) * .22;
+          outGrp.add(cry);
+        }
+      } else if(rid === 'beach'){
+        // BOTTLE BEACH OUTER WORLD: Bright sunlit distant tropical islets seen OUTSIDE the giant sea-glass bottle
+        // (strictly clear of the upper-right bottle neck & cork sky silhouette!).
+        var bSand = night ? '#6e6a5a' : '#f4dfa8', bGreen = night ? '#245c50' : '#64be70', bRock = night ? '#3c5268' : '#b8b09c';
+        [
+          { a: -2.45, r: R_base + 48, sx: 16, h: 10, green: true },
+          { a: -1.78, r: R_base + 54, sx: 18, h: 11, green: true },
+          { a:  0.92, r: R_base + 46, sx: 14, h: 6,  green: false },
+          { a:  2.35, r: R_base + 48, sx: 16, h: 9,  green: true }
+        ].forEach(function(isl){
+          var ix = cx + Math.cos(isl.a) * isl.r, iz = cz + Math.sin(isl.a) * isl.r;
+          addRidge(ix, iz, isl.sx, isl.h, isl.green ? bRock : bSand, isl.green ? bGreen : null);
+          addCypress(ix, isl.h * .72, iz, 5.0, bGreen);
+        });
+      } else if(rid === 'captain'){
+        // CAPTAIN'S DECK: Flagship anchored in a bright sunlit archipelago home-port channel with harbor town headland & cape lighthouse!
+        var hRock = night ? '#364a64' : '#b4ae9c', hGreen = night ? '#24584e' : '#66bc72';
+        for(var cpI = 0; cpI < 6; cpI++){
+          var cpa = -Math.PI * 0.95 + (cpI / 5) * (Math.PI * 0.65);
+          var cpr = R_base + 30 + (cpI % 2) * 5;
+          var cpx = cx + Math.cos(cpa) * cpr, cpz = cz + Math.sin(cpa) * cpr;
+          addRidge(cpx, cpz, 14, 9 + (cpI % 3) * 3.5, hRock, hGreen);
+          if(cpI >= 1 && cpI <= 4){
+            addCottage(cx + Math.cos(cpa) * (cpr - 10), 1.8, cz + Math.sin(cpa) * (cpr - 10), Math.atan2(cx - cpx, cz - cpz), night ? '#8a827a' : '#fff6e2', cpI % 2 ? '#e05e4e' : '#447ea0', 1.25);
+          }
+        }
+        var capX = cx + R_base + 32, capZ = cz - 14;
+        addRidge(capX, capZ, 12, 7.5, hRock, hGreen);
+        var miniLh = new THREE.Mesh(new THREE.CylinderGeometry(.9, 1.4, 8.5, 12), oMat('#fbf4e2'));
+        miniLh.position.set(capX, 11.2, capZ); outGrp.add(miniLh);
+        var miniStripe = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.25, 2.2, 12), oMat('#e05844'));
+        miniStripe.position.set(capX, 11.2, capZ); outGrp.add(miniStripe);
+        var miniCap = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.8, 12), oMat('#e05844'));
+        miniCap.position.set(capX, 16.3, capZ); outGrp.add(miniCap);
+        var miniGlow = new THREE.Mesh(new THREE.SphereGeometry(.75, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffe688' }));
+        miniGlow.position.set(capX, 15.5, capZ); outGrp.add(miniGlow);
+      }
+
+      outGrp.traverse(function(o){ o.raycast = function(){}; });
+      lw.root.add(outGrp);
     }
   }
 
@@ -34351,7 +34679,7 @@ var ReefCraftedWorld = (function(){
       // eyes: blink, happy squint (^ ^) or wide with surprise
       (parts.eyes || []).forEach(function(e){ var w = q.eyes > 1 ? q.eyes : 1; e.scale.set(w, blink * q.eyes, w); });
       }
-      if(parts.glow) parts.glow.intensity = 1.2 + Math.sin(t * 3) * .25;
+      if(parts.glow) parts.glow.intensity = .82 + Math.sin(t * 2.6) * .14;
       if(view.caus) view.caus.offset.set(t * .012, t * .02);
       view.rays.position.set(g.x * .5, 0, g.z);
       var rayK = Math.max(0, 1 - (view.zoomNow || 0) * 3);   // seen from straight above they'd read as stripes, so they fade as she pulls out
@@ -34440,7 +34768,7 @@ var ReefCraftedWorld = (function(){
       reef3dWreckTick(view, t);
       reef3dReefTick(view, t);
       reef3dTickLivingWorld(view, t, dt);
-      if(parts.bulbHalo){ parts.bulbHalo.scale.setScalar(1.42 + Math.sin(t * 3.4) * .20); }
+      if(parts.bulbHalo){ parts.bulbHalo.scale.setScalar(1.08 + Math.sin(t * 3.0) * .14); }
       if(parts.bulb){ parts.bulb.rotation.y = t * 1.9; parts.bulb.rotation.x = Math.sin(t * 2.2) * .25; }
       if(parts.lure){ parts.lure.rotation.x = Math.sin(t * 2.6) * .065; parts.lure.rotation.z = Math.cos(t * 1.9) * .045; }
       var objList = view.objSpaces || view.spaces;
@@ -34733,7 +35061,7 @@ var ReefCraftedWorld = (function(){
       if(!document.body.contains(view.wrap)){ view.raf = null; if(view._sizeObs){ try{ view._sizeObs.disconnect(); }catch(e){} view._sizeObs = null; } if(view._onWinResize){ window.removeEventListener('resize', view._onWinResize); view._onWinResize = null; } view._sizeObsInit = false; view._wrapW = 0; view._wrapH = 0; view._sizeDirty = true; if(window.JamboreeBridge && JamboreeBridge.onDispose) JamboreeBridge.onDispose(view); if(view._tileEnvRT && view._tileEnvRT.dispose){ view._tileEnvRT.dispose(); view._tileEnvRT = null; } reef3dAmbience(view, false); if(!document.querySelector('.r3')) document.body.classList.remove('r3-full'); return; }
       if(firstTick){ firstTick = false; view.lastT = now; view.drawNext = now; }
       view.tick = (view.tick || 0) + 1;
-      if(window.__reefTx){ if(view.qs) view.qs.hold = now + 800; view.drawNext = null; }
+      if(window.__reefTx && !window.__reefTxLive){ if(view.qs) view.qs.hold = now + 800; view.drawNext = null; }
       else {
         var fps = view.every === 2 || (view.idle && R3.q >= 2) ? 30 : 60;
         if(reef3dDrawDue(view, now, fps)){ reef3dFrame(view, now); reef3dQTick(view, now); }
@@ -37266,7 +37594,7 @@ var ReefCraftedWorld = (function(){
     // Large floors keep their colour and construction in the baked geometry.
     // A shared world grid gives paving staggered joints and deck planks a single
     // longitudinal direction, even where the route bends around the harbour.
-    function painted(polygons,y,col,kind){
+    function painted(polygons,y,col,kind,surfKind){
       var p=[],c=[],base=new T.Color(col);
       polygons.forEach(function(poly){
         for(var n=1;n<poly.length-1;n++){
@@ -37278,7 +37606,7 @@ var ReefCraftedWorld = (function(){
       });
       var g=own(new T.BufferGeometry()); g.setAttribute('position',new T.Float32BufferAttribute(p,3));
       g.setAttribute('color',new T.Float32BufferAttribute(c,3)); g.computeVertexNormals();
-      var o=add(g,'#ffffff',0,0,0,0,0,0,false); o.userData.reefStructure=kind; o.userData.reefGround=true; return o;
+      var o=add(g,'#ffffff',0,0,0,0,0,0,surfKind||false); o.userData.reefStructure=kind; o.userData.reefGround=true; return o;
     }
     function clipped(poly,axis,limit,greater){
       var out=[];
@@ -37310,7 +37638,7 @@ var ReefCraftedWorld = (function(){
           }
         }
       });
-      return painted(out,y,wood?'#b78d65':'#d8c8aa',wood?'longitudinal-planks':'staggered-paving');
+      return painted(out,y,wood?'#b78d65':'#d8c8aa',wood?'longitudinal-planks':'staggered-paving',wood?'timber':'stone');
     }
     // M9 + m7: Seamless repeating MP8-style procedural CanvasTextures for Lighthouse meadow turf,
     // Pattern Reef turquoise coral-sand seabed, and Harbor Town weathered stone curb blocks.
@@ -38056,33 +38384,33 @@ var ReefCraftedWorld = (function(){
       var floor;
       if(patFloorMat){ floor=mesh(geo,patFloorMat,0,0,0); root.add(floor); }
       else {
-        // Apply rich shared world-surfaces atlas texture ('stone' / 'sand' / 'grass') so Harbor Town, Bottle Beach & Story Lagoon
-        // floors have genuine tactile surface grain instead of plain flat polygons (while staying 100% pureAtlas!).
-        var surfKind = id==='town' ? 'stone' : (id==='beach' ? 'sand' : (id==='lagoon' ? 'grass' : 'stone'));
+        // Apply valid shared world-surfaces atlas texture ('stone' / 'sand' / 'coral') so Harbor Town, Bottle Beach & Story Lagoon
+        // floors have genuine tactile surface grain instead of plain flat polygons (100% pureAtlas!).
+        var surfKind = id==='town' ? 'stone' : (id==='beach' ? 'sand' : (id==='lagoon' ? 'coral' : 'stone'));
         floor=add(geo,id==='town'?'#c8bba2':top,0,0,0,0,0,0,surfKind);
       }
       floor.userData.reefStructure='broad-ground';floor.userData.reefGround=true;
       if(id==='town')pattern(tops,deckY+.006,false);
-      // Add rich sculpted inlaid ground craft directly on pureAtlas islands (wind-rippled sand bars & shells on Beach,
-      // mossy river-stone stepping flagstones & wildflower clusters on Lagoon, sun-baked limestone plazas on Town!).
+      // Add rich sculpted inlaid ground craft directly on pureAtlas islands (wind-rippled sand bars, driftwood planks & sea-glass shells on Beach,
+      // mossy river-stone stepping flagstones & clover clusters on Lagoon, sun-baked terracotta & limestone plaza mosaics on Town!).
       if(id==='beach' || id==='lagoon' || id==='town'){
         for(var fi0=0;fi0<main.length;fi0++){
           var fs=main[fi0], fn=main[(fi0+1)%main.length];
           var fmx=(fs.x+fn.x)*.5, fmz=(fs.z+fn.z)*.5;
           var fang=Math.atan2(fn.x-fs.x,fn.z-fs.z);
           if(id==='beach'){
-            // Sun-sculpted wind-rippled golden sandbar ribs & pearly beach pebbles framing the sandy route
-            var rib=add(cyl(1.35,1.55,.04,10),fi0%2?'#f4dfac':'#e6c98e',fmx,deckY+.014,fmz,0,fang,0,'sand');
-            rib.scale.set(1.35,1,.58); rib.userData.reefGround=true;
+            // Weathered driftwood boardwalk stepping planks, pearly scallop shells & sea-glass pebbles along the textured golden sand!
+            var dPlk=block(1.68,.038,.36,fi0%2?'#b98a58':'#a67848',fmx,deckY+.022,fmz,fang,'timber');
+            dPlk.userData.reefGround=true;
             if(fi0%2===0){
-              var shP=add(cyl(.22,.26,.04,7),'#fff2dc',fmx+(fi0%4?1.5:-1.5),deckY+.022,fmz+(fi0%3?1.1:-1.1),0,fi0,0,'stone');
+              var shP=add(cyl(.22,.26,.042,7),fi0%4?'#fff0d8':'#f6b8a8',fmx+(fi0%4?1.65:-1.65),deckY+.024,fmz+(fi0%3?1.1:-1.1),0,fi0,0,'coral');
               shP.userData.reefGround=true;
             }
           } else if(id==='lagoon'){
-            // Inlaid warm mossy limestone stepping flagstones & emerald clover tufts along the lagoon promenade
+            // Inlaid warm mossy limestone stepping flagstones & lush coral-grain moss tufts along the lagoon promenade
             var st1=add(cyl(.78,.86,.045,8),fi0%2?'#d9d2b6':'#cfc8a8',fmx,deckY+.018,fmz,0,fang+.3,0,'stone');
             st1.scale.set(1.2,1,.85); st1.userData.reefGround=true;
-            var moss=add(cyl(.55,.68,.032,7),fi0%2?'#5db668':'#4ea45c',fmx+(fi0%2?1.6:-1.6),deckY+.014,fmz+(fi0%3?-1.2:1.2),0,fi0,0,'grass');
+            var moss=add(cyl(.55,.68,.032,7),fi0%2?'#5db668':'#4ea45c',fmx+(fi0%2?1.6:-1.6),deckY+.014,fmz+(fi0%3?-1.2:1.2),0,fi0,0,'coral');
             moss.userData.reefGround=true;
           } else if(id==='town'){
             // Inlaid warm Mediterranean terracotta & ivory plaza mosaic flagstones between cobblestones
@@ -38113,13 +38441,12 @@ var ReefCraftedWorld = (function(){
         wGeo.computeVertexNormals();
         var wMesh=mesh(wGeo,patFloorMat,0,0,0); wMesh.userData.reefStructure='wet-shore'; wMesh.userData.reefGround=true; root.add(wMesh);
       }else{
-        painted(wet,deckY+.012,top,'wet-shore');
+        painted(wet,deckY+.012,top,'wet-shore',id==='beach'?'sand':(id==='town'?'stone':'coral'));
       }
       // Curved water-level surf foam collars for beach, caves & patterns (replaces straight rigid shoreline bar blocks!)
       if(id==='beach'){
         var smBeachOut=catmullLoop(outer,4), smBeachIn=catmullLoop(inner,4);
-        // Rubric v4.5: Rich 4-band sunlit coastal sand relief (bleached dry crest, sunlit mid-dune,
-        // organic wave-carved ripple troughs & warm honey damp-shore collar — pureAtlas opaque!)
+        // Rich 4-band sunlit coastal sand relief with photographic 'sand' atlas texture on EVERY band (pureAtlas opaque!)
         var dryCrest=[], duneCrown=[], midRipple=[], shoreWarm=[], bn=smBeachOut.length;
         for(var bi2=0;bi2<bn;bi2++){
           var bni=(bi2+1)%bn;
@@ -38129,32 +38456,33 @@ var ReefCraftedWorld = (function(){
           // 1. Soft bleached sunlit inner dry-sand crest
           var dA0=bLerp(in0,out0,.16+w0), dA1=bLerp(in1,out1,.16+w1);
           var dB0=bLerp(in0,out0,.44+w0), dB1=bLerp(in1,out1,.44+w1);
-          var sd0=1.00+.024*Math.sin(bi2*.52), sd1=1.00+.024*Math.sin(bni*.52);
-          dryCrest.push([[dA0[0],dA0[1],sd0*.97],[dB0[0],dB0[1],sd0],[dB1[0],dB1[1],sd1],[dA1[0],dA1[1],sd1*.97]]);
-          // 2. Warm golden mid-beach promenade with soft sunlit contour modulation
+          var sd0=1.00+.032*Math.sin(bi2*.52), sd1=1.00+.032*Math.sin(bni*.52);
+          dryCrest.push([[dA0[0],dA0[1],sd0*.96],[dB0[0],dB0[1],sd0],[dB1[0],dB1[1],sd1],[dA1[0],dA1[1],sd1*.96]]);
+          // 2. Warm golden mid-beach promenade with sunlit wind-carved dune contrast
           var p0=bLerp(in0,out0,.42+w0), p1=bLerp(in1,out1,.42+w1);
           var q0=bLerp(in0,out0,.74-w0*.5), q1=bLerp(in1,out1,.74-w1*.5);
-          var sh0=.975+.032*Math.cos(bi2*.62), sh1=.975+.032*Math.cos(bni*.62);
-          duneCrown.push([[p0[0],p0[1],sh0],[q0[0],q0[1],sh0*.97],[q1[0],q1[1],sh1*.97],[p1[0],p1[1],sh1]]);
+          var sh0=.965+.048*Math.cos(bi2*.62), sh1=.965+.048*Math.cos(bni*.62);
+          duneCrown.push([[p0[0],p0[1],sh0],[q0[0],q0[1],sh0*.95],[q1[0],q1[1],sh1*.95],[p1[0],p1[1],sh1]]);
           // 3. Delicate wind-swept sunlit sand ripple scallops along the outer walk
           var r0=bLerp(in0,out0,.70+w0), r1=bLerp(in1,out1,.70+w1);
           var r2=bLerp(in0,out0,.87), r3=bLerp(in1,out1,.87);
-          var rs0=.95+.042*Math.sin(bi2*1.45), rs1=.95+.042*Math.sin(bni*1.45);
-          midRipple.push([[r0[0],r0[1],rs0],[r2[0],r2[1],rs0*.96],[r3[0],r3[1],rs1*.96],[r1[0],r1[1],rs1]]);
-          // 4. Warm damp-sand shore wash blending cleanly into the turquoise surf foam
+          var rs0=.94+.052*Math.sin(bi2*1.45), rs1=.94+.052*Math.sin(bni*1.45);
+          midRipple.push([[r0[0],r0[1],rs0],[r2[0],r2[1],rs0*.94],[r3[0],r3[1],rs1*.94],[r1[0],r1[1],rs1]]);
+          // 4. Warm damp honey-caramel shore wash blending cleanly into the turquoise surf foam
           var stA0=bLerp(in0,out0,.86), stA1=bLerp(in1,out1,.86);
           var stB0=bLerp(in0,out0,.97), stB1=bLerp(in1,out1,.97);
-          shoreWarm.push([[stA0[0],stA0[1],.98],[stB0[0],stB0[1],.90],[stB1[0],stB1[1],.90],[stA1[0],stA1[1],.98]]);
-          // Scattered tiny sunlit shell & pebble flecks along the outer tideline (every 3rd segment)
+          shoreWarm.push([[stA0[0],stA0[1],.97],[stB0[0],stB0[1],.87],[stB1[0],stB1[1],.87],[stA1[0],stA1[1],.97]]);
+          // Scattered tiny sunlit shell & sea-glass pebble flecks along the outer tideline (every 3rd segment)
           if(bi2%3===0){
             var flk=bLerp(in0,out0,.80+(bi2%5)*.025);
-            pebble(flk[0],deckY+.005,flk[1],.095+(bi2%2)*.035,bi2%6===0?'#fff2db':bi2%9===0?'#f6b8a8':'#e8d0a2');
+            pebble(flk[0],deckY+.005,flk[1],.095+(bi2%2)*.035,bi2%6===0?'#fff2db':bi2%9===0?'#f6b8a8':'#8ce6df');
           }
         }
-        painted(dryCrest,deckY+.007,'#f8e7be','beach-sand-crest');
-        painted(duneCrown,deckY+.009,'#f2daa3','beach-sand-ripples');
-        painted(midRipple,deckY+.011,'#ebd098','beach-sand-mid');
-        painted(shoreWarm,deckY+.013,'#dfbe86','beach-sand-strata');
+        // Rich golden sunlit coastal sand pigments (peak ~0.85-0.89 so world-surfaces.js 'sand' ripples render at full tactile contrast!)
+        painted(dryCrest,deckY+.007,'#e4c98c','beach-sand-crest','sand');
+        painted(duneCrown,deckY+.009,'#dbb874','beach-sand-ripples','sand');
+        painted(midRipple,deckY+.011,'#cfa660','beach-sand-mid','sand');
+        painted(shoreWarm,deckY+.013,'#bf9252','beach-sand-strata','sand');
         curvedSurfFoam(smBeachOut,true,waterY+.062,.74,1.32,'#eefcfd','#aceef2','beach-shore-foam');
         curvedSurfFoam(smBeachOut,true,waterY+.055,1.44,1.76,'#c2f4f7',null,'beach-shore-foam');
         curvedSurfFoam(smBeachIn,false,waterY+.062,.64,1.14,'#eefcfd','#aceef2','beach-shore-foam');
@@ -38250,12 +38578,16 @@ var ReefCraftedWorld = (function(){
     }
     if(id==='town') strip(4,4,'#c5bba5','#777e79',.8);
     else if(id==='lagoon') main.forEach(function(s,i){
-      // True enclosed emerald lagoon: mossy stone & dark-teak over-water stilt platforms (zero sandy beach pads!)
-      add(cyl(i%3===0?2.15:1.58,i%3===0?2.35:1.72,.28,11),'#2b6e56',s.x,-.38,s.z,0,0,0,'stone').userData.reefGround=true;
-      add(cyl(i%3===0?1.88:1.38,i%3===0?1.98:1.48,.07,11),'#8a613c',s.x,-.21,s.z,0,0,0,'timber').userData.reefGround=true;
+      // True enclosed emerald lagoon: mossy carved stone islands + weathered cedar plank decks + stepping flagstones!
+      var radL = i%3===0 ? 2.18 : 1.62;
+      add(cyl(radL,radL+.18,.28,12),'#3c7d5e',s.x,-.38,s.z,0,i*.4,0,'coral').userData.reefGround=true;
+      add(cyl(radL-.22,radL-.12,.08,12),'#9e7348',s.x,-.21,s.z,0,i*.3,0,'timber').userData.reefGround=true;
+      // Inlaid mossy river flagstones & weathered timber deck cross-beams on each stilt island!
+      block(radL*1.32,.038,.32,'#825b37',s.x,-.165,s.z,i*.6,'timber').userData.reefGround=true;
+      add(cyl(.44,.50,.042,7),i%2?'#d6ceb0':'#c7c0a0',s.x+Math.cos(i*1.7)*(radL*.45),-.165,s.z+Math.sin(i*1.7)*(radL*.45),0,i,0,'stone').userData.reefGround=true;
       if(i%2===0){
         for(var lp=0;lp<4;lp++){
-          var lpa=lp*Math.PI*.5+.4, lpr=i%3===0?1.85:1.32;
+          var lpa=lp*Math.PI*.5+.4, lpr=radL-.30;
           post(.095,1.15,'#5e4028',s.x+Math.cos(lpa)*lpr,-1.18,s.z+Math.sin(lpa)*lpr);
         }
       }
@@ -44696,204 +45028,10 @@ var ReefCraftedWorld = (function(){
       //    rolled parchment scrolls & crimson wax ties visible inside!
       // =========================================================================
       (function buildGiantSeaGlassBottleWorld(){
-        var botGrp=new T.Group();
-        botGrp.name='beach-giant-glass-bottle';
         var isNight=!!view.night;
-
-        // Colossal lying glass bottle frame enclosing the ENTIRE Bottle Beach island & cove!
-        // Origin centered over the cove, longitudinal axis F angled slightly oblique so BOTH curved glass
-        // walls sweep visibly up the left & right edges of 11-bottle-beach AND 17-jisu while the horizon
-        // neck, braided rope collar, & sculpted cork read in iconic 3/4 profile cleanly below top HUD!
-        var botRad = 11.5;
-        var bScale = 1.0;
-        var bMidX = bounds ? (bounds.minX + bounds.maxX) * 0.5 : -24.5;
-        var bMidZ = bounds ? (bounds.minZ + bounds.maxZ) * 0.5 : -12.5;
-        var F=new T.Vector3(0.95, 0.008, -0.31).normalize();
-        var O=new T.Vector3(bMidX - 18.0, -1.2, bMidZ - 42.0);
-        var U0=new T.Vector3(0, 1, 0);
-        var R=new T.Vector3().crossVectors(F, U0).normalize();
-        var U=new T.Vector3().crossVectors(R, F).normalize();
-
-        function radiusAt(s){
-          if(s <= 8){
-            var bt = Math.max(0.05, s / 8.0);
-            return botRad * Math.sin(bt * Math.PI * 0.5);
-          }
-          if(s <= 32) return botRad;
-          if(s <= 46){
-            var t=(s - 32) / 14.0;
-            var sm=t * t * (3 - 2 * t);
-            return botRad * (1 - sm) + 4.2 * sm;
-          }
-          return 4.2;
-        }
-        function vScaleAt(s){
-          return 0.85;
-        }
-        function yOffAt(s){
-          return 0.0;
-        }
-        function maxElevDegAt(s){
-          // Full 90 deg closed cylindrical sea-glass bottle body, shoulder, & flared neck!
-          return 90.0;
-        }
-        function bottlePt(s, side, degElev, rBoost){
-          var rad=radiusAt(s) + (rBoost || 0);
-          var el=degElev * Math.PI / 180;
-          var vSc=vScaleAt(s);
-          return new T.Vector3(
-            O.x + F.x * s + R.x * (side * Math.cos(el) * rad) + U.x * (yOffAt(s) + Math.sin(el) * rad * vSc),
-            O.y + F.y * s + R.y * (side * Math.cos(el) * rad) + U.y * (yOffAt(s) + Math.sin(el) * rad * vSc),
-            O.z + F.z * s + R.z * (side * Math.cos(el) * rad) + U.z * (yOffAt(s) + Math.sin(el) * rad * vSc)
-          );
-        }
-
-        // 1. Clean Closed Horizontal 3/4 Corked Sea-Glass Bottle on Far Turquoise Horizon (1 continuous LatheGeometry, zero internal seams!)
-        var glassMat=new T.MeshPhongMaterial({
-          color:isNight?'#16787e':'#1fa8a0',
-          shininess:220, specular:isNight?'#b8f0f4':'#ffffff',
-          emissive:isNight?'#0a3a40':'#0f5452', emissiveIntensity:isNight?0.26:0.28,
-          transparent:true, opacity:isNight?0.72:0.68,
-          depthWrite:true, side:T.DoubleSide, fog:false
-        });
-        var glassLipMat=new T.MeshPhongMaterial({
-          color:isNight?'#48c4cc':'#6aece4',
-          shininess:225, specular:'#ffffff',
-          emissive:isNight?'#165860':'#1e7c7e', emissiveIntensity:0.30,
-          transparent:true, opacity:isNight?0.80:0.76,
-          depthWrite:true, side:T.DoubleSide, fog:false
-        });
-        var neckRoot=new T.Group();
-        neckRoot.position.set(bMidX - 8.5, -1.35, bMidZ - 44.0);
-        neckRoot.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), F);
-        // Single continuous closed LatheGeometry profile seated physically in the turquoise horizon sea!
-        var botPts=[
-          new T.Vector2(0.0, 0.0),
-          new T.Vector2(2.8, 0.4),
-          new T.Vector2(5.4, 1.2),
-          new T.Vector2(7.0, 2.2),
-          new T.Vector2(7.6, 3.4),
-          new T.Vector2(7.6, 21.0)
-        ];
-        for(var shi=1;shi<=10;shi++){
-          var st=shi/10, sm=st*st*(3-2*st);
-          botPts.push(new T.Vector2(7.6*(1-sm)+2.80*sm, 21.0+9.5*st));
-        }
-        botPts.push(
-          new T.Vector2(2.80, 36.2),
-          new T.Vector2(3.15, 36.8),
-          new T.Vector2(3.32, 37.5),
-          new T.Vector2(2.98, 38.0),
-          new T.Vector2(2.48, 37.7)
-        );
-        botPts.reverse();
-        var giantBotGeo=new T.LatheGeometry(botPts, 36);
-        var giantBotMesh=new T.Mesh(giantBotGeo, glassMat);
-        giantBotMesh.renderOrder=2;
-        neckRoot.add(giantBotMesh);
-        // 4 subtle arched translucent sea-glass hull ribs for sculpted glass silhouette
-        [6.5, 11.5, 16.5, 20.5].forEach(function(ry){
-          var rib=new T.Mesh(new T.TorusGeometry(7.68, 0.20, 8, 28, Math.PI * 1.15), glassLipMat);
-          rib.position.set(0, ry, 0);
-          rib.rotation.x=Math.PI * 0.5;
-          rib.rotation.z=-Math.PI * 0.08;
-          rib.renderOrder=3;
-          neckRoot.add(rib);
-        });
-        // Rolled parchment treasure scroll + crimson silk ribbon visible inside the sea-glass bottle
-        var bigScroll=new T.Mesh(new T.CylinderGeometry(2.9, 2.9, 12.5, 16), new T.MeshToonMaterial({color:isNight?'#cbb88e':'#f7e6bf', gradientMap:view.kit.grad, fog:false}));
-        bigScroll.position.set(0, 12.5, 0); bigScroll.rotation.z=0.06;
-        neckRoot.add(bigScroll);
-        var bigRibbon=new T.Mesh(new T.CylinderGeometry(3.08, 3.08, 1.4, 16), new T.MeshToonMaterial({color:'#d64844', gradientMap:view.kit.grad, fog:false}));
-        bigRibbon.position.set(0, 12.5, 0); bigRibbon.rotation.z=0.06;
-        neckRoot.add(bigRibbon);
-        // Rolled double-beaded glass mouth lip
-        var lipRing=new T.Mesh(new T.TorusGeometry(3.22, 0.40, 12, 28), glassLipMat);
-        lipRing.position.set(0, 37.4, 0); lipRing.rotation.x=Math.PI * 0.5; lipRing.renderOrder=4;
-        neckRoot.add(lipRing);
-        var neckCollar=new T.Mesh(new T.TorusGeometry(3.02, 0.28, 10, 26), glassLipMat);
-        neckCollar.position.set(0, 36.1, 0); neckCollar.rotation.x=Math.PI * 0.5; neckCollar.renderOrder=4;
-        neckRoot.add(neckCollar);
-        // Tight flush braided hemp twine coils hugging the bottle neck (zero gaps!)
-        var ropeHempMat=new T.MeshToonMaterial({color:isNight?'#9c7a4c':'#c69a5c', gradientMap:view.kit.grad, fog:false});
-        var ropeHempAltMat=new T.MeshToonMaterial({color:isNight?'#7d5d34':'#9e7038', gradientMap:view.kit.grad, fog:false});
-        [32.0, 32.48, 32.96, 33.44, 33.92].forEach(function(ry, ri){
-          var rLoop=new T.Mesh(new T.TorusGeometry(2.96, 0.32, 10, 26), ri % 2 ? ropeHempAltMat : ropeHempMat);
-          rLoop.position.set(0, ry, 0);
-          rLoop.rotation.x=Math.PI * 0.5 + (ri % 2 ? 0.02 : -0.02);
-          neckRoot.add(rLoop);
-        });
-        var rKnot=new T.Mesh(new T.SphereGeometry(0.44, 8, 6), ropeHempMat);
-        rKnot.position.set(2.98, 33.2, 0.54); neckRoot.add(rKnot);
-
-        // Sculpted Solid Cylindrical Tapered Natural Cork Stopper plugging the bottle mouth!
-        var corkGrp=new T.Group();
-        corkGrp.position.set(0.0, 38.4, 0.0);
-        corkGrp.rotation.set(0.02, 0.03, -0.04);
-        var corkGeo=new T.CylinderGeometry(3.24, 2.58, 4.8, 28, 6, false);
-        var cPos=corkGeo.attributes.position, cCol=[];
-        var cBase=new T.Color(isNight?'#9e6632':'#cf9350'),
-            cHi=new T.Color(isNight?'#c48a52':'#e6b376'),
-            cPore=new T.Color(isNight?'#5a3414':'#9a6232'),
-            cMidDark=new T.Color(isNight?'#7a4a20':'#b3773e'),
-            cWork=new T.Color();
-        for(var ci=0;ci<cPos.count;ci++){
-          var vx=cPos.getX(ci), vy=cPos.getY(ci), vz=cPos.getZ(ci);
-          var ang=Math.atan2(vz, vx);
-          var grain1=Math.sin(ang * 11 + vy * 0.65) * Math.cos(ang * 7 - vy * 1.1);
-          var grain2=Math.sin(ang * 19 - vy * 2.1) * Math.sin(vy * 2.6 + ang * 5);
-          var grain3=Math.sin(ang * 31 + vy * 4.3) * Math.cos(ang * 23 - vy * 3.7);
-          cWork.copy(cBase);
-          if(grain3 < -0.46) cWork.lerp(cPore, Math.min(1, (-grain3 - 0.46) * 2.3));
-          else if(grain2 < -0.34) cWork.lerp(cPore, Math.min(1, (-grain2 - 0.34) * 1.9));
-          else if(grain1 < -0.22) cWork.lerp(cMidDark, Math.min(1, (-grain1 - 0.22) * 1.25));
-          else if(grain1 > 0.24) cWork.lerp(cHi, Math.min(1, (grain1 - 0.24) * 0.85));
-          cCol.push(cWork.r, cWork.g, cWork.b);
-        }
-        corkGeo.setAttribute('color', new T.Float32BufferAttribute(cCol, 3));
-        corkGeo.computeVertexNormals();
-        corkGrp.add(new T.Mesh(corkGeo, new T.MeshToonMaterial({color:'#ffffff', vertexColors:true, gradientMap:view.kit.grad, fog:false})));
-        var corkRingMat=new T.MeshToonMaterial({color:isNight?'#4a2810':'#6e3c16', gradientMap:view.kit.grad, fog:false});
-        [-1.8, -0.5, 0.7, 1.8].forEach(function(cy){
-          var rAt=2.55 + (cy / 4.4) * 0.60;
-          var cRing=new T.Mesh(new T.TorusGeometry(rAt, 0.12, 6, 28), corkRingMat);
-          cRing.position.y=cy; cRing.rotation.x=Math.PI * 0.5;
-          corkGrp.add(cRing);
-        });
-        var corkBevel=new T.Mesh(new T.CylinderGeometry(2.60, 2.85, 0.55, 28, 1, false), new T.MeshToonMaterial({color:isNight?'#a67242':'#d4995a', gradientMap:view.kit.grad, fog:false}));
-        corkBevel.position.y=2.45; corkGrp.add(corkBevel);
-        var ringCols=isNight
-          ? ['#c28c58','#6c421c','#b47e4a','#5a3614','#be8854','#744820']
-          : ['#f4cca0','#9e6228','#e8b67a','#824c1c','#f0c48e','#965a24'];
-        [2.55, 2.1, 1.65, 1.2, 0.8, 0.45].forEach(function(rr, ri){
-          var capDisk=new T.Mesh(new T.CylinderGeometry(rr, rr, 0.10, 20), new T.MeshToonMaterial({color:ringCols[ri], gradientMap:view.kit.grad, fog:false}));
-          capDisk.position.y=2.76 + ri * 0.014;
-          corkGrp.add(capDisk);
-        });
-        neckRoot.add(corkGrp);
-        botGrp.add(neckRoot);
-        // Waterline surf-foam collar hugging the colossal sea-glass bottle where it meets the turquoise sea
-        var botFoamMat=new T.MeshBasicMaterial({color:isNight?'#7ec8d2':'#e4fbfc',transparent:true,opacity:isNight?0.45:0.72,depthWrite:false,side:T.DoubleSide,fog:false});
-        var botFoamRing=new T.Mesh(new T.RingGeometry(4.2, 11.4, 36), botFoamMat);
-        botFoamRing.rotation.x=-Math.PI*0.5;
-        botFoamRing.position.set(bMidX - 8.5 + F.x * 16.0, waterY + 0.08, bMidZ - 44.0 + F.z * 16.0);
-        botFoamRing.scale.set(1.9, 0.82, 1.0);
-        botFoamRing.rotation.z=-Math.atan2(F.z, F.x);
-        botFoamRing.renderOrder=3;
-        botGrp.add(botFoamRing);
-        var corkFoamRing=new T.Mesh(new T.RingGeometry(2.4, 6.2, 28), botFoamMat);
-        corkFoamRing.rotation.x=-Math.PI*0.5;
-        corkFoamRing.position.set(bMidX - 8.5 + F.x * 36.2, waterY + 0.08, bMidZ - 44.0 + F.z * 36.2);
-        corkFoamRing.scale.set(1.35, 0.85, 1.0);
-        corkFoamRing.rotation.z=-Math.atan2(F.z, F.x);
-        corkFoamRing.renderOrder=3;
-        botGrp.add(corkFoamRing);
-
-        botGrp.traverse(function(o){ if(o.isMesh){ o.receiveShadow=false; o.castShadow=false; } });
-        extras.add(botGrp);
-
-        // Compact all standalone translucent sea-glass beach bottles (from bottle(), messageBottle(), floatingBottle())
-        // into ONE single glossy Phong draw call (opacity: 0.62) in extras!
+        // Bottle Beach is enclosed inside ONE unified giant hand-blown sea-glass bottle built in board.js
+        // (avoiding any rival half-submerged giant bottle on the left horizon that would break the inside-the-bottle illusion!).
+        // Compact all standalone translucent sea-glass beach message bottles into ONE glossy Phong draw call in extras!
         if(beachGlassGrp.children.length){
           beachGlassGrp.updateMatrixWorld(true);
           var totV=0, bMeshes=[];
@@ -45275,11 +45413,62 @@ var ReefCraftedWorld = (function(){
         var fGeo=new T.BufferGeometry();
         fGeo.setAttribute('position',new T.Float32BufferAttribute(fPos,3));
         fGeo.setAttribute('color',new T.Float32BufferAttribute(fCol,3));
+        // Planar polar/world UVs + rich 512x512 procedural carved radial travertine ashlar & inlaid coastal mosaic floor texture!
+        var fUvs=[], fRadMax=rWallBase+1.6;
+        for(var fiU=0;fiU<fPos.length;fiU+=3){
+          fUvs.push((fPos[fiU]-cxL)/(fRadMax*2)+.5, (fPos[fiU+2]-czL)/(fRadMax*2)+.5);
+        }
+        fGeo.setAttribute('uv',new T.Float32BufferAttribute(fUvs,2));
         fGeo.setIndex(fIdx); fGeo.computeVertexNormals();
+        var lhFloorTex=null;
+        try {
+          var pcF=makeProcCanvas(512);
+          if(pcF){
+            var gF=pcF.ctx, S=512, mid=256;
+            gF.fillStyle='#f6efe0'; gF.fillRect(0,0,S,S);
+            // Concentric radial carved travertine limestone ashlar courses + alternating warm tone blocks
+            var ringRs=[44,68,94,122,148,176,204,230,254];
+            for(var rkI=0;rkI<ringRs.length-1;rkI++){
+              var rIn=ringRs[rkI], rOut=ringRs[rkI+1], nBlk=18+rkI*6;
+              for(var bi=0;bi<nBlk;bi++){
+                var a0=(bi/nBlk)*Math.PI*2+(rkI%2)*(Math.PI/nBlk), a1=((bi+1)/nBlk)*Math.PI*2+(rkI%2)*(Math.PI/nBlk);
+                var shF=0.92+((bi*17+rkI*31)%11)*0.013;
+                gF.fillStyle='rgb('+Math.round(244*shF)+','+Math.round(233*shF)+','+Math.round(208*shF)+')';
+                gF.beginPath();
+                gF.arc(mid,mid,rOut,a0,a1);
+                gF.arc(mid,mid,rIn,a1,a0,true);
+                gF.closePath(); gF.fill();
+                gF.strokeStyle='rgba(128,106,74,0.34)'; gF.lineWidth=1.4; gF.stroke();
+              }
+            }
+            // Inlaid coastal turquoise-and-gold nautical promenade fretwork ring along the outer floor walkway (r=206..226)!
+            gF.strokeStyle='rgba(44,128,142,0.55)'; gF.lineWidth=14;
+            gF.beginPath(); gF.arc(mid,mid,216,0,Math.PI*2); gF.stroke();
+            gF.strokeStyle='rgba(224,182,86,0.68)'; gF.lineWidth=3.5;
+            gF.beginPath(); gF.arc(mid,mid,208,0,Math.PI*2); gF.stroke();
+            gF.beginPath(); gF.arc(mid,mid,224,0,Math.PI*2); gF.stroke();
+            // Decorative diamond mosaic tesserae around the outer ring so even under the stairs looks richly crafted!
+            for(var td=0;td<48;td++){
+              var ta=(td/48)*Math.PI*2, tx=mid+Math.cos(ta)*216, ty=mid+Math.sin(ta)*216;
+              gF.save(); gF.translate(tx,ty); gF.rotate(ta+Math.PI*.25);
+              gF.fillStyle=td%2?'rgba(246,214,124,0.85)':'rgba(116,226,228,0.82)';
+              gF.fillRect(-3.8,-3.8,7.6,7.6);
+              gF.restore();
+            }
+            // Fine travertine limestone mineral grain & subtle pores across the whole floor
+            for(var grI=0;grI<1600;grI++){
+              var gx=(grI*97+13)%512, gy=(grI*53+29)%512;
+              gF.fillStyle=grI%2?'rgba(126,104,72,0.14)':'rgba(255,252,240,0.18)';
+              gF.fillRect(gx,gy,1.5+(grI%2),1.5);
+            }
+            lhFloorTex=new T.CanvasTexture(pcF.cv);
+            lhFloorTex.anisotropy=4;
+          }
+        } catch(e){}
         var useBake=(typeof reef3dBakeObject==='function' && view.rig && view.bake);
         var fMat=useBake
-          ? new T.MeshLambertMaterial({color:'#ffffff',vertexColors:true})
-          : new T.MeshBasicMaterial({color:'#ffffff',vertexColors:true});
+          ? new T.MeshLambertMaterial({color:'#ffffff',map:lhFloorTex,vertexColors:true})
+          : new T.MeshBasicMaterial({color:'#ffffff',map:lhFloorTex,vertexColors:true});
         var fMesh=new T.Mesh(fGeo,fMat);
         fMesh.receiveShadow=false; fMesh.castShadow=false;
         fMesh.userData.reefGround=true; fMesh.userData.reefStructure='lighthouse-floor';
@@ -68166,50 +68355,23 @@ window.JamboreeRegions = JamboreeRegions;
       return '<li class="r3-isle ' + st + (u.review ? ' review' : '') + '"><span class="r3-isle-i" aria-hidden="true">' + (u.done ? ccIcon('flag') : i === n.i ? reefGuideMini(view.night) : u.review ? ccIcon('star') : ccIcon('island')) + '</span>' +
         '<span class="r3-isle-t">' + esc(u.title) + '</span><small>' + nice(u.start) + '</small></li>'; }).join('') + '</ol>' + today + '</div>';
   }
-  // A place tapped on the map: she is already standing there, and the camera comes down from the map onto her.
-  // (From a map opened with the button, the camera rises first, so it's the same swoop either way.)
+  // A place tapped on the map: Mario-Party cinematic star-current glide (interior-safe in Lighthouse/Deck/Caves,
+  // low-altitude banked crane sweep outdoors) — never zooms outside the building or reveals structural undersides!
   function reef3dMapJump(view, ov, i){
-    if(view.moving || view.dice && !view.dice.rolling) return;
-    ov.classList.add('closing'); setTimeout(function(){ ov.remove(); }, 380);
+    if(view.moving || view.tileCinematic || (view.dice && !view.dice.rolling)) return;
+    ov.classList.add('closing'); setTimeout(function(){ ov.remove(); }, 340);
     var THREE = window.THREE, tp = new THREE.Vector3(), tl = new THREE.Vector3();
     function land(){
       reef3dPlace(view, i); reef3dSavePosition(view, i); view.dirty = true; view.moving = false;
-      reef3dCamTarget(view, tp, tl); view.camPos.copy(tp); view.camLook.copy(tl);   // the board view waits at her new spot
+      reef3dCamTarget(view, tp, tl); view.camPos.copy(tp); view.camLook.copy(tl);
     }
-    try { Sound.bubbles(3); } catch(e){}
-    if(reefCalm()){ land(); return reef3dZoomTo(view, 0, 1, function(){ view.zoomCenter = null; }); }
-    // Cinematic sweeping tile-to-tile camera arc: rises smoothly to a clean architectural vantage (staying inside
-    // indoor vaults/Lighthouse so you never clip outside!), sweeps gracefully across to the destination tile, and swoops down!
-    var slow = window.__reefSlowMo || 1;   // tests can film it in slow motion
-    var isIndoor = !!(view.region && (view.region.id === 'light' || view.region.id === 'captain' || view.region.id === 'caves'));
-    var s = view.spaces[i], to = new THREE.Vector3(s.x, s.y || 0, s.z), z0 = 0, TOP = isIndoor ? 0.78 : 1.18;
-    var c0 = new THREE.Vector3(view.guide.position.x, view.guide.position.y || 0, view.guide.position.z);
-    view.zoomAnim = null; view.zoomGoal = null; view.moving = true; view.emote = null;
-    if(!view.zoomH){ view.zoomCenter = null; view.zoomNow = .01; reef3dZoomFrame(view, performance.now()); }
-    view.zoomNow = 0; view.zoomCenter = c0.clone();
-    reef3dCamTarget(view, tp, tl); view.camPos.copy(tp); view.camLook.copy(tl);
-    view.fx.push({ t0: performance.now() + 120 * slow, dur: 1150 * slow,
-      step: function(p){
-        if(p <= 0) return;
-        // Silky quintic ease-in-out ascent & glide across the board
-        var e = p < .5 ? (4 * p * p * p) : (1 - Math.pow(-2 * p + 2, 3) * .5);
-        view.zoomNow = z0 + (TOP - z0) * e;
-        if(view.zoomCenter){
-          view.zoomCenter.lerpVectors(c0, to, e);
-          view.zoomCenter.y += Math.sin(p * Math.PI) * (isIndoor ? 1.8 : 2.6);
-        }
-        view.touchAt = performance.now();
-      },
-      end: function(){
-        land();
-        view.zoomCenter = to.clone(); view.zoomNow = TOP;
-        reef3dZoomTo(view, 0, 1250 * slow, function(){
-          view.zoomCenter = null;
-          reef3dEmote(view, 'hello');
-          if(typeof reef3dHopLandingFx === 'function') reef3dHopLandingFx(view, s);
-          try { Sound.bloop(520, 0, .05); } catch(e){}
-        }, true);
-      } });
+    if(reefCalm() || typeof reef3dTileCinematicStart !== 'function'){
+      try { Sound.bubbles(3); } catch(e){}
+      land(); return reef3dZoomTo(view, 0, 1, function(){ view.zoomCenter = null; });
+    }
+    // If the map was opened via pinch-zoom, settle zoomNow cleanly to 0 before launching the cinema crane
+    view.zoomNow = 0; view.zoomAnim = null; view.zoomGoal = null; view.zoomCenter = null;
+    reef3dTileCinematicStart(view, i);
   }
   // Keep the 44px targets apart, with a fine grid of possible offsets around each true route position.
   // If a dense circuit needs more room, stretch the parchment and route together before trying again.
@@ -69505,64 +69667,357 @@ window.JamboreeRegions = JamboreeRegions;
   }
   function reef3dCelebrate(view){ reef3dEmote(view, 'dance'); reef3dConfetti(view); }
 
+  /* ---------- Mario Party-Style Cinematic Letterbox + Region Title Banner + Tile-to-Tile Crane ---------- */
+  var R3_CINE_META = {
+    cove:     { title: 'Coral Cove',     nightTitle: 'Midnight Reef', icon: 'map',        sub: 'Sunlit Coral Kingdom',            nightSub: 'Bioluminescent Reef Kingdom' },
+    town:     { title: 'Harbor Town',    nightTitle: 'Harbor Town',   icon: 'talk',       sub: 'Hillside Bay & Market Streets',   nightSub: 'Lantern-Lit Harbor Bay' },
+    lagoon:   { title: 'Story Lagoon',   nightTitle: 'Story Lagoon',  icon: 'story',      sub: 'Emerald Valley of Waterfalls',    nightSub: 'Firefly Reed Sanctuary' },
+    caves:    { title: 'Echo Caves',     nightTitle: 'Echo Caves',    icon: 'mic',        sub: 'Crystalline Sea-Cliff Grotto',    nightSub: 'Resonant Starlight Cavern' },
+    patterns: { title: 'Pattern Pier',   nightTitle: 'Pattern Pier',  icon: 'sentence',   sub: 'Painted Seaside Boardwalk',       nightSub: 'Twilight Carnival Jetty' },
+    beach:    { title: 'Bottle Beach',   nightTitle: 'Bottle Beach',  icon: 'bottle',     sub: 'Inside the Giant Sea-Glass Bottle', nightSub: 'Moonlit Bottle Cove' },
+    light:    { title: 'The Lighthouse', nightTitle: 'The Lighthouse',icon: 'lighthouse', sub: 'Grand Coastal Cliffside Spire',   nightSub: 'Storm-Lit Fresnel Rotunda' },
+    captain:  { title: "Captain's Deck", nightTitle: "Captain's Deck",icon: 'anchor',     sub: 'Flagship of the Archipelago',     nightSub: 'Candlelit Captain’s Cabin' }
+  };
+  function reef3dCineOverlayShow(view, rid, showBanner){
+    if(!view || !view.wrap) return null;
+    reef3dCineOverlayHide(view, true);
+    var night = !!view.night;
+    var meta = R3_CINE_META[rid || 'cove'] || R3_CINE_META.cove;
+    var el = document.createElement('div');
+    el.className = 'r3-cine' + (night ? ' night' : '') + (showBanner ? ' has-banner' : ' bars-only');
+    el.setAttribute('aria-hidden', 'true');
+    var title = night ? (meta.nightTitle || meta.title) : meta.title;
+    var sub = night ? (meta.nightSub || meta.sub) : meta.sub;
+    var ic = typeof ccIcon === 'function' ? ccIcon(meta.icon || 'map') : '';
+    el.innerHTML =
+      '<div class="r3-cine-bar top"></div>' +
+      '<div class="r3-cine-bar bot"></div>' +
+      (showBanner
+        ? '<div class="r3-cine-banner">' +
+            '<span class="r3-cine-medallion">' + ic + '</span>' +
+            '<div class="r3-cine-copy">' +
+              '<span class="r3-cine-eyebrow">WELCOME TO</span>' +
+              '<strong class="r3-cine-title">' + (typeof esc === 'function' ? esc(title) : title) + '</strong>' +
+              '<span class="r3-cine-sub">' + (typeof esc === 'function' ? esc(sub) : sub) + '</span>' +
+            '</div>' +
+            '<span class="r3-cine-spark" aria-hidden="true">✦</span>' +
+          '</div>'
+        : '');
+    view.wrap.appendChild(el);
+    view.wrap.classList.add('r3-cine-active');
+    if(document.body) document.body.classList.add('r3-cine-active');
+    view._cineEl = el;
+    // Allow quick graceful skip if player taps during an intro flyover (after first 450ms)
+    if(showBanner){
+      var skipFn = function(){
+        if(view.flyIn && view.flyIn.t0 != null && performance.now() - view.flyIn.t0 > 450){
+          view.flyIn.skipping = true;
+        }
+      };
+      el.addEventListener('pointerdown', skipFn);
+      view._cineSkip = skipFn;
+    }
+    requestAnimationFrame(function(){ if(el.isConnected) el.classList.add('in'); });
+    return el;
+  }
+  function reef3dCineOverlayHide(view, immediate){
+    if(!view) return;
+    if(view.wrap) view.wrap.classList.remove('r3-cine-active');
+    if(document.body) document.body.classList.remove('r3-cine-active');
+    var el = view._cineEl;
+    if(!el) return;
+    view._cineEl = null;
+    if(immediate){ try { el.remove(); } catch(e){} return; }
+    el.classList.remove('in');
+    el.classList.add('out');
+    setTimeout(function(){ try { el.remove(); } catch(e){} }, 520);
+  }
+
+  /* Mario-Party Cinematic Tile-to-Tile Fast Travel (replaces jarring vertical zoom-out!).
+     - The Lighthouse: sweeps on an interior helical crane inside the rotunda (zero wall clipping!).
+     - Captain's Deck & Echo Caves: glides on an interior-clamped tracking dolly inside the room/vault!
+     - Outdoor Islands: swoops on a banked low-altitude Mario-Party aerial crane with a golden star-comet! */
+  function reef3dTileCinematicStart(view, targetIdx, onDone){
+    var THREE = window.THREE;
+    if(!view || !view.spaces || !view.spaces[targetIdx]){ if(onDone) onDone(); return; }
+    var slow = window.__reefSlowMo || 1;
+    var rid = view.region ? view.region.id : 'cove';
+    var sFrom = view.spaces[view.at] || view.spaces[0];
+    var sTo = view.spaces[targetIdx];
+    var fromP = new THREE.Vector3(view.guide.position.x, view.guide.position.y || 0, view.guide.position.z);
+    var toP = new THREE.Vector3(sTo.x, (sTo.y || 0) + .3, sTo.z);
+    var dist = fromP.distanceTo(toP);
+    var cam0 = view.cam.position.clone(), look0 = view.camLook.clone();
+    // Compute exact destination follow camera ahead of time without visibly snapping yet
+    var savedAt = view.at, savedPos = view.guide.position.clone(), savedRotY = view.guide.rotation.y;
+    reef3dPlace(view, targetIdx);
+    var cam1 = new THREE.Vector3(), look1 = new THREE.Vector3();
+    reef3dCamTarget(view, cam1, look1);
+    // Restore Shelly at origin briefly for takeoff anticipation burst, then carry her as a star-comet!
+    reef3dPlace(view, savedAt);
+    view.guide.position.copy(savedPos);
+    view.guide.rotation.y = savedRotY;
+
+    // Build a sparkling golden Mario-Party Star-Current Comet mesh & trail following the arc!
+    var cometGrp = new THREE.Group();
+    var haloTex = typeof reef3dBlobTex === 'function' ? reef3dBlobTex(true) : null;
+    var core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(.42, 0),
+      new THREE.MeshBasicMaterial({ color: '#fff3a0', fog: false })
+    );
+    var halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: haloTex, color: view.night ? '#8ffcf4' : '#ffd86b', transparent: true, opacity: .92,
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    }));
+    halo.scale.setScalar(2.6);
+    cometGrp.add(core, halo);
+    var trail = [];
+    for(var ti = 0; ti < 10; ti++){
+      var ts = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: haloTex, color: ti % 2 ? '#ffe074' : '#a8fff8', transparent: true, opacity: .75 * (1 - ti / 11),
+        depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+      }));
+      ts.scale.setScalar(1.25 * (1 - ti / 12));
+      ts.position.copy(fromP);
+      view.scene.add(ts);
+      trail.push(ts);
+    }
+    cometGrp.position.copy(fromP);
+    cometGrp.traverse(function(o){ o.raycast = function(){}; });
+    view.scene.add(cometGrp);
+
+    // Pre-compute board center for Lighthouse interior helix
+    var b = view.spaces.bounds || { minX: -14, maxX: 14, minZ: -14, maxZ: 14 };
+    var cx = (b.minX + b.maxX) * .5, cz = (b.minZ + b.maxZ) * .5;
+    var dur = Math.round(Math.max(1350, Math.min(2250, 1200 + dist * 34)) * slow);
+    view.moving = true; view.emote = null; view.zoomNow = 0; view.zoomAnim = null; view.zoomGoal = null;
+    view.tileCinematic = {
+      t0: performance.now(), dur: dur, rid: rid, targetIdx: targetIdx, targetSpace: sTo,
+      fromP: fromP, toP: toP, cam0: cam0, look0: look0, cam1: cam1, look1: look1,
+      cx: cx, cz: cz, dist: dist, comet: cometGrp, core: core, trail: trail, hist: [],
+      landed: false, onDone: onDone || null, baseFov: view.cam.fov
+    };
+    if(typeof reef3dDiceBurst === 'function') reef3dDiceBurst(view, fromP);
+    if(typeof reefTransitionSfx === 'function') reefTransitionSfx('warp');
+    reef3dCineOverlayShow(view, rid, false);
+  }
+  function reef3dTileCinematicFrame(view, now){
+    var tc = view.tileCinematic;
+    if(!tc) return false;
+    var THREE = window.THREE, cam = view.cam;
+    var p = Math.min(1, Math.max(0, (now - tc.t0) / Math.max(1, tc.dur)));
+    // Smooth quintic S-curve for cinema camera glide
+    var e = p < .5 ? (16 * p * p * p * p * p) : (1 - Math.pow(-2 * p + 2, 5) * .5);
+    var arc = Math.sin(p * Math.PI);
+    var rid = tc.rid;
+
+    // Hide Shelly mid-flight while she rides the glowing star-comet, then reveal her gracefully on landing!
+    if(p > .10 && p < .88){
+      view.guide.visible = false;
+    } else {
+      view.guide.visible = true;
+    }
+    if(p >= .84 && !tc.landed){
+      tc.landed = true;
+      reef3dPlace(view, tc.targetIdx);
+      reef3dSavePosition(view, tc.targetIdx);
+      view.camPos.copy(tc.cam1);
+      view.camLook.copy(tc.look1);
+      if(typeof reef3dHopLandingFx === 'function') reef3dHopLandingFx(view, tc.targetSpace);
+      if(typeof reef3dDiceBurst === 'function') reef3dDiceBurst(view, tc.toP);
+      if(typeof reefTransitionSfx === 'function') reefTransitionSfx('land');
+    }
+
+    // 1. Star-Comet position arcing cleanly from origin tile to destination tile
+    var cometP = (view._tcComet || (view._tcComet = new THREE.Vector3()));
+    if(rid === 'light'){
+      // Spiral gracefully along the helical staircase path!
+      var a0 = Math.atan2(tc.fromP.z - tc.cz, tc.fromP.x - tc.cx);
+      var a1 = Math.atan2(tc.toP.z - tc.cz, tc.toP.x - tc.cx);
+      var da = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
+      var r0 = Math.hypot(tc.fromP.x - tc.cx, tc.fromP.z - tc.cz);
+      var r1 = Math.hypot(tc.toP.x - tc.cx, tc.toP.z - tc.cz);
+      var aCur = a0 + da * e, rCur = r0 + (r1 - r0) * e;
+      cometP.set(tc.cx + Math.cos(aCur) * rCur, tc.fromP.y + (tc.toP.y - tc.fromP.y) * e + arc * 1.4, tc.cz + Math.sin(aCur) * rCur);
+    } else {
+      cometP.lerpVectors(tc.fromP, tc.toP, e);
+      var liftC = rid === 'captain' ? 1.55 : rid === 'caves' ? 2.6 : Math.min(4.6, 2.2 + tc.dist * .10);
+      cometP.y += arc * liftC;
+    }
+    tc.comet.position.copy(cometP);
+    tc.comet.visible = p > .05 && p < .92;
+    tc.core.rotation.y = now * .012;
+    tc.core.rotation.x = now * .009;
+    tc.hist.unshift(cometP.clone());
+    if(tc.hist.length > 22) tc.hist.length = 22;
+    for(var ti = 0; ti < tc.trail.length; ti++){
+      var hp = tc.hist[Math.min(tc.hist.length - 1, ti * 2 + 1)] || cometP;
+      tc.trail[ti].position.copy(hp);
+      tc.trail[ti].visible = tc.comet.visible;
+    }
+
+    // 2. Interior-safe / Outdoor-sweeping Cinema Crane Camera
+    var curP = (view._tcCam || (view._tcCam = new THREE.Vector3()));
+    var curL = (view._tcLook || (view._tcLook = new THREE.Vector3()));
+    if(rid === 'light'){
+      // Strictly inside the circular rotunda (radius <= 13.5u, well inside rWall = 23u!)
+      var ca0 = Math.atan2(tc.cam0.z - tc.cz, tc.cam0.x - tc.cx);
+      var ca1 = Math.atan2(tc.cam1.z - tc.cz, tc.cam1.x - tc.cx);
+      var cda = Math.atan2(Math.sin(ca1 - ca0), Math.cos(ca1 - ca0));
+      var cr0 = Math.min(13.5, Math.hypot(tc.cam0.x - tc.cx, tc.cam0.z - tc.cz));
+      var cr1 = Math.min(13.5, Math.hypot(tc.cam1.x - tc.cx, tc.cam1.z - tc.cz));
+      var cr = (cr0 + (cr1 - cr0) * e) * (1 - arc * .22);
+      var ca = ca0 + cda * e;
+      var cy = tc.cam0.y + (tc.cam1.y - tc.cam0.y) * e + arc * 1.8;
+      curP.set(tc.cx + Math.cos(ca) * cr, Math.min(26, Math.max(2.2, cy)), tc.cz + Math.sin(ca) * cr);
+      curL.lerpVectors(tc.look0, tc.look1, e).lerp(cometP, arc * .45);
+    } else if(rid === 'captain' || rid === 'caves'){
+      // Strictly interior-clamped smooth tracking dolly inside Captain's Cabin / Echo Caves Vault
+      curP.lerpVectors(tc.cam0, tc.cam1, e);
+      var maxY = rid === 'captain' ? 3.9 : 8.2;
+      curP.y = Math.min(maxY, curP.y + arc * (rid === 'captain' ? 0.9 : 2.2));
+      curL.lerpVectors(tc.look0, tc.look1, e).lerp(cometP, arc * .48);
+    } else {
+      // Outdoor Islands: Dramatic banked low-altitude Mario-Party crane gliding smoothly over the scenery!
+      curP.lerpVectors(tc.cam0, tc.cam1, e);
+      var craneLift = Math.min(6.4, 3.6 + tc.dist * .12);
+      curP.y += arc * craneLift;
+      // Gentle cinematic lateral sweep toward the island center so the whole route sweeps past below
+      curP.x += (tc.cx - curP.x) * arc * .22;
+      curP.z += (tc.cz - curP.z) * arc * .22;
+      curL.lerpVectors(tc.look0, tc.look1, e).lerp(cometP, arc * .52);
+    }
+    cam.position.copy(curP);
+    cam.lookAt(curL);
+    // Subtle dynamic FOV rush during mid-flight (+5.5 deg) settling smoothly back on arrival
+    var wantFov = (tc.baseFov || 42) + arc * 5.2;
+    if(Math.abs(cam.fov - wantFov) > .05){ cam.fov = wantFov; cam.updateProjectionMatrix(); }
+    view.touchAt = now;
+
+    if(p >= 1){
+      // Clean up star-comet & hand control cleanly back to the player
+      view.scene.remove(tc.comet);
+      tc.trail.forEach(function(ts){ view.scene.remove(ts); ts.material.dispose(); });
+      tc.core.geometry.dispose(); tc.core.material.dispose();
+      cam.fov = tc.baseFov || 42; cam.updateProjectionMatrix();
+      view.guide.visible = true;
+      view.moving = false; view.dirty = true;
+      view.camPos.copy(tc.cam1); view.camLook.copy(tc.look1);
+      var doneCb = tc.onDone;
+      view.tileCinematic = null;
+      reef3dCineOverlayHide(view, false);
+      reef3dEmote(view, 'hello');
+      if(doneCb) doneCb();
+    }
+    return true;
+  }
+
   /* The camera's extra moves. Called after the usual follow camera is placed (not while pinching to the map). */
   function reef3dCamLife(view, now, t, calm){
     var THREE = window.THREE, cam = view.cam;
-    // Cinematic Mario-Party bird's-eye whole-map zoom-in when entering any region!
-    // Holds briefly high above the entire island while meshes/textures settle, then arcs smoothly down onto Shelly/Lumi.
+    if(view.tileCinematic){
+      if(calm){
+        // Instant finish under Calm Motion
+        view.tileCinematic.t0 = now - view.tileCinematic.dur;
+      }
+      if(reef3dTileCinematicFrame(view, now)) return;
+    }
+    // Cinematic Mario-Party 3-Stage Aerial Board Intro when entering ANY region!
+    // Holds high in panoramic bird's-eye overview while hidden/warming up, then plays a glorious 3.2s
+    // orbital establishing sweep -> banked crane descent -> hero arrival behind Shelly/Lumi with Title Banner & Fanfare!
     var f = view.flyIn;
     if(f){
       if(calm || view.encounter || view.camPin || view.moving){
+        if(f.baseFov && Math.abs(cam.fov - f.baseFov) > .05){ cam.fov = f.baseFov; cam.updateProjectionMatrix(); }
+        reef3dCineOverlayHide(view, true);
         view.flyIn = null; view._flyInH = 0; view._flyInFog = false;
       } else {
         if(f.cx == null){
-          // Pre-compute whole-map center & bird's-eye overview framing from board bounds
           var b = (view.spaces && view.spaces.bounds) || { minX: -14, maxX: 14, minZ: -14, maxZ: 14 };
           f.cx = (b.minX + b.maxX) * .5;
           f.cz = (b.minZ + b.maxZ) * .5;
           f.rad = Math.max(12, Math.hypot((b.maxX - b.minX) * .5, (b.maxZ - b.minZ) * .5));
-          f.cy = f.rid === 'light' ? 7.5 : 0.4;
-          f.birdH = f.rid === 'light' ? 28.0 : f.rid === 'caves' ? Math.min(34, f.rad * 1.65) : Math.max(36, f.rad * 2.15);
-          f.birdBack = f.rid === 'light' ? 16.0 : Math.max(15, f.rad * .92);
+          f.cy = f.rid === 'light' ? 7.8 : 0.6;
+          f.baseFov = cam.fov || 42;
+          // Frame the entire island + coastlines cleanly in Stage 1 (keeping interior venues inside their architecture!)
+          if(f.rid === 'light'){
+            f.birdH = 26.5; f.birdBack = 14.5;
+          } else if(f.rid === 'captain'){
+            f.birdH = 24.0; f.birdBack = 20.0;
+          } else if(f.rid === 'caves'){
+            f.birdH = Math.min(30, f.rad * 1.48); f.birdBack = Math.max(14, f.rad * .82);
+          } else {
+            f.birdH = Math.max(36, f.rad * 2.05); f.birdBack = Math.max(18, f.rad * 1.05);
+          }
         }
-        // Hold camera at high bird's-eye vantage while voyage veil / loading cover / first 3 shader-warmup frames run
-        // so the map loads 100% unseen and the full silky cinematic zoom-in starts cleanly once visible!
-        var veiled = !!(window.__reefTx || (document.body && document.body.classList.contains('r3-loading')));
+        // Hold camera at high bird's-eye establishing vantage while fully covered (before arrival curtain begins dissolving)
+        // so the map loads 100% unseen, and immediately begins soaring live as soon as the curtain starts parting!
+        var veiled = !!((window.__reefTx && !window.__reefTxLive) || (document.body && document.body.classList.contains('r3-loading')));
         if(veiled){ f.warmFrames = 0; f.t0 = null; }
-        else if((f.warmFrames || 0) < 3){ f.warmFrames = (f.warmFrames || 0) + 1; f.t0 = now; }
+        else if((f.warmFrames || 0) < 2){ f.warmFrames = (f.warmFrames || 0) + 1; f.t0 = now; }
         else if(f.t0 == null){ f.t0 = now; }
-        var elapsed = f.t0 == null ? 0 : Math.max(0, now - f.t0), hold = f.hold || 360, total = f.dur || 2150;
+        // Launch Mario-Party Title Banner & Intro Fanfare the exact moment the curtain parts!
+        if(!veiled && !f.started){
+          f.started = true;
+          reef3dCineOverlayShow(view, f.rid || 'cove', true);
+          if(typeof reefRegionArrivalSting === 'function'){
+            var trackName = f.rid && f.rid !== 'cove'
+              ? (view.night ? 'region-' + f.rid + '-night-song' : 'region-' + f.rid + '-song')
+              : (view.night ? 'night-song' : 'day-song');
+            reefRegionArrivalSting(trackName, false);
+          }
+        }
+        if(f.skipping && f.t0 != null){
+          // Smoothly fast-forward the remaining sweep (~350ms settle) if player tapped to skip
+          f.t0 -= 85;
+        }
+        var elapsed = f.t0 == null ? 0 : Math.max(0, now - f.t0), hold = f.hold || 520, total = f.dur || 3250;
         if(elapsed >= total){
           if(f.visitKey && typeof R3 !== 'undefined') R3.flownFor = f.visitKey;
+          if(f.baseFov && Math.abs(cam.fov - f.baseFov) > .05){ cam.fov = f.baseFov; cam.updateProjectionMatrix(); }
+          reef3dCineOverlayHide(view, false);
           view.flyIn = null; view._flyInH = 0; view._flyInFog = false;
+          // Joyous Mario-Party welcome wave as camera hands control to the player!
+          if(!f.skipping && !view.moving && !view.emote) reef3dEmote(view, 'hello');
         } else {
-          // Gentle slow aerial drift during the initial hold, then a silky cubic-quintic sweeping descent!
+          // Stage 1 (0..hold): panoramic aerial orbit high above the entire island & coastline
+          // Stage 2 (hold..total): dramatic sweeping Mario-Party descent curving smoothly behind Shelly/Lumi!
           var u = elapsed <= hold ? 0 : Math.min(1, (elapsed - hold) / Math.max(1, total - hold));
           var ease = u < .5 ? (4 * u * u * u) : (1 - Math.pow(-2 * u + 2, 3) * .5);
-          var h = 1 - ease; // 1 = full bird's-eye whole-map overview, 0 = settled behind Shelly/Lumi
+          var h = 1 - ease; // 1 = panoramic bird's-eye overview, 0 = settled behind Shelly/Lumi
           view._flyInH = h;
           view._flyInFog = h > .02;
-          // Compute bird's-eye vantage with a graceful 32° cinematic orbital sweep around the island center
-          var sweepAng = (1 - ease) * .56 - (elapsed / total) * .12;
+          // Graceful 54-degree Mario-Party orbital sweep around the island during the aerial flyover
+          var orbitProg = elapsed / total;
+          var sweepAng = 0.72 * (1 - ease) - orbitProg * 0.28;
           var bx = f.cx + Math.sin(sweepAng) * f.birdBack;
           var bz = f.cz + Math.cos(sweepAng) * f.birdBack;
-          var by = f.birdH + (1 - u) * 2.4;
+          var by = f.birdH + (1 - u) * 3.0;
           var birdPos = (view._flyBirdP || (view._flyBirdP = new THREE.Vector3())).set(bx, by, bz);
           var birdLook = (view._flyBirdL || (view._flyBirdL = new THREE.Vector3())).set(f.cx, f.cy, f.cz);
-          // Blend smoothly from whole-map bird's-eye vista -> Shelly/Lumi follow camera with a gentle lifted arc
+          // Blend smoothly from whole-map bird's-eye vista -> Shelly/Lumi follow camera with a dramatic lifted arc
           var curP = (view._flyCurP || (view._flyCurP = new THREE.Vector3())).lerpVectors(view.camPos, birdPos, h);
-          curP.y += Math.sin(u * Math.PI) * 3.2;
-          var curL = (view._flyCurL || (view._flyCurL = new THREE.Vector3())).lerpVectors(view.camLook, birdLook, Math.pow(h, .82));
+          curP.y += Math.sin(u * Math.PI) * 4.4;
+          var curL = (view._flyCurL || (view._flyCurL = new THREE.Vector3())).lerpVectors(view.camLook, birdLook, Math.pow(h, .78));
           cam.position.copy(curP);
           cam.lookAt(curL);
-          // Push fog out cleanly while high above so the entire island is sharp & luminous in bird's-eye view!
+          // Subtle cinema FOV breathing (+6.5° wide panoramic overview -> normal crisp hero FOV)
+          var wantFovI = (f.baseFov || 42) + h * 6.5;
+          if(Math.abs(cam.fov - wantFovI) > .05){ cam.fov = wantFovI; cam.updateProjectionMatrix(); }
+          // Begin gliding the title banner out cleanly at 78% so the player sees Shelly/Lumi clearly on arrival
+          if(orbitProg > 0.78 && view._cineEl && !f.bannerOut){
+            f.bannerOut = true;
+            var bn = view._cineEl.querySelector('.r3-cine-banner');
+            if(bn) bn.classList.add('out');
+          }
+          // Push fog out cleanly while high above so the entire island + surrounding coastline are luminous & crisp!
           var fog = view.scene && view.scene.fog;
           if(fog){
             if(!view.fog0) view.fog0 = { near: fog.near, far: fog.far, cam: cam.far };
             var extraF = curP.distanceTo(view.camPos);
-            fog.near = view.fog0.near + extraF * 1.05;
-            fog.far = view.fog0.far + extraF * 1.45;
-            cam.far = Math.max(view.fog0.cam, fog.far + 90);
+            fog.near = view.fog0.near + extraF * 1.15;
+            fog.far = view.fog0.far + extraF * 1.65;
+            cam.far = Math.max(view.fog0.cam, fog.far + 140);
             cam.updateProjectionMatrix();
           }
           view.touchAt = now;
@@ -69651,7 +70106,7 @@ window.JamboreeRegions = JamboreeRegions;
     var toDark = !view.night, mode = toDark ? 'dark' : 'light';
     function swap(){ try { setThemeMode(mode, true); } catch(e){} }
     if(view.themeFx || view.moving || document.querySelector('.r3-cycle')) return;
-    if(view.region || reefCalm()){ var w0 = reef3dWash(toDark); setTimeout(swap, 280); setTimeout(function(){ reef3dWashOut(w0); }, 420); return; }
+    if(reefCalm()){ var w0 = reef3dWash(toDark); setTimeout(swap, 280); setTimeout(function(){ reef3dWashOut(w0); }, 420); return; }
     try { reefThemeSting(toDark); } catch(e){}
     view.emote = null; view.themeFx = { cycle: true };
     var stars = '', glints = '', k;
@@ -69808,6 +70263,7 @@ window.JamboreeRegions = JamboreeRegions;
     }
     if(typeof reef3dSurfaceDispose==='function') reef3dSurfaceDispose(view.bake);
     clearTimeout(view.homeT);
+    if(typeof reef3dCineOverlayHide === 'function') reef3dCineOverlayHide(view, true);
     if(view.raf) cancelAnimationFrame(view.raf);
     view.raf = null;
     reef3dAmbience(view, false);
@@ -69820,7 +70276,7 @@ window.JamboreeRegions = JamboreeRegions;
   // Keep only an idle regional board while its own lesson or activity list is open.
   // An active animation can have a callback that changes the board, so it still takes the dispose path.
   function reef3dParkable(view){
-    return view && view.region && !view.parked && !view.moving && !view.dice && !view.emote &&
+    return view && view.region && !view.parked && !view.moving && !view.tileCinematic && !view.dice && !view.emote &&
       !(view.fx && view.fx.length) && !view.themeFx && !view.themeIn && !view.flyIn &&
       !view.leaving && !view.mapOpening && !view.zoomAnim && !view.zoomGoal && !view.zoomNow &&
       !view.wrap.querySelector('.r3-panel') && !document.querySelector('.r3-map') &&
@@ -70974,42 +71430,128 @@ window.JamboreeRegions = JamboreeRegions;
       }
     } catch(e){}
   }
-  // Short bespoke musical arrival motif (in each region's exact key & instrument character!) played once on region entry.
-  function reefRegionArrivalSting(name){
+  // Mario Party-inspired Board Intro Fanfares (multi-voice harmony + sparkling lead + bass swell + spatial echo,
+  // in each region's exact key & instrument vibe!) paired with smooth BGM ducking during the cinematic flyover.
+  var RM_FANFARE_LAST = 0;
+  function reefRegionArrivalSting(name, force){
     if(!name || !RM_VIBES[name] || !reefSoundOn() || !reefMusicOn() || document.hidden) return;
+    if(!force && typeof reefCalm === 'function' && reefCalm()) return;
+    var nowMs = Date.now();
+    if(nowMs - RM_FANFARE_LAST < 1200) return;
+    RM_FANFARE_LAST = nowMs;
+    var c = RM.busCtx || reefMusicCtx();
+    if(!c || typeof c.createOscillator !== 'function') return;
+    if(c.state === 'suspended' && c.resume){ try { c.resume(); } catch(e){} }
+    if(c.state !== 'running') return;
+    var fanfares = {
+      // Coral Cove (Day): Sunlit marimba & steel-bell Mario Party island fanfare (C Major9)
+      'day-song':                 { bass: [130.81, 196.00, 130.81], chord: [261.63, 329.63, 392.00, 493.88, 587.33], lead: [[523.25,.00,.14],[659.25,.13,.14],[783.99,.26,.16],[659.25,.42,.12],[1046.50,.56,.42],[987.77,.98,.16],[1046.50,1.15,.95]], type: 'triangle', lead2: 'sine', dly: .20, fb: .34, wet: .28, vol: .115 },
+      // Midnight Reef (Night Cove): Bioluminescent celesta & harp fanfare (A Minor9)
+      'night-song':               { bass: [110.00, 164.81, 110.00], chord: [220.00, 261.63, 329.63, 392.00, 493.88], lead: [[440.00,.00,.18],[523.25,.16,.18],[659.25,.32,.20],[783.99,.52,.18],[987.77,.70,.42],[880.00,1.14,1.05]], type: 'sine', lead2: 'triangle', dly: .34, fb: .42, wet: .36, vol: .105 },
+      // Echo Caves: Crystalline cathedral chime cascade with dramatic cavernous echo (A Dorian)
+      'region-caves-song':        { bass: [110.00, 146.83, 110.00], chord: [220.00, 261.63, 329.63, 369.99, 440.00], lead: [[440.00,.00,.16],[523.25,.14,.16],[659.25,.28,.16],[739.99,.42,.20],[880.00,.62,.42],[1046.50,1.02,.22],[1318.51,1.24,.95]], type: 'sine', lead2: 'sine', dly: .31, fb: .50, wet: .42, vol: .11 },
+      'region-caves-night-song':  { bass: [110.00, 130.81, 110.00], chord: [220.00, 293.66, 329.63, 369.99, 440.00], lead: [[440.00,.00,.20],[587.33,.18,.20],[659.25,.36,.22],[739.99,.58,.24],[1046.50,.82,.42],[880.00,1.26,1.05]], type: 'sine', lead2: 'sine', dly: .38, fb: .54, wet: .46, vol: .10 },
+      // Captain's Deck: Heroic galleon brass horn fifths & triumphant sea-shanty cadence (D Minor / D5)
+      'region-captain-song':      { bass: [146.83, 220.00, 146.83], chord: [293.66, 349.23, 440.00, 587.33], lead: [[293.66,.00,.14],[440.00,.14,.14],[440.00,.28,.10],[523.25,.38,.14],[587.33,.52,.38],[698.46,.92,.18],[880.00,1.12,.95]], type: 'sawtooth', lead2: 'triangle', lp: 2600, dly: .16, fb: .28, wet: .24, vol: .095 },
+      'region-captain-night-song':{ bass: [146.83, 174.61, 146.83], chord: [293.66, 349.23, 440.00, 523.25], lead: [[293.66,.00,.18],[349.23,.18,.18],[440.00,.36,.22],[523.25,.58,.22],[587.33,.82,1.10]], type: 'triangle', lead2: 'sine', lp: 2200, dly: .24, fb: .34, wet: .30, vol: .105 },
+      // Bottle Beach: Breezy sunlit tropical steel-drum & island guitar fanfare (C Lydian)
+      'region-beach-song':        { bass: [130.81, 196.00, 130.81], chord: [261.63, 329.63, 369.99, 493.88], lead: [[523.25,.00,.12],[659.25,.11,.12],[739.99,.22,.14],[783.99,.36,.12],[987.77,.48,.34],[783.99,.84,.14],[1046.50,.98,.98]], type: 'triangle', lead2: 'sine', dly: .22, fb: .32, wet: .26, vol: .115 },
+      'region-beach-night-song':  { bass: [130.81, 164.81, 130.81], chord: [261.63, 329.63, 392.00, 493.88], lead: [[392.00,.00,.18],[493.88,.18,.18],[587.33,.36,.20],[739.99,.58,.32],[659.25,.94,1.05]], type: 'sine', lead2: 'triangle', dly: .28, fb: .36, wet: .32, vol: .105 },
+      // Story Lagoon: Enchanted storybook harp glissando + lyrical flute duet (D Major7)
+      'region-lagoon-song':       { bass: [146.83, 220.00, 146.83], chord: [293.66, 369.99, 440.00, 554.37], lead: [[293.66,.00,.12],[369.99,.10,.12],[440.00,.20,.12],[587.33,.30,.16],[739.99,.46,.32],[659.25,.80,.18],[880.00,.98,1.00]], type: 'sine', lead2: 'triangle', dly: .30, fb: .40, wet: .34, vol: .11 },
+      'region-lagoon-night-song': { bass: [146.83, 185.00, 146.83], chord: [293.66, 369.99, 440.00, 587.33], lead: [[587.33,.00,.18],[739.99,.18,.18],[880.00,.36,.22],[1108.73,.60,.36],[1174.66,.98,1.05]], type: 'sine', lead2: 'sine', dly: .36, fb: .44, wet: .38, vol: .095 },
+      // The Lighthouse: Majestic coastal stone-rotunda brass & harbor bell fanfare (Eb Major)
+      'region-light-song':        { bass: [155.56, 233.08, 155.56], chord: [311.13, 392.00, 466.16, 622.25], lead: [[311.13,.00,.16],[466.16,.16,.16],[622.25,.32,.22],[587.33,.54,.14],[622.25,.68,.26],[932.33,.96,1.05]], type: 'triangle', lead2: 'sine', dly: .15, fb: .40, wet: .32, vol: .115 },
+      'region-light-night-song':  { bass: [155.56, 196.00, 155.56], chord: [311.13, 392.00, 466.16, 587.33], lead: [[311.13,.00,.20],[392.00,.20,.20],[466.16,.40,.22],[622.25,.64,.36],[587.33,1.02,1.05]], type: 'triangle', lead2: 'sine', dly: .21, fb: .44, wet: .36, vol: .105 },
+      // Harbor Town: Sunny Mediterranean harbor accordion-swing (Day) / Velvety jazz vibraharp (Night) (G6)
+      'region-town-song':         { bass: [196.00, 293.66, 196.00], chord: [392.00, 493.88, 587.33, 659.25], lead: [[392.00,.00,.10],[493.88,.10,.10],[587.33,.20,.12],[659.25,.32,.14],[783.99,.46,.32],[659.25,.80,.14],[783.99,.94,.92]], type: 'triangle', lead2: 'sine', dly: .11, fb: .22, wet: .18, vol: .115 },
+      'region-town-night-song':   { bass: [196.00, 246.94, 196.00], chord: [392.00, 493.88, 659.25, 739.99], lead: [[392.00,.00,.18],[493.88,.18,.18],[659.25,.36,.22],[739.99,.60,.34],[783.99,.96,1.05]], type: 'sine', lead2: 'triangle', dly: .22, fb: .32, wet: .28, vol: .105 },
+      // Pattern Pier: Snappy rhythmic Mario-Party boardwalk marimba & chime flourish (F Major)
+      'region-patterns-song':     { bass: [174.61, 261.63, 174.61], chord: [349.23, 440.00, 523.25, 659.25], lead: [[349.23,.00,.09],[440.00,.09,.09],[523.25,.18,.09],[587.33,.27,.10],[698.46,.38,.28],[587.33,.68,.10],[698.46,.80,.92]], type: 'triangle', lead2: 'sine', dly: .09, fb: .18, wet: .14, vol: .115 },
+      'region-patterns-night-song':{ bass: [174.61, 220.00, 174.61], chord: [349.23, 440.00, 523.25, 659.25], lead: [[349.23,.00,.14],[523.25,.14,.14],[659.25,.28,.16],[698.46,.46,.32],[880.00,.82,1.00]], type: 'sine', lead2: 'triangle', dly: .16, fb: .24, wet: .20, vol: .10 }
+    };
+    var mf = fanfares[name]; if(!mf) return;
+    try {
+      // Gently duck BGM beneath the ~2.3s Mario Party board intro fanfare, then bloom smoothly into the region theme!
+      try { reefMusicDuck(2.35); } catch(e0){}
+      var t0 = c.currentTime + .03, master = c.createGain(), lp = c.createBiquadFilter(), dly = c.createDelay(1), fb = c.createGain(), wet = c.createGain();
+      lp.type = 'lowpass'; lp.frequency.value = mf.lp || 4600; lp.Q.value = .35;
+      dly.delayTime.value = mf.dly; fb.gain.value = mf.fb; wet.gain.value = mf.wet;
+      master.gain.setValueAtTime(.0001, t0);
+      master.gain.exponentialRampToValueAtTime(1.0, t0 + .05);
+      master.gain.setValueAtTime(1.0, t0 + 1.85);
+      master.gain.exponentialRampToValueAtTime(.0001, t0 + 2.65);
+      lp.connect(master); lp.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(master);
+      master.connect(c.destination);
+      // 1. Warm bass foundation swell
+      mf.bass.forEach(function(freq, bi){
+        var o = c.createOscillator(), g = c.createGain(), st = t0 + bi * .52;
+        o.type = 'triangle'; o.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(.0001, st); g.gain.exponentialRampToValueAtTime(mf.vol * .58, st + .06);
+        g.gain.exponentialRampToValueAtTime(.0001, st + .68);
+        o.connect(g); g.connect(lp); o.start(st); o.stop(st + .74);
+      });
+      // 2. Lush bloom chord arriving right on the big title-card reveal beat (~0.52s)
+      mf.chord.forEach(function(freq, ci){
+        var o = c.createOscillator(), g = c.createGain(), st = t0 + .46 + ci * .025;
+        o.type = 'sine'; o.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(.0001, st); g.gain.exponentialRampToValueAtTime((mf.vol * .65) / mf.chord.length, st + .14);
+        g.gain.exponentialRampToValueAtTime(.0001, st + 1.65);
+        o.connect(g); g.connect(lp); o.start(st); o.stop(st + 1.72);
+      });
+      // 3. Sparkling Mario-Party melodic lead + octave shimmer
+      mf.lead.forEach(function(nt){
+        var freq = nt[0], st = t0 + nt[1], dur = nt[2];
+        var o = c.createOscillator(), g = c.createGain();
+        o.type = mf.type; o.frequency.setValueAtTime(freq, st);
+        g.gain.setValueAtTime(.0001, st); g.gain.exponentialRampToValueAtTime(mf.vol, st + .016);
+        g.gain.exponentialRampToValueAtTime(.0001, st + dur);
+        o.connect(g); g.connect(lp); o.start(st); o.stop(st + dur + .06);
+        // Delicate sparkle overtone
+        var o2 = c.createOscillator(), g2 = c.createGain();
+        o2.type = mf.lead2 || 'sine'; o2.frequency.setValueAtTime(freq * 2, st);
+        g2.gain.setValueAtTime(.0001, st); g2.gain.exponentialRampToValueAtTime(mf.vol * .24, st + .012);
+        g2.gain.exponentialRampToValueAtTime(.0001, st + Math.min(dur, .45));
+        o2.connect(g2); g2.connect(lp); o2.start(st); o2.stop(st + Math.min(dur, .45) + .05);
+      });
+    } catch(e){}
+  }
+  // Crisp Mario-Party cinematic transition sound effects (voyage bell, star-current warp glide, joyful tile land!)
+  function reefTransitionSfx(kind){
+    if(!reefSoundOn() || document.hidden) return;
     if(typeof reefCalm === 'function' && reefCalm()) return;
     var c = RM.busCtx || reefMusicCtx();
-    if(!c || c.state !== 'running' || typeof c.createOscillator !== 'function') return;
-    var motifs = {
-      'region-caves-song':         { notes: [440, 523.25, 659.25, 739.99, 880], step: .12, type: 'sine',     dur: .95, vol: .095, dly: .28 }, // A Dorian crystal chime
-      'region-caves-night-song':   { notes: [440, 587.33, 659.25, 739.99, 1046.5], step: .15, type: 'sine',  dur: 1.15, vol: .085, dly: .36 },
-      'region-captain-song':       { notes: [293.66, 440, 587.33, 698.46],     step: .11, type: 'triangle', dur: .78, vol: .11,  dly: .14 }, // D Minor heroic horn call
-      'region-captain-night-song': { notes: [293.66, 349.23, 440, 587.33],     step: .15, type: 'triangle', dur: 1.0, vol: .09,  dly: .22 },
-      'region-beach-song':         { notes: [523.25, 659.25, 739.99, 987.77],  step: .10, type: 'triangle', dur: .75, vol: .095, dly: .20 }, // C Lydian steel-drum sparkle
-      'region-beach-night-song':   { notes: [392.00, 493.88, 587.33, 739.99],  step: .14, type: 'sine',     dur: .95, vol: .085, dly: .25 },
-      'region-lagoon-song':        { notes: [293.66, 369.99, 440, 587.33, 739.99], step: .11, type: 'sine', dur: 1.0, vol: .09,  dly: .30 }, // D Major storybook harp
-      'region-lagoon-night-song':  { notes: [587.33, 739.99, 880, 1174.66],    step: .14, type: 'sine',     dur: 1.05, vol: .075, dly: .34 },
-      'region-light-song':         { notes: [311.13, 466.16, 622.25, 932.33],  step: .14, type: 'sine',     dur: .95, vol: .095, dly: .12 }, // Eb Major lighthouse bell
-      'region-light-night-song':   { notes: [311.13, 392.00, 466.16, 622.25],  step: .16, type: 'triangle', dur: 1.05, vol: .085, dly: .18 },
-      'region-town-song':          { notes: [392.00, 493.88, 587.33, 659.25, 783.99], step: .08, type: 'triangle', dur: .62, vol: .095, dly: .09 }, // G6 harbor swing
-      'region-town-night-song':    { notes: [392.00, 493.88, 659.25, 739.99],  step: .14, type: 'sine',     dur: .92, vol: .085, dly: .20 },
-      'region-patterns-song':      { notes: [349.23, 440, 523.25, 587.33, 698.46], step: .075, type: 'triangle', dur: .52, vol: .095, dly: .06 }, // F Major marimba pattern
-      'region-patterns-night-song':{ notes: [349.23, 523.25, 659.25, 698.46],  step: .11, type: 'sine',     dur: .80, vol: .080, dly: .14 }
-    };
-    var mf = motifs[name]; if(!mf) return;
+    if(!c || typeof c.createOscillator !== 'function') return;
+    if(c.state === 'suspended' && c.resume){ try { c.resume(); } catch(e){} }
+    if(c.state !== 'running') return;
     try {
-      var t0 = c.currentTime + .03, out = c.createGain(), dly = c.createDelay(1), fb = c.createGain(), wet = c.createGain();
-      dly.delayTime.value = mf.dly; fb.gain.value = .36; wet.gain.value = .32;
-      out.gain.value = 1;
-      out.connect(c.destination); out.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(c.destination);
-      mf.notes.forEach(function(freq, idx){
-        var o = c.createOscillator(), g = c.createGain(), st = t0 + idx * mf.step;
-        o.type = mf.type; o.frequency.setValueAtTime(freq, st);
-        g.gain.setValueAtTime(.0001, st);
-        g.gain.exponentialRampToValueAtTime(mf.vol, st + .018);
-        g.gain.exponentialRampToValueAtTime(.0001, st + mf.dur);
-        o.connect(g); g.connect(out); o.start(st); o.stop(st + mf.dur + .05);
-      });
+      var t0 = c.currentTime + .01, out = c.createGain(); out.gain.value = 1; out.connect(c.destination);
+      function note(f0, f1, at, dur, vol, type){
+        var o = c.createOscillator(), g = c.createGain(), st = t0 + at;
+        o.type = type || 'sine'; o.frequency.setValueAtTime(f0, st);
+        if(f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, st + dur * .9);
+        g.gain.setValueAtTime(.0001, st); g.gain.exponentialRampToValueAtTime(vol, st + .014);
+        g.gain.exponentialRampToValueAtTime(.0001, st + dur);
+        o.connect(g); g.connect(out); o.start(st); o.stop(st + dur + .04);
+      }
+      if(kind === 'sail'){
+        // Ship's brass bell double-chime + airy sea-breeze rising shimmer
+        note(587.33, 587.33, .00, .42, .085, 'triangle');
+        note(1174.66, 1174.66, .00, .30, .035, 'sine');
+        note(880.00, 880.00, .14, .58, .095, 'triangle');
+        note(1760.00, 1760.00, .14, .40, .040, 'sine');
+        note(330.00, 660.00, .06, .55, .038, 'sine');
+      } else if(kind === 'warp'){
+        // Shimmering Mario-Party star-stream ascending glissando
+        [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98].forEach(function(f, i){
+          note(f, f * 1.04, i * .065, .36, .065, i % 2 ? 'sine' : 'triangle');
+        });
+      } else if(kind === 'land'){
+        // Joyful sparkly Mario-Party arrival double-pop chime
+        note(659.25, 659.25, .00, .20, .085, 'triangle');
+        note(987.77, 987.77, .07, .32, .095, 'triangle');
+        note(1318.51, 1318.51, .14, .46, .085, 'sine');
+      }
     } catch(e){}
   }
   function reefMusicEl(name){
@@ -71167,7 +71709,7 @@ window.JamboreeRegions = JamboreeRegions;
     });
     var prevCur = RM.cur;
     RM.cur = tg ? tg.name : null;
-    if(RM.cur && prevCur && RM.cur !== prevCur && /^region-/.test(RM.cur)){
+    if(RM.cur && prevCur && RM.cur !== prevCur && (/^region-/.test(RM.cur) || RM.cur === 'day-song' || RM.cur === 'night-song')){
       reefRegionArrivalSting(RM.cur);
     }
     if(RM.bus && RM.busCtx){
@@ -73313,6 +73855,55 @@ body.r3-full .r3-dice-ui{ bottom:max(22px, env(safe-area-inset-bottom, 0px)); }
   .r3-map-hint{ margin:0 0 6px; font-size:.86rem; }
 }
 body.reef-calm .r3-map.sea-on .r3-sea, body.reef-calm .r3-sea-me{ animation:none; }
+
+/* ---------- Mario Party-Style Cinematic Letterbox Bars & Region Intro Title Banner ---------- */
+.r3-cine{ position:absolute; inset:0; z-index:48; pointer-events:none; overflow:hidden; }
+.r3-cine.has-banner{ pointer-events:auto; cursor:pointer; }
+.r3-cine-bar{ position:absolute; left:0; right:0; height:clamp(26px, 6.2vh, 54px);
+  background:linear-gradient(180deg, #071625, #0c2236);
+  box-shadow:0 0 26px rgba(3, 14, 26, .52);
+  transition:transform .48s cubic-bezier(.22, 1, .36, 1), opacity .42s ease; }
+.r3-cine-bar.top{ top:0; border-bottom:2px solid rgba(255, 218, 122, .52); transform:translateY(-105%); }
+.r3-cine-bar.bot{ bottom:0; border-top:2px solid rgba(255, 218, 122, .52); transform:translateY(105%); }
+.r3-cine.bars-only .r3-cine-bar{ height:clamp(18px, 4.2vh, 36px); }
+.r3-cine.in .r3-cine-bar.top, .r3-cine.in .r3-cine-bar.bot{ transform:translateY(0); }
+.r3-cine.out .r3-cine-bar.top{ transform:translateY(-105%); opacity:0; }
+.r3-cine.out .r3-cine-bar.bot{ transform:translateY(105%); opacity:0; }
+.r3-cine-banner{ position:absolute; left:50%; bottom:calc(clamp(38px, 8.8vh, 72px) + env(safe-area-inset-bottom, 0px));
+  transform:translate(-50%, 24px) scale(.92); opacity:0;
+  display:flex; align-items:center; gap:14px; padding:11px 22px 12px 14px; max-width:min(460px, calc(100% - 32px));
+  border-radius:22px;
+  background:linear-gradient(180deg, #fffdf4 0%, #f6e7c4 100%);
+  border:2.5px solid #c9923d;
+  box-shadow:0 5px 0 #8a5b1a, 0 16px 38px rgba(8, 32, 48, .38), inset 0 2px 0 rgba(255, 255, 255, .85);
+  color:#3c220c; font-family:'Baloo 2',system-ui,sans-serif;
+  transition:transform .56s cubic-bezier(.16, 1, .3, 1) .14s, opacity .44s ease .14s; }
+.r3-cine.in .r3-cine-banner{ opacity:1; transform:translate(-50%, 0) scale(1); }
+.r3-cine .r3-cine-banner.out, .r3-cine.out .r3-cine-banner{ opacity:0; transform:translate(-50%, 16px) scale(.95); transition-delay:0s; transition-duration:.38s; }
+.r3-cine.night .r3-cine-banner{
+  background:linear-gradient(180deg, rgba(16, 42, 68, .94) 0%, rgba(9, 24, 44, .96) 100%);
+  border-color:#6de8ec; color:#effdff;
+  box-shadow:0 5px 0 #07192b, 0 16px 40px rgba(3, 12, 26, .62), 0 0 26px rgba(96, 236, 242, .28), inset 0 1px 0 rgba(190, 252, 255, .36); }
+.r3-cine-medallion{ width:48px; height:48px; flex:none; border-radius:16px; display:flex; align-items:center; justify-content:center;
+  background:linear-gradient(180deg, #ffe27a 0%, #e8a234 100%); color:#4f2804;
+  border:2px solid #fff7dc; box-shadow:0 3px 0 #9c6210, inset 0 1px 0 rgba(255, 255, 255, .7); }
+.r3-cine-medallion .cc-ic{ width:26px; height:26px; }
+.r3-cine.night .r3-cine-medallion{
+  background:linear-gradient(180deg, #42d4df 0%, #1d7a9c 100%); color:#052232;
+  border-color:#b2fcf8; box-shadow:0 3px 0 #0a3c54, 0 0 14px rgba(102, 244, 246, .42); }
+.r3-cine-copy{ display:flex; flex-direction:column; min-width:0; line-height:1.12; }
+.r3-cine-eyebrow{ font:800 .68rem/1 'Nunito Sans',system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; color:#a26720; }
+.r3-cine.night .r3-cine-eyebrow{ color:#84f2f4; }
+.r3-cine-title{ font:900 clamp(1.3rem, 3.6vw, 1.82rem)/1.08 'Baloo 2',system-ui,sans-serif; letter-spacing:-.01em; margin-top:2px; }
+.r3-cine-sub{ font:700 .8rem/1.22 'Nunito Sans',system-ui,sans-serif; color:#73502b; margin-top:2px; }
+.r3-cine.night .r3-cine-sub{ color:#bfe8f2; }
+.r3-cine-spark{ font-size:1.2rem; color:#e59d28; opacity:.9; margin-left:4px; animation:r3CineSpark 1.6s ease-in-out infinite; }
+.r3-cine.night .r3-cine-spark{ color:#88fcf8; }
+@keyframes r3CineSpark{ 0%,100%{ transform:scale(.9) rotate(0deg); opacity:.7; } 50%{ transform:scale(1.22) rotate(24deg); opacity:1; } }
+/* Tuck HUD pills cleanly out of the way while the Mario-Party intro banner & letterbox bars play */
+body.r3-cine-active .r3-hud, body.r3-cine-active .r3-topbtn, body.r3-cine-active .r3-menubtn, body.r3-cine-active .rb-overlay, body.r3-cine-active .rb-guide{ opacity:0 !important; transform:translateY(-10px); pointer-events:none !important; transition:opacity .26s ease, transform .26s ease; }
+.r3-hud, .r3-topbtn, .r3-menubtn, .rb-overlay{ transition:opacity .38s ease, transform .38s ease; }
+body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; transition:none !important; }
 /* end of src/css/reef-3d.css */
 /* from src/css/region-boards.css */
 .rb-root { position:relative; min-height:100svh; isolation:isolate; background:linear-gradient(180deg,#74d9e3,#0d6077); color:#123b49; }
@@ -73511,9 +74102,23 @@ body:has(.rpg-stage-intro) .r3-menubtn,body:has(.rpg-stage-intro) .ask-btn{visib
 /* end of src/css/encounter-stage.css */
 /* from src/css/region-travel.css */
 /* A drawn sea crossing between destinations. The overlay owns taps until it is gone. */
-.region-travel{position:fixed;inset:0;z-index:99991;overflow:hidden;isolation:isolate;pointer-events:auto;background:#61bed0;color:#fffaf0;animation:rt-enter .22s ease-out both;font-family:var(--font-display,'Baloo 2',system-ui,sans-serif);}
-.region-travel::after{content:"";position:absolute;inset:0;z-index:8;pointer-events:none;box-shadow:inset 0 0 110px rgba(9,58,80,.14);}
-.region-travel.rt-arriving{animation:rt-leave .54s ease-in .18s both;}
+.region-travel{position:fixed;inset:0;z-index:99991;overflow:hidden;isolation:isolate;pointer-events:auto;background:#61bed0;color:#fffaf0;animation:rt-enter .24s ease-out both;font-family:var(--font-display,'Baloo 2',system-ui,sans-serif);}
+.region-travel::after{content:"";position:absolute;inset:0;z-index:8;pointer-events:none;box-shadow:inset 0 0 110px rgba(9,58,80,.22);}
+.region-travel.rt-arriving{animation:rt-leave .68s cubic-bezier(.4,0,.2,1) .06s both;}
+.rt-bars{position:absolute;inset:0;z-index:9;pointer-events:none;}
+.rt-bar{position:absolute;left:0;right:0;height:clamp(28px,6.5vh,56px);background:linear-gradient(180deg,#081828,#0d2538);box-shadow:0 0 24px rgba(0,0,0,.35);}
+.rt-bar.top{top:0;border-bottom:2px solid rgba(255,216,120,.45);}
+.rt-bar.bot{bottom:0;border-top:2px solid rgba(255,216,120,.45);}
+.rt-night .rt-sky{background:linear-gradient(180deg,#0a1732 0%,#142d52 60%,#26496e 100%);}
+.rt-night .rt-sun{background:#eef8ff;box-shadow:0 0 0 14px rgba(180,234,255,.16),0 0 70px 26px rgba(154,230,255,.42);}
+.rt-night .rt-water{background:linear-gradient(180deg,#124463 0%,#0c2c48 56%,#071b30 100%);}
+.rt-night .rt-cloud{background:rgba(164,198,230,.24);}
+.rt-night .rt-stars{position:absolute;inset:0;background-image:radial-gradient(2px 2px at 14% 22%,#fff8d8 60%,transparent),radial-gradient(2px 2px at 28% 14%,#c8f8ff 60%,transparent),radial-gradient(2.5px 2.5px at 46% 26%,#fff 60%,transparent),radial-gradient(2px 2px at 66% 18%,#ffe59a 60%,transparent),radial-gradient(2px 2px at 84% 28%,#d2fcff 60%,transparent),radial-gradient(1.5px 1.5px at 37% 38%,#fff 60%,transparent),radial-gradient(1.5px 1.5px at 74% 40%,#b8f2ff 60%,transparent);opacity:.9;}
+.rt-gull{position:absolute;width:24px;height:10px;border-top:3px solid rgba(255,252,240,.85);border-radius:50% 50% 0 0;opacity:.85;}
+.rt-gull-one{left:22%;top:26%;animation:rt-cloud 2.6s ease-in-out infinite alternate;}
+.rt-gull-two{left:30%;top:22%;transform:scale(.75);animation:rt-cloud 3.1s ease-in-out infinite alternate-reverse;}
+.rt-night .rt-gull{opacity:.35;}
+.rt-caption{position:absolute;z-index:10;left:50%;bottom:calc(clamp(36px,8vh,68px) + env(safe-area-inset-bottom,0px));width:min(440px,calc(100% - 36px));box-sizing:border-box;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;text-align:center;padding:12px 22px 14px;border:2px solid rgba(255,222,138,.78);border-radius:20px;background:linear-gradient(180deg,rgba(12,56,78,.86),rgba(8,36,54,.92));box-shadow:0 12px 32px rgba(4,24,40,.42),inset 0 1px 0 rgba(255,255,255,.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);line-height:1.1;}
 .rt-sky{position:absolute;inset:0 0 43%;background:linear-gradient(180deg,#5ab7df 0%,#a8e2e1 68%,#f7dcad 100%);}
 .rt-sun{position:absolute;top:12%;right:21%;width:clamp(45px,9vw,95px);aspect-ratio:1;border-radius:50%;background:#fff4c7;box-shadow:0 0 0 18px rgba(255,242,191,.22),0 0 70px 30px rgba(255,240,175,.45);}
 .rt-cloud{position:absolute;width:clamp(100px,23vw,250px);height:30px;border-radius:50%;background:rgba(255,255,245,.8);filter:blur(1px);}
@@ -73530,8 +74135,7 @@ body:has(.rpg-stage-intro) .r3-menubtn,body:has(.rpg-stage-intro) .ask-btn{visib
 .rt-spark{position:absolute;width:34px;height:5px;border-radius:50%;background:#e5f9da;box-shadow:0 0 18px #e5f9da;opacity:.6;transform:rotate(-5deg);}.rt-spark-one{top:43%;left:17%;}.rt-spark-two{top:73%;right:22%;width:20px;}
 .rt-vessel{position:absolute;z-index:4;left:50%;top:54%;width:clamp(160px,32vw,270px);transform:translate(-50%,-66%);animation:rt-sail 1.42s cubic-bezier(.25,.05,.7,.95) both;filter:drop-shadow(0 12px 10px rgba(11,69,83,.28));}
 .rt-vessel svg{display:block;width:100%;height:auto;animation:rt-bob .5s ease-in-out infinite alternate;}
-.rt-caption{position:absolute;z-index:5;left:50%;bottom:calc(7% + env(safe-area-inset-bottom,0px));width:min(430px,calc(100% - 36px));box-sizing:border-box;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;text-align:center;padding:11px 20px 13px;border:1px solid rgba(255,255,255,.45);border-radius:20px;background:rgba(8,65,88,.72);box-shadow:0 8px 25px rgba(8,53,75,.18);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);line-height:1.1;}
-.rt-status{font:800 .8rem var(--font-body,system-ui,sans-serif);text-transform:uppercase;letter-spacing:.12em;color:#d1f9eb;}.rt-name{font:900 clamp(1.45rem,4vw,2.2rem)/1.12 var(--font-display,'Baloo 2',system-ui,sans-serif);}.rt-voyage{margin-top:3px;font:700 .82rem var(--font-body,system-ui,sans-serif);color:#d9f4ec;}
+.rt-status{font:800 .8rem var(--font-body,system-ui,sans-serif);text-transform:uppercase;letter-spacing:.14em;color:#ffe694;}.rt-name{font:900 clamp(1.45rem,4vw,2.2rem)/1.12 var(--font-display,'Baloo 2',system-ui,sans-serif);}.rt-voyage{margin-top:3px;font:700 .82rem var(--font-body,system-ui,sans-serif);color:#d9f4ec;}
 .region-travel[data-destination="caves"] .rt-island-right{background:linear-gradient(145deg,#83969a,#536f7e 60%,#2b6377);}.region-travel[data-destination="beach"] .rt-island-right{background:linear-gradient(160deg,#d7c78f,#b6a978 65%,#6e9479);}.region-travel[data-destination="light"] .rt-sun{box-shadow:0 0 0 22px rgba(255,242,191,.28),0 0 100px 45px rgba(255,240,175,.6);}.region-travel[data-destination="captain"] .rt-island-right{background:linear-gradient(160deg,#d0ad79,#967b6b 65%,#4d777c);}
 @keyframes rt-enter{from{opacity:0}to{opacity:1}}
 @keyframes rt-leave{from{opacity:1}to{opacity:0}}

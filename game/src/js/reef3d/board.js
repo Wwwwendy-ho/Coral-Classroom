@@ -612,198 +612,255 @@
         parts.neck = neck;
       } else {
         // Redesigned Plush Lumi: organic sculpted teardrop lantern-spirit matching Shelly's hand-crafted charm!
-        // 1. Custom 512x256 painted canvas UV texture: starry deep-sapphire crown, iridescent ocean-teal flanks,
-        //    glowing bioluminescent swirl/constellation markings along her back & flanks, and creamy pale-mint belly!
+        // 1. Custom 512x512 hand-painted Nintendo-plush UV texture (matching Shelly's soft pastel quality!):
+        //    Cozy twilight-periwinkle velvet crown & back -> soft seafoam-aqua flanks -> warm pearl-cream belly,
+        //    delicate golden constellation star-freckles on her back, and soft airbrushed rosy cheek blush!
         function lumiSkinTexture(){
-          var c = document.createElement('canvas'); c.width = 512; c.height = 256; var g = c.getContext('2d');
-          var bg = g.createLinearGradient(0, 0, 0, 256);
-          bg.addColorStop(0.00, '#143b78');
-          bg.addColorStop(0.28, '#1e5ba0');
-          bg.addColorStop(0.54, '#2e8bc4');
-          bg.addColorStop(0.72, '#7ce0ea');
-          bg.addColorStop(0.84, '#cffaf5');
-          bg.addColorStop(1.00, '#e8fffb');
-          g.fillStyle = bg; g.fillRect(0, 0, 512, 256);
-          // Soft scalloped ocean-wave cape border separating sapphire back from creamy belly
-          g.fillStyle = 'rgba(130, 248, 245, 0.34)';
-          for(var sc = 0; sc < 16; sc++){
-            g.beginPath(); g.arc(sc * 32 + 16, 156, 20, 0, Math.PI * 2); g.fill();
+          var c = document.createElement('canvas'); c.width = 512; c.height = 512; var g = c.getContext('2d');
+          // Note: LatheGeometry UV v=1 is TOP (canvas y=0), v=0 is BOTTOM (canvas y=512);
+          // UV u=0.25 is +Z (FRONT face), u=0.75 is -Z (BACK/tail).
+          var bg = g.createLinearGradient(0, 0, 0, 512);
+          bg.addColorStop(0.00, '#3656b8'); // Cozy twilight-periwinkle crown
+          bg.addColorStop(0.26, '#4d76d4'); // Soft royal periwinkle-lavender back
+          bg.addColorStop(0.46, '#6bb2e8'); // Dreamy pastel sky-aqua flanks
+          bg.addColorStop(0.58, '#a8f0ee'); // Soft seafoam mint cheek blend
+          bg.addColorStop(0.68, '#f8f2e0'); // Warm creamy pearl chin & belly
+          bg.addColorStop(1.00, '#fffaf0'); // Plush ivory underbelly
+          g.fillStyle = bg; g.fillRect(0, 0, 512, 512);
+          // Soft gentle scalloped cream-aqua belly seam wave
+          var seamGr = g.createLinearGradient(0, 278, 0, 345);
+          seamGr.addColorStop(0, 'rgba(255,250,236,0)');
+          seamGr.addColorStop(0.52, 'rgba(255,248,232,0.52)');
+          seamGr.addColorStop(1, 'rgba(255,250,238,0.92)');
+          g.fillStyle = seamGr;
+          g.beginPath(); g.moveTo(0, 512);
+          for(var sx = 0; sx <= 512; sx += 8){
+            var sy = 306 + Math.sin(sx * Math.PI * 2 / 512 * 6) * 9;
+            g.lineTo(sx, sy);
           }
-          // Glowing bioluminescent chevron wave ribbons & pearl star-spots along dorsal & flank regions (rich detail from behind!)
-          g.strokeStyle = 'rgba(148, 255, 248, 0.72)'; g.lineWidth = 5; g.lineCap = 'round';
-          for(var w = 0; w < 4; w++){
-            var wx = 44 + w * 118;
-            g.beginPath(); g.moveTo(wx, 72); g.quadraticCurveTo(wx + 24, 52, wx + 48, 72); g.stroke();
-            g.beginPath(); g.moveTo(wx + 12, 108); g.quadraticCurveTo(wx + 32, 92, wx + 52, 108); g.stroke();
+          g.lineTo(512, 512); g.closePath(); g.fill();
+          // Subtle pastel lavender-rose blush glow around her cheeks (u ≈ 0.18 & 0.32 -> x ≈ 92 & 164, y ≈ 290)
+          [94, 162].forEach(function(bx){
+            var bl = g.createRadialGradient(bx, 286, 4, bx, 286, 30);
+            bl.addColorStop(0, 'rgba(255,152,178,0.72)');
+            bl.addColorStop(0.55, 'rgba(255,168,192,0.34)');
+            bl.addColorStop(1, 'rgba(255,168,192,0)');
+            g.fillStyle = bl; g.beginPath(); g.arc(bx, 286, 30, 0, Math.PI * 2); g.fill();
+          });
+          // Delicate golden star-freckles & tiny pearl constellation dots across her twilight-periwinkle back!
+          function drawStar(cxS, cyS, rS, col){
+            var halo = g.createRadialGradient(cxS, cyS, 1, cxS, cyS, rS * 2.4);
+            halo.addColorStop(0, col); halo.addColorStop(0.45, 'rgba(180,248,255,0.35)'); halo.addColorStop(1, 'rgba(180,248,255,0)');
+            g.fillStyle = halo; g.beginPath(); g.arc(cxS, cyS, rS * 2.4, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#fff9d4';
+            g.beginPath();
+            for(var k = 0; k < 8; k++){
+              var a = k * Math.PI / 4, rr = k % 2 ? rS * .35 : rS;
+              if(k === 0) g.moveTo(cxS + Math.cos(a) * rr, cyS + Math.sin(a) * rr);
+              else g.lineTo(cxS + Math.cos(a) * rr, cyS + Math.sin(a) * rr);
+            }
+            g.closePath(); g.fill();
           }
-          // Soft luminous constellation dots with radial halos
-          var spots = [[64,46,9],[128,62,7],[192,42,10],[256,56,11],[320,44,9],[384,60,8],[448,48,9],
-                       [96,94,8],[160,118,7],[224,96,9],[288,116,8],[352,92,9],[416,114,7],[480,96,8],
-                       [48,132,6],[144,138,6],[256,128,8],[368,138,6],[464,132,6]];
-          spots.forEach(function(sp){
-            var gr = g.createRadialGradient(sp[0], sp[1], 1, sp[0], sp[1], sp[2] * 1.9);
-            gr.addColorStop(0, 'rgba(232,255,252,0.95)');
-            gr.addColorStop(0.45, 'rgba(120,248,242,0.58)');
-            gr.addColorStop(1, 'rgba(120,248,242,0)');
-            g.fillStyle = gr; g.beginPath(); g.arc(sp[0], sp[1], sp[2] * 1.9, 0, Math.PI * 2); g.fill();
+          [[384,116,9],[342,148,6],[426,148,6],[360,192,7],[408,192,7],[384,166,6],
+           [298,136,5],[470,136,5],[268,176,5],[500,176,5],[322,226,5],[446,226,5],
+           [128,96,7],[96,124,4],[160,124,4]].forEach(function(st){
+            drawStar(st[0], st[1], st[2], 'rgba(255,244,184,0.88)');
           });
           var t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
         }
-        // Sculpted graceful curved scalloped fin helper (bezier ExtrudeGeometry just like Shelly's paddle!)
+        // Sculpted graceful betta-ribbon fin helper (tapered, swept, delicately curved!)
         function lumiFinGeo(len, wid, sweep){
           var s = new THREE.Shape();
-          s.moveTo(0, -wid * .38);
-          s.bezierCurveTo(len * .35, -wid * .82, len * .82, -wid * .56 - sweep, len, -sweep * .75);
-          s.quadraticCurveTo(len * 1.06, -sweep * .22, len * .88, wid * .18 - sweep * .35);
-          s.quadraticCurveTo(len * .68, wid * .48, len * .38, wid * .44);
-          s.bezierCurveTo(len * .18, wid * .50, len * .05, wid * .38, 0, wid * .34);
+          s.moveTo(0, -wid * .30);
+          s.bezierCurveTo(len * .30, -wid * .72, len * .78, -wid * .46 - sweep, len, -sweep * .82);
+          s.quadraticCurveTo(len * 1.04, -sweep * .22, len * .86, wid * .20 - sweep * .32);
+          s.quadraticCurveTo(len * .62, wid * .46, len * .34, wid * .38);
+          s.bezierCurveTo(len * .16, wid * .40, len * .04, wid * .28, 0, wid * .24);
           s.closePath();
-          var geo = new THREE.ExtrudeGeometry(s, { depth: .028, bevelEnabled: true, bevelSize: .038, bevelThickness: .038, bevelSegments: 3, curveSegments: 14 });
-          geo.translate(0, 0, -.014);
+          var geo = new THREE.ExtrudeGeometry(s, { depth: .022, bevelEnabled: true, bevelSize: .028, bevelThickness: .028, bevelSegments: 3, curveSegments: 16 });
+          geo.translate(0, 0, -.011);
           return geo;
         }
-        // 2. Sculpted organic teardrop-plush body (LatheGeometry with plump cheeks & graceful tapered rear!)
-        var lPts = [], LN = 28;
+        function plushMat(col, opts){
+          return new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: .72, metalness: .04 }, opts || {}));
+        }
+        // 2. Resculpted Nintendo-plush teardrop baby-lanternfish body (chubby cheeks + tapered mermaid tail peduncle, ZERO black outline!)
+        var lPts = [], LN = 30;
         for(var li = 0; li <= LN; li++){
           var lt = li / LN, th = Math.PI - lt * Math.PI;
           var rBase = Math.sin(th);
-          // Slightly fuller rounded belly & plump plush profile
-          var rPlush = Math.pow(Math.max(0, rBase), .82) * (.68 + .05 * Math.sin(lt * Math.PI * 2));
-          lPts.push(new THREE.Vector2(rPlush, Math.cos(th) * .60));
+          // Soft slightly pear-cheeked profile (fuller cuddly lower cheeks, gentle rounded crown)
+          var rPlush = Math.pow(Math.max(0, rBase), .86) * (.62 + .06 * Math.sin(lt * Math.PI * 1.6));
+          lPts.push(new THREE.Vector2(rPlush, Math.cos(th) * .54));
         }
-        var lGeo = new THREE.LatheGeometry(lPts, 36);
+        var lGeo = new THREE.LatheGeometry(lPts, 40);
         var lPos = lGeo.attributes.position;
         for(var lv = 0; lv < lPos.count; lv++){
           var lx = lPos.getX(lv), ly = lPos.getY(lv), lz = lPos.getZ(lv);
-          // Elongate gently front-to-back, widen plump cheeks in front (+Z), and taper smoothly toward tail (-Z)
-          var frontK = Math.max(0, lz / .70), backK = Math.max(0, -lz / .70);
-          var xNew = lx * (.94 + .10 * frontK - .24 * backK * backK);
-          var yNew = ly * (.96 - .16 * backK * backK) + .04 * backK;
-          var zNew = lz * (1.18 + .10 * backK);
+          var frontK = Math.max(0, lz / .66), backK = Math.max(0, -lz / .66);
+          // Wider soft plump cheeks near the lower face, graceful tapering caudal body toward her flowing fantail!
+          var cheekBoost = frontK * Math.max(0, 1 - Math.abs(ly + .06) * 2.2) * .12;
+          var xNew = lx * (.92 + cheekBoost - .34 * backK * backK);
+          var yNew = ly * (.92 - .22 * backK * backK) + .05 * backK;
+          var zNew = lz * (1.24 + .22 * backK);
           lPos.setXYZ(lv, xNew, yNew, zNew);
         }
         lGeo.computeVertexNormals();
-        var lumiBody = mesh(lGeo, new THREE.MeshToonMaterial({ map: lumiSkinTexture(), gradientMap: grad }), 0, .94, 0);
+        var lumiBodyMat = new THREE.MeshStandardMaterial({
+          map: lumiSkinTexture(), roughness: .74, metalness: .04,
+          emissive: '#3e7cc8', emissiveIntensity: .22
+        });
+        var lumiBody = new THREE.Mesh(lGeo, lumiBodyMat);
+        lumiBody.position.set(0, .92, 0); lumiBody.userData.noOutline = true;
         body.add(lumiBody);
-        // Sculpted plump glowing forehead crown & soft translucent iridescent dorsal ribbon crest (gorgeous from behind!)
+
+        // 3. Dainty opalescent lavender-aqua scalloped dorsal ribbon crest & tiny pearl-gold spine jewels!
         var dorsalRibbon = new THREE.Group();
-        var dColA = M('#54e4ee', { transparent: true, opacity: .88 }), dColB = M('#9efcf8', { transparent: true, opacity: .82 });
-        var crestGeo = lumiFinGeo(.34, .22, -.06);
+        var finMatA = plushMat('#86c8f8', { emissive: '#4aa8e8', emissiveIntensity: .32, transparent: true, opacity: .88, roughness: .42 });
+        var finMatB = plushMat('#c4b4fc', { emissive: '#8e7ef0', emissiveIntensity: .28, transparent: true, opacity: .86, roughness: .42 });
+        var crestGeo = lumiFinGeo(.30, .18, -.08);
         [
-          { y: 1.48, z: -.08, sc: 1.05, rx: -.48, mat: dColA },
-          { y: 1.40, z: -.32, sc: .92,  rx: -.68, mat: dColB },
-          { y: 1.26, z: -.54, sc: .78,  rx: -.86, mat: dColA }
+          { y: 1.40, z: -.08, sc: 1.02, rx: -.52, mat: finMatB },
+          { y: 1.32, z: -.30, sc: .88,  rx: -.72, mat: finMatA },
+          { y: 1.18, z: -.50, sc: .74,  rx: -.92, mat: finMatB }
         ].forEach(function(cr){
-          var fm = mesh(crestGeo, cr.mat, 0, cr.y, cr.z);
+          var fm = new THREE.Mesh(crestGeo, cr.mat);
+          fm.position.set(0, cr.y, cr.z);
           fm.rotation.set(cr.rx, Math.PI * .5, Math.PI * .5);
-          fm.scale.setScalar(cr.sc);
-          fm.userData.noOutline = true;
+          fm.scale.setScalar(cr.sc); fm.userData.noOutline = true;
           dorsalRibbon.add(fm);
         });
         body.add(dorsalRibbon);
-        // Glowing raised pearl-starlight jewels along Lumi's back ridge & cheeks (crisp glowing accents from every angle!)
-        var pearlGlowMat = new THREE.MeshBasicMaterial({ color: '#c4fffb' });
-        [[0, 1.44, -.22, .052], [0, 1.32, -.46, .048], [0, 1.14, -.64, .042],
-         [-.34, 1.24, -.36, .044], [.34, 1.24, -.36, .044],
-         [-.44, 1.04, -.26, .040], [.44, 1.04, -.26, .040],
-         [-.26, 1.04, -.58, .038], [.26, 1.04, -.58, .038]].forEach(function(pt){
-          var pOrb = new THREE.Mesh(new THREE.SphereGeometry(pt[3], 10, 8), pearlGlowMat);
-          pOrb.position.set(pt[0], pt[1], pt[2]); pOrb.userData.noOutline = true; body.add(pOrb);
+        // Subtle golden-pearl constellation stars & freckles down her twilight-periwinkle back (magical from behind!)
+        var pearlDotMat = new THREE.MeshBasicMaterial({ color: '#fff4bc' });
+        [[0, 1.38, -.18, .038], [0, 1.28, -.40, .036], [0, 1.12, -.60, .032],
+         [-.26, 1.22, -.34, .030], [.26, 1.22, -.34, .030],
+         [-.34, 1.04, -.46, .026], [.34, 1.04, -.46, .026]].forEach(function(pt){
+          var pOrb = new THREE.Mesh(new THREE.OctahedronGeometry(pt[3], 0), pearlDotMat);
+          pOrb.position.set(pt[0], pt[1], pt[2]); pOrb.rotation.set(.4, .6, .3); pOrb.userData.noOutline = true; body.add(pOrb);
         });
-        // Adorable plush chubby cheeks, tiny cute iridescent ear-fins, sweet gentle smile & big expressive glossy Nintendo eyes!
+
+        // 4. Sculpted swept fairy-ear fins, airbrushed rosy blush cheeks & sweet dainty ':3' smile!
+        var blushTex = null;
+        try {
+          var bc2 = document.createElement('canvas'); bc2.width = bc2.height = 64;
+          var bg2 = bc2.getContext('2d'), bgr = bg2.createRadialGradient(32, 32, 3, 32, 32, 30);
+          bgr.addColorStop(0, 'rgba(255,148,176,0.92)'); bgr.addColorStop(0.55, 'rgba(255,162,188,0.48)'); bgr.addColorStop(1, 'rgba(255,162,188,0)');
+          bg2.fillStyle = bgr; bg2.fillRect(0, 0, 64, 64);
+          blushTex = new THREE.CanvasTexture(bc2);
+        } catch(e){}
         [-1, 1].forEach(function(sd){
-          // Soft rosy coral-pink Nintendo blush flush right under each eye
-          var ck = new THREE.Mesh(
-            new THREE.SphereGeometry(.105, 14, 10),
-            new THREE.MeshBasicMaterial({ color: '#ff8ab6', transparent: true, opacity: .72, depthWrite: false })
+          // Soft airbrushed rosy coral-pink blush right beneath each cheerful eye
+          var blM = new THREE.Mesh(
+            new THREE.PlaneGeometry(.24, .14),
+            new THREE.MeshBasicMaterial({ map: blushTex, color: '#ff8eb4', transparent: true, opacity: .90, depthWrite: false, side: THREE.DoubleSide })
           );
-          ck.position.set(sd * .34, .95, .69);
-          ck.scale.set(1.16, .58, .22); ck.rotation.y = sd * .44; ck.userData.noOutline = true; body.add(ck);
-          // Cute scalloped iridescent ear-fin framing each side of her head
-          var earF = mesh(lumiFinGeo(.28, .18, -.05), M('#5adcf0', { transparent: true, opacity: .88 }), sd * .50, 1.24, .18);
-          earF.scale.x = sd; earF.rotation.set(.15, -sd * .45, sd * .55); earF.userData.noOutline = true; body.add(earF);
-          // Gentle curved eyelash / brow accent framing her big soulful eyes
-          var lash = mesh(new THREE.TorusGeometry(.11, .016, 6, 12, Math.PI * .65), M('#102848'), sd * .27, 1.24, .69);
-          lash.rotation.set(-.18, sd * .32, Math.PI * .18 - sd * .16); lash.userData.noOutline = true; body.add(lash);
+          blM.position.set(sd * .33, .89, .735);
+          blM.rotation.set(.08, sd * .44, -sd * .06); blM.userData.noOutline = true; body.add(blM);
+          // Cute softly swept opalescent ear-fin framing her face gently (swept backward, not sticking straight out!)
+          var earF = new THREE.Mesh(lumiFinGeo(.26, .16, -.08), finMatB);
+          earF.position.set(sd * .46, 1.18, .12);
+          earF.scale.x = sd; earF.rotation.set(.18, -sd * .68, sd * .38); earF.userData.noOutline = true;
+          body.add(earF);
         });
-        // Sweet friendly ':3' cat-spirit smile (warm & super cute!)
+        // Dainty warm indigo ':3' smile sitting crisply on her plump front muzzle!
+        var smileMat = plushMat('#1e3262', { roughness: .42 });
         [-1, 1].forEach(function(sd){
-          var smL = mesh(new THREE.TorusGeometry(.082, .019, 8, 16, Math.PI * .92), M('#143252'), sd * .078, .82, .77);
-          smL.rotation.z = Math.PI * 1.04; smL.rotation.x = -.18; body.add(smL);
+          var smL = new THREE.Mesh(new THREE.TorusGeometry(.068, .017, 8, 16, Math.PI * .90), smileMat);
+          smL.position.set(sd * .064, .81, .795);
+          smL.rotation.z = Math.PI * 1.05; smL.rotation.x = -.14; smL.userData.noOutline = true;
+          body.add(smL);
         });
-        parts.mouth = new THREE.Object3D(); parts.mouth.position.set(0, .77, .78); body.add(parts.mouth);
-        // Large soulful glossy eyes with aqua iris glow & twin sparkling catchlights
-        function lumiEye(x, y, z, r){
+        parts.mouth = new THREE.Object3D(); parts.mouth.position.set(0, .76, .76); body.add(parts.mouth);
+
+        // 5. Bright, cheerful, wide-eyed Nintendo-plush eyes (joyful & expressive like Shelly — never sleepy!)
+        function lumiEye(side, x, y, z, r){
           var e = new THREE.Group(); e.position.set(x, y, z);
-          e.add(mesh(new THREE.SphereGeometry(r, 18, 14), M('#ffffff')));
-          var iris = mesh(new THREE.SphereGeometry(r * .74, 16, 12), M('#102644'), 0, -.01, r * .44); e.add(iris);
-          var aquaArc = new THREE.Mesh(new THREE.SphereGeometry(r * .50, 12, 10), new THREE.MeshBasicMaterial({ color: '#4cf0f5' }));
-          aquaArc.position.set(0, -r * .26, r * .76); aquaArc.scale.set(.95, .48, .45); aquaArc.userData.noOutline = true; e.add(aquaArc);
-          var glint1 = new THREE.Mesh(new THREE.SphereGeometry(r * .24, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-          glint1.position.set(r * .24, r * .28, r * 1.02); glint1.userData.noOutline = true; e.add(glint1);
-          var glint2 = new THREE.Mesh(new THREE.SphereGeometry(r * .12, 8, 6), new THREE.MeshBasicMaterial({ color: '#d8ffff' }));
-          glint2.position.set(-r * .20, -r * .14, r * 1.01); glint2.userData.noOutline = true; e.add(glint2);
+          e.rotation.y = side * .28; // Follows cheek contour naturally (never bug-eyed!)
+          // Bright warm-white sclera gently flattened so it nestles smoothly into the face
+          var scl = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), plushMat('#fffdf8', { roughness: .32 }));
+          scl.scale.set(.94, 1.06, .56); scl.userData.noOutline = true; e.add(scl);
+          // Deep lustrous twilight-sapphire iris with glossy inner pupil & glowing aqua lower crescent!
+          var iris = new THREE.Mesh(new THREE.SphereGeometry(r * .78, 16, 12), plushMat('#1e3882', { emissive: '#1e4ea8', emissiveIntensity: .38, roughness: .16 }));
+          iris.position.set(0, .005, r * .24); iris.scale.set(.94, 1.06, .52); iris.userData.noOutline = true; e.add(iris);
+          var pupil = new THREE.Mesh(new THREE.SphereGeometry(r * .46, 14, 10), new THREE.MeshBasicMaterial({ color: '#0c1638' }));
+          pupil.position.set(0, .018, r * .46); pupil.scale.set(.94, 1.05, .34); pupil.userData.noOutline = true; e.add(pupil);
+          var aquaCres = new THREE.Mesh(new THREE.SphereGeometry(r * .48, 12, 10), new THREE.MeshBasicMaterial({ color: '#82f6ff' }));
+          aquaCres.position.set(0, -r * .28, r * .46); aquaCres.scale.set(.94, .44, .32); aquaCres.userData.noOutline = true; e.add(aquaCres);
+          // Twin sparkling Nintendo starlight catchlights
+          var gl1 = new THREE.Mesh(new THREE.SphereGeometry(r * .25, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+          gl1.position.set(r * .24, r * .28, r * .58); gl1.scale.set(1, 1, .45); gl1.userData.noOutline = true; e.add(gl1);
+          var gl2 = new THREE.Mesh(new THREE.SphereGeometry(r * .12, 8, 6), new THREE.MeshBasicMaterial({ color: '#e6ffff' }));
+          gl2.position.set(-r * .22, -r * .14, r * .56); gl2.scale.set(1, 1, .45); gl2.userData.noOutline = true; e.add(gl2);
+          // High cheerful upper eyelid accent & joyful arched lash (leaves 90% of eye wide, bright & smiling!)
+          var lid = new THREE.Mesh(new THREE.SphereGeometry(r * 1.04, 16, 10, 0, Math.PI * 2, 0, Math.PI * .22), plushMat('#466cc8', { emissive: '#264694', emissiveIntensity: .20 }));
+          lid.scale.set(.96, 1.06, .60); lid.rotation.x = -.36; lid.userData.noOutline = true; e.add(lid);
+          var lash = new THREE.Mesh(new THREE.TorusGeometry(r * .94, .014, 6, 16, Math.PI * .74), smileMat);
+          lash.position.set(0, r * .24, r * .26); lash.rotation.z = Math.PI * .13; lash.scale.set(.96, 1.02, .45); lash.userData.noOutline = true; e.add(lash);
           return e;
         }
-        var eL2 = lumiEye(.26, 1.12, .65, .195), eR2 = lumiEye(-.26, 1.12, .65, .195);
+        var eL2 = lumiEye(1, .23, 1.05, .64, .165), eR2 = lumiEye(-1, -.23, 1.05, .64, .165);
         body.add(eL2, eR2); parts.eyes = [eL2, eR2];
-        parts.hat = new THREE.Group(); parts.hat.position.set(0, 1.48, -.08); parts.hat.userData.size = .42; body.add(parts.hat);
-        // Graceful twin-lobed translucent butterfly/crescent caudal tail fin (ExtrudeGeometry!)
-        var tailP = new THREE.Group(); tailP.position.set(0, .96, -.78); body.add(tailP);
-        var tailLobeGeo = lumiFinGeo(.62, .36, .16);
+        parts.hat = new THREE.Group(); parts.hat.position.set(0, 1.44, -.06); parts.hat.userData.size = .42; body.add(parts.hat);
+
+        // 6. Lush sweeping twin-lobed iridescent betta/mermaid fantail (gorgeous silhouette from behind!)
+        var tailP = new THREE.Group(); tailP.position.set(0, .92, -.74); body.add(tailP);
+        var tailLobeGeo = lumiFinGeo(.82, .46, .22);
         [1, -1].forEach(function(sd){
-          var lobe = mesh(tailLobeGeo, M(sd > 0 ? '#4cd2ec' : '#36a8d6', { transparent: true, opacity: .90 }), 0, sd * .04, -.04);
+          var lobe = new THREE.Mesh(tailLobeGeo, sd > 0 ? finMatA : finMatB);
+          lobe.position.set(0, sd * .04, -.02);
           lobe.rotation.y = Math.PI * .5;
-          lobe.rotation.x = sd * .46;
+          lobe.rotation.x = sd * .44;
           if(sd < 0) lobe.scale.y = -1;
+          lobe.userData.noOutline = true;
           tailP.add(lobe);
-          var tipGlow = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: '#a8fffb', transparent: true, opacity: .80 }));
-          tipGlow.position.set(0, sd * .34, -.52); tipGlow.scale.set(.24, .78, 1.25); tipGlow.userData.noOutline = true; tailP.add(tipGlow);
+          var tipGlow = new THREE.Mesh(new THREE.SphereGeometry(.10, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff3ba', transparent: true, opacity: .85 }));
+          tipGlow.position.set(0, sd * .38, -.68); tipGlow.scale.set(.22, .72, 1.28); tipGlow.userData.noOutline = true; tailP.add(tipGlow);
         });
         parts.tail = tailP; parts.flippers = [];
-        // Sculpted scalloped translucent pectoral paddle-fins (bezier ExtrudeGeometry!)
-        var pecFinGeo = lumiFinGeo(.56, .30, .14);
+
+        // 7. Gracefully swept-back opalescent pectoral ribbon-fins hugging her flanks naturally (NOT stiff 90° sticks!)
+        var pecFinGeo = lumiFinGeo(.48, .26, .16);
         pecFinGeo.rotateX(Math.PI * .5);
         [1, -1].forEach(function(s){
-          var fp = new THREE.Group(); fp.position.set(s * .58, .86, .14); body.add(fp);
-          var fin = mesh(pecFinGeo, M('#54d8f2', { transparent: true, opacity: .90 }), 0, 0, 0);
-          fin.scale.x = s; fin.rotation.y = -s * .32; fin.rotation.z = -s * .14;
+          var fp = new THREE.Group(); fp.position.set(s * .50, .82, .06); body.add(fp);
+          var fin = new THREE.Mesh(pecFinGeo, finMatA);
+          fin.scale.x = s; fin.rotation.y = -s * .72; fin.rotation.z = -s * .28; fin.userData.noOutline = true;
           fp.add(fin);
-          var fTip = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), new THREE.MeshBasicMaterial({ color: '#b4fffb', transparent: true, opacity: .80 }));
-          fTip.position.set(s * .44, -.06, -.10); fTip.scale.set(1.15, .26, .68); fTip.userData.noOutline = true; fp.add(fTip);
+          var fTip = new THREE.Mesh(new THREE.SphereGeometry(.075, 8, 6), new THREE.MeshBasicMaterial({ color: '#e8d8ff', transparent: true, opacity: .78 }));
+          fTip.position.set(s * .30, -.10, -.26); fTip.scale.set(.95, .24, .70); fTip.userData.noOutline = true; fp.add(fTip);
           fp.userData.side = s; parts.flippers.push(fp);
         });
-        // Signature magical golden-aqua starlight lantern lure curving gracefully over Lumi's brow!
+
+        // 8. Jewel-like miniature Golden Star-Lantern Lure curving gracefully over her brow (crisp & warm, never washing out her face!)
         var lureGrp = new THREE.Group(); body.add(lureGrp);
-        var stalk = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, 1.44, .18), new THREE.Vector3(0, 1.96, .32),
-          new THREE.Vector3(0, 1.98, .66), new THREE.Vector3(0, 1.72, .86)
-        ]), 18, .032, 8), M('#54c4dc'));
+        var stalk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 1.38, .12), new THREE.Vector3(0, 1.88, .24),
+          new THREE.Vector3(0, 1.94, .58), new THREE.Vector3(0, 1.72, .80)
+        ]), 20, .026, 8), plushMat('#d8b264', { emissive: '#6e5218', emissiveIntensity: .25, roughness: .35, metalness: .35 }));
         stalk.userData.noOutline = true; lureGrp.add(stalk);
-        // Luminous crystal bubble globe (additive translucent sheen, never dark!) cradling a bright golden 3D star-pearl!
+        // Sculpted miniature burnished-gold filigree lantern bell-cap
+        var capBell = new THREE.Mesh(new THREE.ConeGeometry(.10, .09, 10), plushMat('#e8bc58', { emissive: '#7a5210', emissiveIntensity: .3, roughness: .3, metalness: .4 }));
+        capBell.position.set(0, 1.73, .81); capBell.userData.noOutline = true; lureGrp.add(capBell);
+        // Crisp dainty crystal teardrop glass globe (r = 0.135 — jewel-like, never blocking her face!)
         var lanternDome = new THREE.Mesh(
-          new THREE.SphereGeometry(.22, 18, 14),
-          new THREE.MeshBasicMaterial({ color: '#78fff8', transparent: true, opacity: .34, depthWrite: false, blending: THREE.AdditiveBlending })
+          new THREE.SphereGeometry(.135, 16, 12),
+          new THREE.MeshBasicMaterial({ color: '#fff0be', transparent: true, opacity: .34, depthWrite: false, blending: THREE.AdditiveBlending })
         );
-        lanternDome.position.set(0, 1.62, .88); lanternDome.userData.noOutline = true; lureGrp.add(lanternDome);
-        var domeGlint = new THREE.Mesh(
-          new THREE.SphereGeometry(.052, 10, 8),
-          new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .88, depthWrite: false })
-        );
-        domeGlint.position.set(.07, 1.72, 1.04); domeGlint.userData.noOutline = true; lureGrp.add(domeGlint);
-        var bulb = new THREE.Group(); bulb.position.set(0, 1.62, .88);
-        var starMat = new THREE.MeshBasicMaterial({ color: '#fff7a8' });
-        var starA = new THREE.Mesh(new THREE.OctahedronGeometry(.14, 0), starMat);
-        var starB = new THREE.Mesh(new THREE.OctahedronGeometry(.14, 0), new THREE.MeshBasicMaterial({ color: '#ffe278' }));
+        lanternDome.position.set(0, 1.61, .82); lanternDome.userData.noOutline = true; lureGrp.add(lanternDome);
+        var bulb = new THREE.Group(); bulb.position.set(0, 1.61, .82);
+        var starA = new THREE.Mesh(new THREE.OctahedronGeometry(.095, 0), new THREE.MeshBasicMaterial({ color: '#fff8c4' }));
+        var starB = new THREE.Mesh(new THREE.OctahedronGeometry(.095, 0), new THREE.MeshBasicMaterial({ color: '#ffd562' }));
         starB.rotation.set(Math.PI * .25, Math.PI * .25, Math.PI * .25);
         starA.userData.noOutline = starB.userData.noOutline = true;
         bulb.add(starA, starB); lureGrp.add(bulb);
         var bulbHalo = new THREE.Sprite(new THREE.SpriteMaterial({
           map: R3haloTex || (R3haloTex = reef3dBlobTex(true)),
-          color: '#a8fff5', transparent: true, opacity: .92, depthWrite: false, blending: THREE.AdditiveBlending
+          color: '#ffe89c', transparent: true, opacity: .82, depthWrite: false, blending: THREE.AdditiveBlending
         }));
-        bulbHalo.position.copy(bulb.position); bulbHalo.scale.setScalar(1.75); bulbHalo.userData.noOutline = true; lureGrp.add(bulbHalo);
-        var glow = new THREE.PointLight('#98fff2', 2.1, 11, 1.7); glow.position.copy(bulb.position); lureGrp.add(glow);
+        bulbHalo.position.copy(bulb.position); bulbHalo.scale.setScalar(1.15); bulbHalo.userData.noOutline = true; lureGrp.add(bulbHalo);
+        // Cozy warm fairy-lantern PointLight offset gently forward/above so it lights the world softly without blowing out Lumi's face!
+        var glow = new THREE.PointLight('#ffe4a0', .88, 10, 1.8); glow.position.set(0, 1.86, 1.05); lureGrp.add(glow);
         parts.lure = lureGrp; parts.bulb = bulb; parts.glow = glow; parts.bulbHalo = bulbHalo;
       }
       g.userData.body = body; g.userData.parts = parts; return g;
@@ -2683,8 +2740,8 @@
     var who = S.profile && S.profile.id;
     var visitKey = (who || 'guest') + ':' + (region ? region.id : 'cove');
     if(R3.flownFor !== visitKey && !reefCalm()){
-      view.flyIn = { t0: null, hold: 380, dur: 2200, rid: region ? region.id : 'cove', visitKey: visitKey };
-    }   // cinematic bird's-eye whole-map zoom-in on every region entry (latches R3.flownFor on completion in life.js)
+      view.flyIn = { t0: null, hold: 680, dur: 3600, rid: region ? region.id : 'cove', visitKey: visitKey };
+    }   // Mario-Party 3-stage cinematic bird's-eye whole-map zoom-in on every region entry (latches R3.flownFor on completion in life.js)
     reef3dPartyBuild(view);
     reef3dStylePearl(view);
     reef3dQApply(view);
@@ -2867,151 +2924,171 @@
       bGrp.position.set(cx, 0, cz);
       var bRad = Math.max(rx, rz) + 8.4;
       var bLen = Math.max(rx, rz) * 1.85 + 11.0;
-      // Procedural hand-blown wavy sea-glass distortion & caustic streak texture + condensation bubbles!
+      // Procedural hand-blown curved sea-glass optical refraction & meniscus texture (luminous aqua glass curves & sparkling air-bubbles — zero grey bars!)
       var blownGlassTex = null, corkTex = null;
       try {
         var gc = document.createElement('canvas'); gc.width = 256; gc.height = 256;
         var gg = gc.getContext('2d');
         var gBg = gg.createLinearGradient(0, 0, 0, 256);
-        gBg.addColorStop(0.0, 'rgba(130, 246, 236, 0.28)');
-        gBg.addColorStop(0.32, 'rgba(218, 255, 252, 0.56)');
-        gBg.addColorStop(0.55, 'rgba(92, 224, 218, 0.24)');
-        gBg.addColorStop(0.82, 'rgba(186, 255, 248, 0.44)');
-        gBg.addColorStop(1.0, 'rgba(72, 198, 196, 0.34)');
+        gBg.addColorStop(0.00, 'rgba(130,248,236,0.22)');
+        gBg.addColorStop(0.28, 'rgba(220,255,252,0.10)');
+        gBg.addColorStop(0.55, 'rgba(84,224,218,0.08)');
+        gBg.addColorStop(0.84, 'rgba(42,188,186,0.24)');
+        gBg.addColorStop(1.00, 'rgba(26,158,162,0.42)');
         gg.fillStyle = gBg; gg.fillRect(0, 0, 256, 256);
-        // Wavy optical hand-blown glass distortion bands & specular refraction streaks
-        for(var wi2 = 0; wi2 < 16; wi2++){
-          var wy2 = wi2 * 16 + 6;
-          gg.strokeStyle = wi2 % 3 === 0 ? 'rgba(255,255,255,0.52)' : (wi2 % 2 ? 'rgba(120,248,238,0.34)' : 'rgba(22,126,138,0.22)');
-          gg.lineWidth = wi2 % 3 === 0 ? 4.5 : 3.0;
+        // Gentle hand-blown optical wave streaks running along the glass curvature
+        for(var wi2 = 0; wi2 < 10; wi2++){
+          var wy2 = (wi2 + .4) * (256 / 10);
+          gg.strokeStyle = wi2 % 3 === 0 ? 'rgba(255,255,255,0.58)' : 'rgba(142,252,244,0.30)';
+          gg.lineWidth = wi2 % 3 === 0 ? 3.2 : 2.0;
           gg.beginPath();
           for(var wx2 = 0; wx2 <= 256; wx2 += 16){
-            var yW = wy2 + Math.sin(wx2 * Math.PI * 2 / 256 * 2 + wi2 * .9) * 7.5 + Math.cos(wx2 * Math.PI * 2 / 256 * 3 - wi2) * 3.5;
+            var yW = wy2 + Math.sin(wx2 * Math.PI * 2 / 256 * 2 + wi2 * .9) * 6.5 + Math.cos(wx2 * Math.PI * 2 / 256 * 3 - wi2) * 2.8;
             if(wx2 === 0) gg.moveTo(wx2, yW); else gg.lineTo(wx2, yW);
           }
           gg.stroke();
         }
-        // Subtle shimmering trapped air bubbles & coastal sea-spray droplets in the hand-blown glass
-        for(var sb = 0; sb < 38; sb++){
-          var sbx = (sb * 73 + 19) % 244 + 6, sby = (sb * 47 + 31) % 244 + 6, sbr = 2.2 + (sb % 4) * 1.4;
-          gg.strokeStyle = 'rgba(255,255,255,0.62)'; gg.lineWidth = 1.4;
+        // Crisp crystalline trapped air-bubbles inside the hand-blown sea-glass
+        for(var sb = 0; sb < 46; sb++){
+          var sbx = (sb * 73 + 19) % 244 + 6, sby = (sb * 47 + 31) % 244 + 6, sbr = 1.8 + (sb % 4) * 1.3;
+          gg.strokeStyle = 'rgba(255,255,255,0.68)'; gg.lineWidth = 1.3;
           gg.beginPath(); gg.arc(sbx, sby, sbr, 0, Math.PI * 2); gg.stroke();
-          gg.fillStyle = 'rgba(255,255,255,0.75)'; gg.beginPath(); gg.arc(sbx - sbr * .35, sby - sbr * .35, sbr * .32, 0, Math.PI * 2); gg.fill();
+          gg.fillStyle = 'rgba(255,255,255,0.85)'; gg.beginPath(); gg.arc(sbx - sbr * .35, sby - sbr * .35, sbr * .34, 0, Math.PI * 2); gg.fill();
         }
         blownGlassTex = new THREE.CanvasTexture(gc);
         blownGlassTex.wrapS = THREE.RepeatWrapping; blownGlassTex.wrapT = THREE.RepeatWrapping;
         blownGlassTex.repeat.set(3, 2);
 
-        // Fine organic warm honey-tan cork grain (subtle 1-3px pores & soft horizontal rings — zero blocky dark tiles!)
+        // Warm sunlit golden-honey natural cork grain (rich organic pores & sunlit cork rings — never dark muddy brown!)
         var cc2 = document.createElement('canvas'); cc2.width = 256; cc2.height = 128;
         var cg2 = cc2.getContext('2d');
         var cGr = cg2.createLinearGradient(0, 0, 256, 0);
-        cGr.addColorStop(0, '#d89f60'); cGr.addColorStop(.5, '#e6b274'); cGr.addColorStop(1, '#cf9354');
+        cGr.addColorStop(0, '#e6b272'); cGr.addColorStop(.5, '#f2c588'); cGr.addColorStop(1, '#dda564');
         cg2.fillStyle = cGr; cg2.fillRect(0, 0, 256, 128);
         for(var cl2 = 0; cl2 < 24; cl2++){
-          cg2.fillStyle = cl2 % 2 ? 'rgba(255,232,192,0.22)' : 'rgba(148,94,42,0.16)';
+          cg2.fillStyle = cl2 % 2 ? 'rgba(255,240,208,0.28)' : 'rgba(166,106,46,0.18)';
           cg2.fillRect(0, cl2 * 5.5, 256, 2);
         }
-        for(var cp = 0; cp < 720; cp++){
+        for(var cp = 0; cp < 780; cp++){
           var cpx = (cp * 59 + 11) % 256, cpy = (cp * 37 + 7) % 128, cpw = 1.4 + (cp % 3) * 1.1, cph = 1 + (cp % 2) * 1.1;
-          cg2.fillStyle = cp % 3 === 0 ? 'rgba(112,68,28,0.28)' : (cp % 3 === 1 ? 'rgba(252,222,174,0.34)' : 'rgba(154,102,48,0.24)');
+          cg2.fillStyle = cp % 3 === 0 ? 'rgba(128,76,30,0.32)' : (cp % 3 === 1 ? 'rgba(255,234,192,0.38)' : 'rgba(176,118,58,0.26)');
           cg2.fillRect(cpx, cpy, cpw, cph);
         }
         corkTex = new THREE.CanvasTexture(cc2); corkTex.wrapS = THREE.RepeatWrapping; corkTex.wrapT = THREE.RepeatWrapping;
         corkTex.repeat.set(2, 2);
       } catch(e){}
       var glassMat = new THREE.MeshPhongMaterial({
-        color: night ? '#3cb2be' : '#7ef4e8',
+        color: night ? '#3ab8c8' : '#7ef4ea',
         map: blownGlassTex,
-        emissive: night ? '#124a58' : '#1b7a80',
-        emissiveIntensity: night ? .30 : .16,
-        specular: '#ffffff', shininess: 260,
-        transparent: true, opacity: night ? .32 : .28,
+        emissive: night ? '#14586a' : '#248c8e',
+        emissiveIntensity: night ? .30 : .18,
+        specular: '#ffffff', shininess: 280,
+        transparent: true, opacity: night ? .30 : .26,
         side: THREE.DoubleSide, depthWrite: false
       });
       var ribMat = new THREE.MeshPhongMaterial({
-        color: night ? '#9cf8fc' : '#e6fffc',
-        specular: '#ffffff', shininess: 260,
-        transparent: true, opacity: night ? .52 : .44,
+        color: night ? '#8cf8fc' : '#ccfff9',
+        emissive: night ? '#1e6e7c' : '#329e9a',
+        emissiveIntensity: .26,
+        specular: '#ffffff', shininess: 280,
+        transparent: true, opacity: night ? .56 : .52,
         depthWrite: false
       });
-      // Main curved horizontal hand-blown glass barrel arching overhead like a giant terrarium bottle
-      var barrel = new THREE.Mesh(new THREE.CylinderGeometry(bRad, bRad, bLen, 36, 4, true, -Math.PI * .14, Math.PI * 1.28), glassMat);
+      // Main curved horizontal hand-blown sea-glass barrel arching gracefully over the entire beach cove!
+      var barrel = new THREE.Mesh(new THREE.CylinderGeometry(bRad, bRad, bLen, 40, 4, true, -Math.PI * .16, Math.PI * 1.32), glassMat);
       barrel.rotation.z = Math.PI * .5;
-      barrel.position.y = 1.4;
+      barrel.position.y = 1.6;
       barrel.renderOrder = 6;
       bGrp.add(barrel);
-      // Prominent glossy curved optical glass sheen arches & thick seam rings framing the curved bottle ceiling!
+      // Thick emerald sea-glass meniscus base edges curving visibly out of the waterline on both sides!
+      [-1, 1].forEach(function(sideM){
+        var baseMen = new THREE.Mesh(new THREE.CylinderGeometry(.68, .85, bLen * .96, 12), ribMat);
+        baseMen.rotation.z = Math.PI * .5;
+        baseMen.position.set(0, .25, sideM * (bRad - .3));
+        baseMen.renderOrder = 7;
+        bGrp.add(baseMen);
+      });
+      // Luminous curved sea-glass arch hoops catching the sky highlight overhead
       for(var ri = -2; ri <= 2; ri++){
-        var hoop = new THREE.Mesh(new THREE.TorusGeometry(bRad - .14, ri === 2 ? .52 : .34, 8, 40, Math.PI * 1.20), ribMat);
+        var hoop = new THREE.Mesh(new THREE.TorusGeometry(bRad - .14, ri === 2 ? .58 : .32, 8, 40, Math.PI * 1.24), ribMat);
         hoop.rotation.y = Math.PI * .5;
-        hoop.rotation.z = -Math.PI * .10;
-        hoop.position.set(ri * (bLen * .20), 1.4, 0);
+        hoop.rotation.z = -Math.PI * .12;
+        hoop.position.set(ri * (bLen * .20), 1.6, 0);
         hoop.renderOrder = 7;
         bGrp.add(hoop);
       }
-      // Dramatic sunlit glossy skylight reflection streak running along the upper curved bottle ceiling
+      // Dramatic sunlit glossy glass specular skylight ribbons running along the curved bottle ceiling!
       var streakMat = new THREE.MeshBasicMaterial({
-        color: night ? '#8cf6ff' : '#ffffff', transparent: true, opacity: night ? .20 : .26,
+        color: night ? '#9cf8ff' : '#ffffff', transparent: true, opacity: night ? .22 : .32,
         depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
       });
-      [-.32, .38].forEach(function(angS, si){
-        var st = new THREE.Mesh(new THREE.PlaneGeometry(bLen * .96, si ? 2.6 : 4.2), streakMat);
-        st.position.set(0, 1.4 + Math.cos(angS) * (bRad - .4), Math.sin(angS) * (bRad - .4));
+      [-.42, .34].forEach(function(angS, si){
+        var st = new THREE.Mesh(new THREE.PlaneGeometry(bLen * .96, si ? 2.8 : 4.6), streakMat);
+        st.position.set(0, 1.6 + Math.cos(angS) * (bRad - .38), Math.sin(angS) * (bRad - .38));
         st.rotation.x = Math.PI * .5 - angS;
         st.renderOrder = 7;
         bGrp.add(st);
       });
-      // Tapered sea-glass bottle shoulder, sleek elevated bottleneck, rolled emerald glass lip, coiled rope collar & warm honey-cork stopper!
-      // Framed cleanly in the upper-right sky so the complete bottle silhouette (shoulder -> neck -> lip -> cork) reads unmistakably without blocking the horizon!
-      var neckX = bLen * .5, neckY = 6.4, neckR = bRad * .165;
-      var shoulder = new THREE.Mesh(new THREE.CylinderGeometry(neckR, bRad, 11.5, 32, 2, true), glassMat);
+      // Sculpted iconic sea-glass bottle shoulder, sleek cylindrical neck, double-rolled emerald lip, braided hemp rope + wax-sealed parchment tag & warm sunlit honey-gold cork stopper!
+      var neckX = bLen * .5, neckY = 8.4, neckR = bRad * .135;
+      var shoulder = new THREE.Mesh(new THREE.CylinderGeometry(neckR, bRad, 13.5, 36, 2, true), glassMat);
       shoulder.rotation.z = -Math.PI * .5;
-      shoulder.position.set(neckX + 5.6, neckY * .62, 0);
+      shoulder.position.set(neckX + 6.4, neckY * .62, 0);
       shoulder.renderOrder = 6;
       bGrp.add(shoulder);
-      var neck = new THREE.Mesh(new THREE.CylinderGeometry(neckR * .96, neckR, 8.6, 28, 2, true), glassMat);
+      var neck = new THREE.Mesh(new THREE.CylinderGeometry(neckR * .97, neckR, 8.8, 30, 2, true), glassMat);
       neck.rotation.z = -Math.PI * .5;
-      neck.position.set(neckX + 15.2, neckY, 0);
+      neck.position.set(neckX + 16.8, neckY, 0);
       neck.renderOrder = 6;
       bGrp.add(neck);
-      // Heavy double-rolled bottle mouth glass collar lip (immediately recognizable glass bottle rim!)
+      // Double-rolled gleaming emerald-aqua bottle mouth collar lip (unmistakable glass bottle rim!)
       var lip = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.12, .52, 12, 32), ribMat);
       lip.rotation.y = Math.PI * .5;
-      lip.position.set(neckX + 19.4, neckY, 0);
+      lip.position.set(neckX + 21.0, neckY, 0);
       lip.renderOrder = 8;
       bGrp.add(lip);
-      // Coiled nautical hemp rope tied around the bottleneck!
-      for(var rk = 0; rk < 3; rk++){
-        var ropeRing = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.08, .28, 8, 28), mkMat('#e6c484', { roughness: .85 }));
+      var lip2 = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.04, .32, 10, 28), ribMat);
+      lip2.rotation.y = Math.PI * .5;
+      lip2.position.set(neckX + 19.8, neckY, 0);
+      lip2.renderOrder = 8;
+      bGrp.add(lip2);
+      // Braided golden nautical hemp rope coiled snugly around the bottleneck + cute hanging parchment bottle tag!
+      for(var rk = 0; rk < 4; rk++){
+        var ropeRing = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.06, .28, 8, 28), new THREE.MeshBasicMaterial({ color: rk % 2 ? '#efd090' : '#dcb46c' }));
         ropeRing.rotation.y = Math.PI * .5;
-        ropeRing.position.set(neckX + 14.8 + rk * .62, neckY, 0);
+        ropeRing.position.set(neckX + 15.6 + rk * .56, neckY, 0);
         bGrp.add(ropeRing);
       }
-      // Warm sunlit honey-tan tapered cork stopper protruding cleanly from the glass bottle mouth!
-      var corkMat = new THREE.MeshStandardMaterial({
-        color: '#e2a866', map: corkTex,
-        emissive: night ? '#3c2410' : '#70441a', emissiveIntensity: night ? .26 : .30,
-        roughness: .84, metalness: .02
+      var tagParch = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.1, .12), new THREE.MeshBasicMaterial({ color: '#fff5d8' }));
+      tagParch.position.set(neckX + 16.6, neckY - neckR - 1.5, 1.1);
+      tagParch.rotation.set(.15, -.35, .18);
+      bGrp.add(tagParch);
+      var waxSeal = new THREE.Mesh(new THREE.CylinderGeometry(.30, .30, .16, 12), new THREE.MeshBasicMaterial({ color: '#e2524a' }));
+      waxSeal.rotation.x = Math.PI * .5;
+      waxSeal.position.set(neckX + 16.6, neckY - neckR - 1.1, 1.18);
+      bGrp.add(waxSeal);
+      // Warm sunlit golden-honey tapered natural cork stopper protruding cleanly from the glass bottle mouth!
+      var corkMat = new THREE.MeshBasicMaterial({
+        color: night ? '#b8844c' : '#f4c88c', map: corkTex
       });
-      var cork = new THREE.Mesh(new THREE.CylinderGeometry(neckR * 1.14, neckR * .86, 6.4, 24), corkMat);
+      var cork = new THREE.Mesh(new THREE.CylinderGeometry(neckR * 1.16, neckR * .86, 6.8, 28), corkMat);
       cork.rotation.z = -Math.PI * .5;
-      cork.position.set(neckX + 21.4, neckY, 0);
+      cork.position.set(neckX + 23.0, neckY, 0);
       bGrp.add(cork);
-      // Rounded cork crown cap protruding past the rolled glass lip so the cork silhouette pops cleanly against the sky!
-      var corkCap = new THREE.Mesh(new THREE.SphereGeometry(neckR * 1.12, 20, 12, 0, Math.PI * 2, 0, Math.PI * .5), corkMat);
+      // Chamfered warm-gold cork crown cap protruding past the rolled glass lip so the cork pops cleanly against the sky!
+      var corkCap = new THREE.Mesh(new THREE.SphereGeometry(neckR * 1.15, 22, 12, 0, Math.PI * 2, 0, Math.PI * .5), corkMat);
       corkCap.rotation.z = -Math.PI * .5;
-      corkCap.scale.set(1, .34, 1);
-      corkCap.position.set(neckX + 24.5, neckY, 0);
+      corkCap.scale.set(1, .36, 1);
+      corkCap.position.set(neckX + 26.2, neckY, 0);
       bGrp.add(corkCap);
       // Thick rounded glass punt base at the opposite end
-      var baseDome = new THREE.Mesh(new THREE.SphereGeometry(bRad, 24, 14, 0, Math.PI * 2, 0, Math.PI * .45), glassMat);
+      var baseDome = new THREE.Mesh(new THREE.SphereGeometry(bRad, 28, 14, 0, Math.PI * 2, 0, Math.PI * .45), glassMat);
       baseDome.rotation.z = Math.PI * .5;
       baseDome.scale.set(1, .35, 1);
-      baseDome.position.set(-neckX, 1.4, 0);
+      baseDome.position.set(-neckX, 1.6, 0);
       bGrp.add(baseDome);
-      // Angle the bottle in a clean 3/4 diagonal so the tapered shoulder, glass neck, lip & honey cork frame crisply in the open upper-right sky!
-      bGrp.rotation.y = 0.44;
+      // Frame cleanly in upper-right open sky at 3/4 diagonal so shoulder, glass lip, rope tag & bright honey cork read unmistakably!
+      bGrp.rotation.y = 0.52;
       bGrp.userData.glassTex = blownGlassTex;
       bGrp.traverse(function(o){ o.raycast = function(){}; });
       lw.root.add(bGrp);
@@ -3331,6 +3408,237 @@
           lw.root.add(tHalo); lw.lanterns.push(tHalo);
         }
       }
+    }
+
+    // 9. SOCIOLOGICALLY & GEOGRAPHICALLY GROUNDED REGION OUTSKIRTS & COASTLINES (bright sunlit Nintendo pastel palette,
+    //    proper architectural coastal shelves & terraced hillsides — ZERO dark muddy walls or buried roofs!)
+    if(rid !== 'cove'){
+      var outGrp = new THREE.Group();
+      outGrp.name = 'RegionOutskirts-' + rid;
+      var oRnd = reefRand(911 + rid.charCodeAt(0) * 41);
+      var R_base = Math.max(rx, rz, rid === 'light' ? 25 : 18);
+      var mMatCache = {};
+      function oMat(col){
+        if(!mMatCache[col]){
+          // Balanced Nintendo coastal sunlit shading: rich saturation & soft sky-fill without chalky white blowout!
+          mMatCache[col] = new THREE.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: night ? .20 : .16 });
+        }
+        return mMatCache[col];
+      }
+      // Sculpted organic rounded coastal mountain headland (smooth Ghibli / Mario Sunshine rolling bluffs — never sharp cones or dark walls!)
+      function addRidge(x, z, rBot, h, colRock, colGrass){
+        var base = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * .52), oMat(colRock));
+        base.scale.set(rBot * 1.18, h * .88, rBot * .92);
+        base.position.set(x, -.95, z);
+        base.rotation.y = oRnd() * Math.PI * 2;
+        outGrp.add(base);
+        if(colGrass){
+          var top = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 9, 0, Math.PI * 2, 0, Math.PI * .46), oMat(colGrass));
+          top.scale.set(rBot * .98, h * .66, rBot * .78);
+          top.position.set(x, -.95 + h * .34, z);
+          top.rotation.y = base.rotation.y + .4;
+          outGrp.add(top);
+        }
+      }
+      function addCottage(x, y, z, yaw, wallCol, roofCol, sc){
+        var k = sc || 1, cG = new THREE.Group();
+        cG.position.set(x, y, z); cG.rotation.y = yaw;
+        var bdy = new THREE.Mesh(new THREE.BoxGeometry(2.8 * k, 2.2 * k, 2.3 * k), oMat(wallCol));
+        bdy.position.y = 1.1 * k; cG.add(bdy);
+        var rf = new THREE.Mesh(new THREE.ConeGeometry(2.3 * k, 1.35 * k, 4), oMat(roofCol));
+        rf.position.y = 2.86 * k; rf.rotation.y = Math.PI * .25; cG.add(rf);
+        var winM = new THREE.MeshBasicMaterial({ color: night ? '#ffd478' : '#fff0be' });
+        [-.66, .66].forEach(function(wx){
+          var w = new THREE.Mesh(new THREE.PlaneGeometry(.50 * k, .62 * k), winM);
+          w.position.set(wx * k, 1.25 * k, 1.17 * k); cG.add(w);
+        });
+        outGrp.add(cG);
+      }
+      function addCypress(x, y, z, h, col){
+        var tr = new THREE.Mesh(new THREE.CylinderGeometry(.18, .26, h * .34, 6), oMat(night ? '#4a3626' : '#805a3a'));
+        tr.position.set(x, y + h * .17, z); outGrp.add(tr);
+        var cn = new THREE.Mesh(new THREE.ConeGeometry(h * .28, h * .82, 7), oMat(col || (night ? '#265c4a' : '#4ca462')));
+        cn.position.set(x, y + h * .62, z); outGrp.add(cn);
+      }
+      function addStoneArchBridge(x0, z0, x1, z1, yDeck, arches, width){
+        var dxB = x1 - x0, dzB = z1 - z0, lenB = Math.hypot(dxB, dzB), angB = Math.atan2(dxB, dzB);
+        var br = new THREE.Group(); br.position.set((x0 + x1) * .5, yDeck, (z0 + z1) * .5); br.rotation.y = angB;
+        br.add(new THREE.Mesh(new THREE.BoxGeometry(width, .65, lenB), oMat(night ? '#7a7874' : '#ded0b6')));
+        [-width * .46, width * .46].forEach(function(px){
+          var wall = new THREE.Mesh(new THREE.BoxGeometry(.35, .85, lenB), oMat(night ? '#686664' : '#efe4ce'));
+          wall.position.set(px, .68, 0); br.add(wall);
+        });
+        for(var pi = 0; pi <= arches; pi++){
+          var pz = -lenB * .5 + (pi / arches) * lenB;
+          var pier = new THREE.Mesh(new THREE.BoxGeometry(width * 1.06, 5.4, 1.25), oMat(night ? '#5a5c62' : '#c0b298'));
+          pier.position.set(0, -2.7, pz); br.add(pier);
+        }
+        outGrp.add(br);
+      }
+
+      if(rid === 'town'){
+        // HARBOR TOWN: Bright sunlit Mediterranean terraced hillside & coastal mountains rising gracefully behind the town,
+        // with full pastel hillside cottages perched cleanly on sunlit limestone terraces + sheltered harbor breakwaters!
+        var mtStone = night ? '#3c526e' : '#c4baa4', mtGreen = night ? '#245850' : '#6cc078', mtFar = night ? '#2c4666' : '#84c6aa';
+        var houseCols = night ? ['#8a8480', '#7e909e', '#9c8276', '#849488'] : ['#fff6e2', '#ffe2cc', '#dcf4f0', '#ffecbe'];
+        var roofCols  = night ? ['#7c443c', '#48627e', '#8c5242'] : ['#e46652', '#447ea0', '#eb8056'];
+        for(var mh = 0; mh < 11; mh++){
+          var ma = -Math.PI * 1.08 + (mh / 10) * (Math.PI * 1.16);
+          var dist1 = R_base + 30 + (mh % 2) * 5;
+          var h1 = 10 + Math.sin((mh / 10) * Math.PI) * 11 + (mh % 3) * 2;
+          var hx = cx + Math.cos(ma) * dist1, hz = cz + Math.sin(ma) * dist1;
+          addRidge(hx, hz, 14 + (mh % 2) * 2.5, h1, mtStone, mtGreen);
+          if(mh % 2 === 0){
+            var dist2 = dist1 + 20;
+            addRidge(cx + Math.cos(ma) * dist2, cz + Math.sin(ma) * dist2, 20, h1 * 1.45, night ? '#2c425e' : '#96c2be', mtFar);
+          }
+          // Terraced hillside neighborhood cottages sitting cleanly ABOVE sunlit retaining walls!
+          var faceYaw = Math.atan2(cx - hx, cz - hz);
+          for(var ti = 0; ti < 2; ti++){
+            var tr = dist1 - 11.5 + ti * 5.2, ta = ma + (ti ? .08 : -.06);
+            var tx = cx + Math.cos(ta) * tr, tz = cz + Math.sin(ta) * tr;
+            var ty = 1.8 + ti * 3.8;
+            var ledge = new THREE.Mesh(new THREE.BoxGeometry(6.8, ty + 1.8, 5.2), oMat(night ? '#5a606c' : '#d6cab2'));
+            ledge.position.set(tx, ty * .5 - .8, tz); ledge.rotation.y = faceYaw; outGrp.add(ledge);
+            addCottage(tx, ty, tz, faceYaw, houseCols[(mh + ti) % houseCols.length], roofCols[(mh + ti) % roofCols.length], 1.25 + ti * .14);
+            addCypress(tx + Math.cos(ta + .22) * 3.4, ty, tz + Math.sin(ta + .22) * 3.4, 4.2 + ti * .8);
+          }
+        }
+        // Sheltered bay stone seawall breakwaters guarding the seaward harbor entrance (+Z)
+        [-1, 1].forEach(function(side){
+          var ba = side > 0 ? 0.56 : Math.PI - 0.56;
+          var bx0 = cx + Math.cos(ba) * (R_base + 14), bz0 = cz + Math.sin(ba) * (R_base + 14);
+          var bx1 = cx + side * 8.5, bz1 = cz + R_base + 24;
+          addStoneArchBridge(bx0, bz0, bx1, bz1, .85, 3, 2.6);
+          var bcn = new THREE.Mesh(new THREE.CylinderGeometry(.55, .75, 4.2, 10), oMat(side > 0 ? '#e05848' : '#f6f0e2'));
+          bcn.position.set(bx1, 2.8, bz1); outGrp.add(bcn);
+          var lamp = new THREE.Mesh(new THREE.SphereGeometry(.42, 10, 8), new THREE.MeshBasicMaterial({ color: side > 0 ? '#ff9a76' : '#96fff6' }));
+          lamp.position.set(bx1, 5.1, bz1); outGrp.add(lamp);
+        });
+      } else if(rid === 'light'){
+        // THE LIGHTHOUSE: Sunlit coastal cliff headland connected by a 4-arch stone causeway + Keeper's coastal cottage!
+        var clStone = night ? '#3c4c64' : '#b8ae9c', clGrass = night ? '#265c52' : '#68be72';
+        for(var lhI = 0; lhI < 9; lhI++){
+          var la = -Math.PI * 1.05 + (lhI / 8) * (Math.PI * 0.92);
+          var lr = R_base + 26 + (lhI % 2) * 6;
+          var lhH = 10 + Math.sin((lhI / 8) * Math.PI) * 11;
+          var lhx = cx + Math.cos(la) * lr, lhz = cz + Math.sin(la) * lr;
+          addRidge(lhx, lhz, 15 + (lhI % 2) * 3, lhH, clStone, clGrass);
+          if(lhI % 2 === 1) addCypress(lhx * .92 + cx * .08, lhH * .65, lhz * .92 + cz * .08, 4.8);
+        }
+        var cwAng = -Math.PI * 0.62;
+        addStoneArchBridge(
+          cx + Math.cos(cwAng) * (R_base + 1.2), cz + Math.sin(cwAng) * (R_base + 1.2),
+          cx + Math.cos(cwAng) * (R_base + 24.0), cz + Math.sin(cwAng) * (R_base + 24.0),
+          1.35, 4, 3.6
+        );
+        var kx = cx + Math.cos(cwAng) * (R_base + 26.0), kz = cz + Math.sin(cwAng) * (R_base + 26.0);
+        var kTerr = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 11.2, 6.2, 12), oMat(clStone));
+        kTerr.position.set(kx, 2.2, kz); outGrp.add(kTerr);
+        var kTop = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.6, .6, 12), oMat(clGrass));
+        kTop.position.set(kx, 5.5, kz); outGrp.add(kTop);
+        addCottage(kx, 5.8, kz, Math.atan2(cx - kx, cz - kz), night ? '#948e84' : '#fff6e4', '#dc5448', 1.6);
+        addCypress(kx - 4.4, 5.8, kz + 1.8, 5.0);
+        addCypress(kx + 4.4, 5.8, kz - 1.4, 4.6);
+        [0.42, 0.85, 2.35].forEach(function(sa, si){
+          addRidge(cx + Math.cos(sa) * (R_base + 38 + si * 6), cz + Math.sin(sa) * (R_base + 38 + si * 6), 11 + si * 2, 7 + si * 2, clStone, clGrass);
+        });
+      } else if(rid === 'patterns'){
+        // PATTERN PIER: Real sunlit golden coastal beachfront & weathered timber promenade lined with warm pastel seaside shops
+        // and rolling emerald coastal hills rising smoothly behind the town!
+        var pSand = night ? '#5e5a4e' : '#d8be88', pBoard = night ? '#5e4632' : '#ad7a48', pHill = night ? '#205246' : '#56a662', pCliff = night ? '#324256' : '#a49c88';
+        for(var sh = 0; sh < 7; sh++){
+          var saP = -Math.PI * 0.90 + (sh / 6) * (Math.PI * 0.80);
+          var srP = R_base + 23;
+          var sxP = cx + Math.cos(saP) * srP, szP = cz + Math.sin(saP) * srP;
+          var faceP = Math.atan2(cx - sxP, cz - szP);
+          // Warm low coastal beach embankment & dark-teak boardwalk promenade deck
+          var shelf = new THREE.Mesh(new THREE.BoxGeometry(14.5, 1.8, 10.5), oMat(pSand));
+          shelf.position.set(sxP, -.45, szP); shelf.rotation.y = faceP; outGrp.add(shelf);
+          var deckB = new THREE.Mesh(new THREE.BoxGeometry(14.2, .38, 6.8), oMat(pBoard));
+          deckB.position.set(sxP, .62, szP); deckB.rotation.y = faceP; outGrp.add(deckB);
+          // Cozy pastel seaside boardwalk shops standing cleanly on the timber promenade!
+          var shopC = ['#f4e4c4', '#f2cbb8', '#c6e6e0', '#f0d8a8'][sh % 4];
+          var awnC  = ['#d85050', '#26a89c', '#de8c48', '#3c8ec4'][sh % 4];
+          addCottage(sxP, .82, szP, faceP, shopC, awnC, 1.38);
+          addCypress(sxP + Math.cos(saP + .12) * 4.4, .82, szP + Math.sin(saP + .12) * 4.4, 4.4);
+          // Rolling Ghibli-green coastal bluffs rising softly behind the promenade!
+          addRidge(cx + Math.cos(saP) * (srP + 20), cz + Math.sin(saP) * (srP + 20), 17, 13 + (sh % 3) * 3.5, pCliff, pHill);
+        }
+        // Timber approach bridge visibly connecting Pattern Pier's boardwalk straight back to the beachfront promenade!
+        addStoneArchBridge(cx, cz - R_base + 2.5, cx, cz - R_base - 19.5, .55, 3, 4.2);
+        addRidge(cx + 42, cz + 28, 16, 10, pCliff, pHill);
+      } else if(rid === 'lagoon'){
+        // STORY LAGOON: Lush rich emerald mountain-valley sanctuary with rolling jungle ridges & terraced shrines!
+        var jRock = night ? '#243c4e' : '#64927e', jLeaf = night ? '#1c5044' : '#42985a', jBright = night ? '#246452' : '#58b068';
+        for(var lg = 0; lg < 12; lg++){
+          var laG = -Math.PI * 1.15 + (lg / 11) * (Math.PI * 1.65);
+          var lrG = R_base + 28 + (lg % 2) * 6;
+          var lhG = 11 + (lg % 3) * 4.5;
+          var lxG = cx + Math.cos(laG) * lrG, lzG = cz + Math.sin(laG) * lrG;
+          addRidge(lxG, lzG, 15 + (lg % 2) * 3, lhG, jRock, lg % 2 ? jLeaf : jBright);
+          if(lg % 3 === 0){
+            var sxL = cx + Math.cos(laG) * (lrG - 10), szL = cz + Math.sin(laG) * (lrG - 10);
+            var stP = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.5, 2.4, 8), oMat(jRock));
+            stP.position.set(sxL, .3, szL); outGrp.add(stP);
+            addCottage(sxL, 1.5, szL, Math.atan2(cx - sxL, cz - szL), night ? '#847460' : '#f2dfc0', night ? '#2c6c60' : '#3a9474', 1.22);
+          }
+          addCypress(cx + Math.cos(laG + .08) * (lrG - 11), 0.6, cz + Math.sin(laG + .08) * (lrG - 11), 5.0, jBright);
+        }
+      } else if(rid === 'caves'){
+        // ECHO CAVES: Massive 360° subterranean slate sea-cavern amphitheater walls & glowing crystal ledges!
+        var cvWall = night ? '#223254' : '#364e76', cvPeak = night ? '#2e446e' : '#4a6898';
+        for(var cvI = 0; cvI < 14; cvI++){
+          var caV = (cvI / 14) * Math.PI * 2;
+          var crV = R_base + 24 + (cvI % 2) * 5;
+          var chV = 18 + (cvI % 3) * 5;
+          var vx = cx + Math.cos(caV) * crV, vz = cz + Math.sin(caV) * crV;
+          addRidge(vx, vz, 14, chV, cvWall, cvPeak);
+          var cry = new THREE.Mesh(new THREE.ConeGeometry(1.4, 5.2 + (cvI % 3) * 1.8, 6), new THREE.MeshBasicMaterial({ color: cvI % 2 ? '#56ecff' : '#b882ff' }));
+          cry.position.set(cx + Math.cos(caV) * (crV - 9.5), 2.2 + (cvI % 3) * 1.4, cz + Math.sin(caV) * (crV - 9.5));
+          cry.rotation.z = (cvI % 2 ? 1 : -1) * .22;
+          outGrp.add(cry);
+        }
+      } else if(rid === 'beach'){
+        // BOTTLE BEACH OUTER WORLD: Bright sunlit distant tropical islets seen OUTSIDE the giant sea-glass bottle
+        // (strictly clear of the upper-right bottle neck & cork sky silhouette!).
+        var bSand = night ? '#6e6a5a' : '#f4dfa8', bGreen = night ? '#245c50' : '#64be70', bRock = night ? '#3c5268' : '#b8b09c';
+        [
+          { a: -2.45, r: R_base + 48, sx: 16, h: 10, green: true },
+          { a: -1.78, r: R_base + 54, sx: 18, h: 11, green: true },
+          { a:  0.92, r: R_base + 46, sx: 14, h: 6,  green: false },
+          { a:  2.35, r: R_base + 48, sx: 16, h: 9,  green: true }
+        ].forEach(function(isl){
+          var ix = cx + Math.cos(isl.a) * isl.r, iz = cz + Math.sin(isl.a) * isl.r;
+          addRidge(ix, iz, isl.sx, isl.h, isl.green ? bRock : bSand, isl.green ? bGreen : null);
+          addCypress(ix, isl.h * .72, iz, 5.0, bGreen);
+        });
+      } else if(rid === 'captain'){
+        // CAPTAIN'S DECK: Flagship anchored in a bright sunlit archipelago home-port channel with harbor town headland & cape lighthouse!
+        var hRock = night ? '#364a64' : '#b4ae9c', hGreen = night ? '#24584e' : '#66bc72';
+        for(var cpI = 0; cpI < 6; cpI++){
+          var cpa = -Math.PI * 0.95 + (cpI / 5) * (Math.PI * 0.65);
+          var cpr = R_base + 30 + (cpI % 2) * 5;
+          var cpx = cx + Math.cos(cpa) * cpr, cpz = cz + Math.sin(cpa) * cpr;
+          addRidge(cpx, cpz, 14, 9 + (cpI % 3) * 3.5, hRock, hGreen);
+          if(cpI >= 1 && cpI <= 4){
+            addCottage(cx + Math.cos(cpa) * (cpr - 10), 1.8, cz + Math.sin(cpa) * (cpr - 10), Math.atan2(cx - cpx, cz - cpz), night ? '#8a827a' : '#fff6e2', cpI % 2 ? '#e05e4e' : '#447ea0', 1.25);
+          }
+        }
+        var capX = cx + R_base + 32, capZ = cz - 14;
+        addRidge(capX, capZ, 12, 7.5, hRock, hGreen);
+        var miniLh = new THREE.Mesh(new THREE.CylinderGeometry(.9, 1.4, 8.5, 12), oMat('#fbf4e2'));
+        miniLh.position.set(capX, 11.2, capZ); outGrp.add(miniLh);
+        var miniStripe = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.25, 2.2, 12), oMat('#e05844'));
+        miniStripe.position.set(capX, 11.2, capZ); outGrp.add(miniStripe);
+        var miniCap = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.8, 12), oMat('#e05844'));
+        miniCap.position.set(capX, 16.3, capZ); outGrp.add(miniCap);
+        var miniGlow = new THREE.Mesh(new THREE.SphereGeometry(.75, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffe688' }));
+        miniGlow.position.set(capX, 15.5, capZ); outGrp.add(miniGlow);
+      }
+
+      outGrp.traverse(function(o){ o.raycast = function(){}; });
+      lw.root.add(outGrp);
     }
   }
 
@@ -4593,7 +4901,7 @@
       // eyes: blink, happy squint (^ ^) or wide with surprise
       (parts.eyes || []).forEach(function(e){ var w = q.eyes > 1 ? q.eyes : 1; e.scale.set(w, blink * q.eyes, w); });
       }
-      if(parts.glow) parts.glow.intensity = 1.2 + Math.sin(t * 3) * .25;
+      if(parts.glow) parts.glow.intensity = .82 + Math.sin(t * 2.6) * .14;
       if(view.caus) view.caus.offset.set(t * .012, t * .02);
       view.rays.position.set(g.x * .5, 0, g.z);
       var rayK = Math.max(0, 1 - (view.zoomNow || 0) * 3);   // seen from straight above they'd read as stripes, so they fade as she pulls out
@@ -4682,7 +4990,7 @@
       reef3dWreckTick(view, t);
       reef3dReefTick(view, t);
       reef3dTickLivingWorld(view, t, dt);
-      if(parts.bulbHalo){ parts.bulbHalo.scale.setScalar(1.42 + Math.sin(t * 3.4) * .20); }
+      if(parts.bulbHalo){ parts.bulbHalo.scale.setScalar(1.08 + Math.sin(t * 3.0) * .14); }
       if(parts.bulb){ parts.bulb.rotation.y = t * 1.9; parts.bulb.rotation.x = Math.sin(t * 2.2) * .25; }
       if(parts.lure){ parts.lure.rotation.x = Math.sin(t * 2.6) * .065; parts.lure.rotation.z = Math.cos(t * 1.9) * .045; }
       var objList = view.objSpaces || view.spaces;
@@ -4975,7 +5283,7 @@
       if(!document.body.contains(view.wrap)){ view.raf = null; if(view._sizeObs){ try{ view._sizeObs.disconnect(); }catch(e){} view._sizeObs = null; } if(view._onWinResize){ window.removeEventListener('resize', view._onWinResize); view._onWinResize = null; } view._sizeObsInit = false; view._wrapW = 0; view._wrapH = 0; view._sizeDirty = true; if(window.JamboreeBridge && JamboreeBridge.onDispose) JamboreeBridge.onDispose(view); if(view._tileEnvRT && view._tileEnvRT.dispose){ view._tileEnvRT.dispose(); view._tileEnvRT = null; } reef3dAmbience(view, false); if(!document.querySelector('.r3')) document.body.classList.remove('r3-full'); return; }
       if(firstTick){ firstTick = false; view.lastT = now; view.drawNext = now; }
       view.tick = (view.tick || 0) + 1;
-      if(window.__reefTx){ if(view.qs) view.qs.hold = now + 800; view.drawNext = null; }
+      if(window.__reefTx && !window.__reefTxLive){ if(view.qs) view.qs.hold = now + 800; view.drawNext = null; }
       else {
         var fps = view.every === 2 || (view.idle && R3.q >= 2) ? 30 : 60;
         if(reef3dDrawDue(view, now, fps)){ reef3dFrame(view, now); reef3dQTick(view, now); }

@@ -22,17 +22,23 @@
     if(document.hidden || !document.body) { fn(); return true; }
 
     var from = regionTravelFrom(), calm = reefCalm(), previousTx = !!window.__reefTx;
+    var night = typeof reefNight === 'function' && reefNight();
     var profileId = S.profile && S.profile.id;
     var host = app;
-    var token = { done:false, cleaned:false, timer:null, finishTimer:null, observer:null, overlay:null };
+    var token = { done:false, cleaned:false, timer:null, liveTimer:null, finishTimer:null, observer:null, overlay:null };
     regionTravelActive = token;
     reefBusy = true;
     window.__reefTx = true;
+    window.__reefTxLive = false;
+    // Allow every region voyage to open with its Mario Party bird's-eye aerial intro!
+    if(typeof R3 !== 'undefined') R3.flownFor = null;
+    if(!calm && typeof reefTransitionSfx === 'function') reefTransitionSfx('sail');
 
     function cleanup(){
       if(token.cleaned) return;
       token.cleaned = true;
       clearTimeout(token.timer);
+      clearTimeout(token.liveTimer);
       clearTimeout(token.finishTimer);
       document.removeEventListener('visibilitychange', onVisibility);
       if(token.observer) token.observer.disconnect();
@@ -41,6 +47,7 @@
         regionTravelActive = null;
         reefBusy = false;
         window.__reefTx = previousTx;
+        window.__reefTxLive = false;
       }
     }
     function swap(){
@@ -51,6 +58,9 @@
         if(host && host.isConnected && (S.profile && S.profile.id) === profileId) fn();
       } catch(e){ console.error('[Coral Classroom] region travel', e); }
       finally {
+        // Release the 3D render loop immediately so the new region's panoramic bird's-eye camera
+        // renders LIVE right underneath the dissolving golden/starlit sea mist!
+        window.__reefTxLive = true;
         if(token.overlay && token.overlay.isConnected){
           token.overlay.querySelector('.rt-status').textContent = 'Arriving at';
           token.overlay.querySelector('.rt-name').textContent = to.name;
@@ -64,12 +74,14 @@
     try {
       var ov = document.createElement('div');
       token.overlay = ov;
-      ov.className = 'region-travel' + (calm ? ' rt-calm' : '');
+      ov.className = 'region-travel' + (night ? ' rt-night' : '') + (calm ? ' rt-calm' : '');
       ov.dataset.destination = to.id;
       ov.setAttribute('role', 'status');
       ov.setAttribute('aria-live', 'polite');
       ov.setAttribute('aria-atomic', 'true');
-      ov.innerHTML = '<div class="rt-sky"><span class="rt-sun"></span><span class="rt-cloud rt-cloud-one"></span><span class="rt-cloud rt-cloud-two"></span></div>' +
+      ov.innerHTML =
+        '<div class="rt-bars" aria-hidden="true"><i class="rt-bar top"></i><i class="rt-bar bot"></i></div>' +
+        '<div class="rt-sky"><span class="rt-sun"></span><span class="rt-stars"></span><span class="rt-cloud rt-cloud-one"></span><span class="rt-cloud rt-cloud-two"></span><span class="rt-gull rt-gull-one"></span><span class="rt-gull rt-gull-two"></span></div>' +
         '<div class="rt-horizon"><span class="rt-island rt-island-left"></span><span class="rt-island rt-island-right"></span></div>' +
         '<div class="rt-water"><span class="rt-wave rt-wave-one"></span><span class="rt-wave rt-wave-two"></span><span class="rt-wave rt-wave-three"></span><span class="rt-spark rt-spark-one"></span><span class="rt-spark rt-spark-two"></span></div>' +
         '<div class="rt-vessel" aria-hidden="true"><svg viewBox="0 0 240 170" focusable="false"><ellipse cx="118" cy="153" rx="97" ry="12" fill="#c9f9e9" opacity=".36"/>' +
@@ -80,16 +92,17 @@
         '<path d="M24 126h194l-19 27H47z" fill="#9a6540" stroke="#68412e" stroke-width="4" stroke-linejoin="round"/>' +
         '<path d="M28 132h186M57 145h131" stroke="#d7a770" stroke-width="4" stroke-linecap="round" opacity=".7"/>' +
         '<path d="M15 157q15-9 30 0t30 0m91 0q15-9 30 0t30 0" fill="none" stroke="#e1ffed" stroke-width="5" stroke-linecap="round" opacity=".8"/></svg></div>' +
-        '<div class="rt-caption"><span class="rt-status">Leaving</span><strong class="rt-name"></strong><span class="rt-voyage">A little voyage across the sea</span></div>';
-      ov.querySelector('.rt-name').textContent = from.name;
+        '<div class="rt-caption"><span class="rt-status">Set sail for</span><strong class="rt-name"></strong><span class="rt-voyage"></span></div>';
+      ov.querySelector('.rt-name').textContent = to.name;
+      ov.querySelector('.rt-voyage').textContent = 'Departing ' + from.name;
       document.body.appendChild(ov);
       document.addEventListener('visibilitychange', onVisibility);
       token.observer = new MutationObserver(function(){ if(!ov.isConnected) cleanup(); });
       token.observer.observe(document.body, { childList:true });
-      // Seamless cinematic voyage handoff: swap the new board completely under cover while it warms up in bird's-eye view,
-      // then fade the ocean veil away right as the cinematic bird's-eye zoom-in swoops down onto the island!
-      token.timer = setTimeout(swap, calm ? 80 : 640);
-      token.finishTimer = setTimeout(cleanup, calm ? 260 : 1380);
+      // Seamless Mario-Party voyage handoff: swap under the illustrated crossing, release live 3D rendering so the
+      // bird's-eye aerial intro is already soaring as the curtain dissolves!
+      token.timer = setTimeout(swap, calm ? 80 : 680);
+      token.finishTimer = setTimeout(cleanup, calm ? 260 : 1420);
       return true;
     } catch(e){
       cleanup();
