@@ -169,7 +169,8 @@
       var mat = m.material;
       var basic = !!mat.isMeshBasicMaterial;
       var trans = !!mat.transparent;
-      var op = trans ? Math.round((mat.opacity != null ? mat.opacity : 1) * 1000) : 1000;
+      var qMob = typeof R3 !== 'undefined' && R3.q >= 2;
+      var op = trans ? (qMob ? Math.round((mat.opacity != null ? mat.opacity : 1) * 5) * 200 : Math.round((mat.opacity != null ? mat.opacity : 1) * 1000)) : 1000;
       var dw = mat.depthWrite === false ? 0 : 1;
       var fog = mat.fog === false ? 0 : 1;
       var side = mat.side || 0;
@@ -177,18 +178,21 @@
       var emI = (!basic && em && mat.emissiveIntensity != null) ? Math.round(mat.emissiveIntensity * 100) : 100;
       var bl = mat.blending || T.NormalBlending;
       var ro = m.renderOrder || 0;
-      var surf = (!isExtra && m.userData && m.userData.reefSurface) ? (m.userData.reefSurface.kind + ':' + (m.userData.reefSurface.scale || 2) + ':' + (m.userData.reefSurface.projection || '')) : '';
+      var allowSurf = !isExtra && ((m.userData && m.userData.reefGround) || typeof R3 === 'undefined' || R3.q < 2);
+      var surf = (allowSurf && m.userData && m.userData.reefSurface) ? (m.userData.reefSurface.kind + ':' + (m.userData.reefSurface.scale || 2) + ':' + (m.userData.reefSurface.projection || '')) : '';
       var grd = (!isExtra && m.userData && m.userData.reefGround) ? 1 : 0;
       var po = mat.polygonOffset ? (mat.polygonOffsetFactor + ',' + mat.polygonOffsetUnits) : '';
       return [basic?1:0, trans?1:0, op, dw, fog, side, em, emI, bl, ro, surf, grd, po].join('|');
     }
     function makeBucketMeta(m, isExtra){
       var mat = m.material;
-      var surf = (!isExtra && m.userData && m.userData.reefSurface) ? m.userData.reefSurface : null;
+      var allowSurf = !isExtra && ((m.userData && m.userData.reefGround) || typeof R3 === 'undefined' || R3.q < 2);
+      var surf = (allowSurf && m.userData && m.userData.reefSurface) ? m.userData.reefSurface : null;
+      var qMob = typeof R3 !== 'undefined' && R3.q >= 2;
       return {
         basic: !!mat.isMeshBasicMaterial,
         trans: !!mat.transparent,
-        op: mat.transparent ? Math.round((mat.opacity != null ? mat.opacity : 1) * 1000) : 1000,
+        op: mat.transparent ? (qMob ? Math.round((mat.opacity != null ? mat.opacity : 1) * 5) * 200 : Math.round((mat.opacity != null ? mat.opacity : 1) * 1000)) : 1000,
         dw: mat.depthWrite !== false,
         fog: mat.fog !== false,
         side: mat.side || 0,
@@ -323,7 +327,8 @@
           if(!vc) continue;
           if(!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
           _cCtr.copy(m.geometry.boundingSphere.center).applyMatrix4(m.matrixWorld);
-          var cx16 = Math.floor(_cCtr.x / 16), cz16 = Math.floor(_cCtr.z / 16);
+          var cStep = (typeof R3 !== 'undefined' && R3.q >= 2) ? (id === 'town' ? 52 : (id === 'captain' || id === 'beach') ? 38 : 20) : 16;
+          var cx16 = Math.floor(_cCtr.x / cStep), cz16 = Math.floor(_cCtr.z / cStep);
           var k = cx16 + ',' + cz16 + '|' + bucketKeyForMesh(m, false);
           var b = buckets[k];
           if(!b){
@@ -8876,16 +8881,32 @@
         if(typeof reef3dBakeObject==='function' && view.rig && view.bake) reef3dBakeObject(g,view.rig,view.bake);
         if(typeof reef3dCompact==='function') reef3dCompact(g);
         // Add glossy translucent sea-glass bottle shells (opacity: 0.62) after opaque compaction so scrolls shine cleanly inside!
-        clusterSpecs.forEach(function(bt){
-          var gm=new T.Mesh(beachBottleLathe, new T.MeshPhongMaterial({
-            color:bt.col, shininess:195, specular:'#ffffff',
-            emissive:view.night?'#0e3238':'#14464c', emissiveIntensity:0.18,
-            transparent:true, opacity:0.62, depthWrite:false, side:T.FrontSide
-          }));
-          gm.position.set(bt.x,.12,bt.z); gm.rotation.set(0,bt.yaw,bt.tilt); gm.scale.setScalar(bt.sc);
-          gm.renderOrder=3;
-          g.add(gm);
-        });
+        var mobGlass = typeof R3 !== 'undefined' && R3.q >= 2;
+        if(mobGlass && T.BufferGeometryUtils){
+          var gParts = [], m4Tmp = new T.Matrix4(), qTmp = new T.Quaternion(), eTmp = new T.Euler(), sTmp = new T.Vector3(), pTmp = new T.Vector3();
+          clusterSpecs.forEach(function(bt){
+            var cg = beachBottleLathe.index ? beachBottleLathe.toNonIndexed() : beachBottleLathe.clone();
+            pTmp.set(bt.x, .12, bt.z); eTmp.set(0, bt.yaw, bt.tilt); qTmp.setFromEuler(eTmp); sTmp.setScalar(bt.sc);
+            m4Tmp.compose(pTmp, qTmp, sTmp); cg.applyMatrix4(m4Tmp); gParts.push(cg);
+          });
+          var mergedG = T.BufferGeometryUtils.mergeBufferGeometries(gParts, false);
+          gParts.forEach(function(cg){ cg.dispose(); });
+          if(mergedG){
+            var gm1 = new T.Mesh(mergedG, beachBottleGlassMat);
+            gm1.renderOrder = 3; g.add(gm1);
+          }
+        } else {
+          clusterSpecs.forEach(function(bt){
+            var gm=new T.Mesh(beachBottleLathe, new T.MeshPhongMaterial({
+              color:bt.col, shininess:195, specular:'#ffffff',
+              emissive:view.night?'#0e3238':'#14464c', emissiveIntensity:0.18,
+              transparent:true, opacity:0.62, depthWrite:false, side:T.FrontSide
+            }));
+            gm.position.set(bt.x,.12,bt.z); gm.rotation.set(0,bt.yaw,bt.tilt); gm.scale.setScalar(bt.sc);
+            gm.renderOrder=3;
+            g.add(gm);
+          });
+        }
         g.traverse(function(c){ c.userData.space=s.i; });
         g.userData.space=s.i;
         return g;
@@ -14138,10 +14159,16 @@
         compactGroupInPlace(cabinExtras, true);
         extras.add(cabinExtras);
       }
-      // Compact glossy metallic gold coins/chalices, faceted gems, draped pearls & crystal-clear vitrine glass (4 draw calls total!)
-      compactPhongGroup(cabinGoldGroup, cabinGoldMat, 'captain-treasure-gold');
-      compactPhongGroup(cabinGemGroup, cabinGemMat, 'captain-treasure-gems');
-      compactPhongGroup(cabinPearlGroup, cabinPearlMat, 'captain-treasure-pearls');
+      // Compact glossy metallic gold coins/chalices, faceted gems, draped pearls & crystal-clear vitrine glass!
+      if(typeof R3 !== 'undefined' && R3.q >= 2){
+        var mobTreas = new T.Group();
+        mobTreas.add(cabinGoldGroup, cabinGemGroup, cabinPearlGroup);
+        compactPhongGroup(mobTreas, cabinGoldMat, 'captain-treasure-gold');
+      } else {
+        compactPhongGroup(cabinGoldGroup, cabinGoldMat, 'captain-treasure-gold');
+        compactPhongGroup(cabinGemGroup, cabinGemMat, 'captain-treasure-gems');
+        compactPhongGroup(cabinPearlGroup, cabinPearlMat, 'captain-treasure-pearls');
+      }
       compactPhongGroup(cabinVitrineGlassGrp, cabinVitrineMat, 'captain-vitrine-glass');
       extras.children.forEach(function(ch){
         if(ch && ch.name === 'captain-vitrine-glass'){ ch.renderOrder = 3; ch.receiveShadow = false; }
@@ -14149,7 +14176,12 @@
       // Compact & attach the enclosed Great Cabin vaulted coffered oak ceiling directly to view.scene
       // (tagged userData.hideOnZoom = true so gameplay is 100% enclosed indoors while overhead Map zoom opens cleanly!)
       if(cabinCeilingGrp.children.length){
-        compactGroupInPlace(cabinCeilingGrp, true, null);
+        if(typeof R3 !== 'undefined' && R3.q >= 2 && view.rig && view.bake){
+          cabinCeilingGrp = reef3dMerge(cabinCeilingGrp, view.rig, view.bake, 1200);
+          cabinCeilingGrp.name = 'captain-great-cabin-ceiling';
+        } else {
+          compactGroupInPlace(cabinCeilingGrp, true, null);
+        }
         cabinCeilingGrp.traverse(function(o){ if(o.isMesh){ o.castShadow = false; o.receiveShadow = false; } });
         cabinCeilingGrp.userData.hideOnZoom = true;
         view.scene.add(cabinCeilingGrp);
@@ -14674,11 +14706,15 @@
     // and total scene meshes across all 7 regions (Day + Night) remain cleanly well below 12,000!
     compactRootSpatialChunks();
     // Chunked baked meshes use the same fast path and fog as the original board scenery.
-    var merged = reef3dMerge(root,view.rig,view.bake);
+    var mobChunk = (typeof R3 !== 'undefined' && R3.q >= 2) ? (id === 'town' ? 52 : (id === 'captain' || id === 'beach') ? 38 : undefined) : undefined;
+    var merged = reef3dMerge(root,view.rig,view.bake,mobChunk);
     // The bake clones its inputs. Release only geometries created here; kit and
     // imported model geometry belongs to their own caches. Fallback keeps root.
     if(merged!==root && !root.parent) owned.forEach(function(g){ g.dispose(); });
-    if(extras.children.length) merged.add(extras);
+    if(extras.children.length){
+      if(id==='caves' || id==='beach' || id==='captain' || id==='town' || id==='lagoon') compactGroupInPlace(extras, true, null);
+      merged.add(extras);
+    }
     merged.name = root.name; view.scene.add(merged);
     view.regionScenery = merged;
   };

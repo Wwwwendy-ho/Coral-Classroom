@@ -207,14 +207,13 @@
        r.open ? '<button type="button" class="r3-btn main" data-sea-go="' + r.id + '">' + ccIcon(r.icon || 'story') + ' Open ' + esc(r.openAs || r.name) + '</button>' :
        '<span class="r3-sea-soon">' + ccIcon('sparkle') + ' Opening soon</span>');
     if(focusAction){ var action = box.querySelector('button'); if(action) action.focus(); }
-    try { Speech.speak(r.say); } catch(e){}
   }
   // Leaves the board for an open region: the map closes and the water covers the change, as when diving into a deck
   function reefSeaGo(ov, id){
     var r = REEF_REGIONS.find(function(x){ return x.id === id; }), fn = id === 'cove' ? goHomeNow : r && { openLagoon: openLagoon, openTown: openTown, openCaves: openCaves, openPatterns: openPatterns, openBeach: openBeach, openLight: openLight, openCaptain: openCaptain }[r.go];
     if(!fn) return;
     try { Speech.stop(); } catch(e){}
-    ov.remove();
+    document.querySelectorAll('.r3-map').forEach(function(n){ n.remove(); });
     try { Sound.bloop(520); } catch(e){}
     regionTravel(id, fn);
   }

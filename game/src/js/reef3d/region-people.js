@@ -1,13 +1,13 @@
   /* Regional characters sit beside existing spaces. They never award progress or
      replace the board's visit callbacks; their buttons open the real activities. */
   var REGION_PEOPLE = {
-    town: { stall:'Harbor stall', hello:'Welcome to Harbor Town! Find a conversation along the piers.', about:'Tap a numbered conversation space to visit a townsperson and practice talking.', activity:'Try a conversation', colors:['#cf7958','#f5dba8','#75513f'], icon:'talk' },
-    lagoon: { stall:'Reed stall', hello:'Welcome to Story Lagoon! Every stop has a short story to explore.', about:'Follow the numbered story spaces. Open one to read and practice its conversation.', activity:'Read a story', colors:['#65b7a1','#f4e5ae','#6a7254'], icon:'story' },
-    caves: { stall:'Crystal counter', hello:'Welcome to Echo Caves! Listen closely as the sounds bounce around.', about:'The numbered spaces lead to sound pairs, shadowing, and sound rules. Try listening before you echo.', activity:'Practice a sound', colors:['#718ca5','#b7edf1','#45546b'], icon:'sound' },
-    patterns: { stall:'Pier boutique', hello:'Welcome to Pattern Pier! Build a sentence one piece at a time.', about:'Each numbered space is a sentence pattern. Visit one to practice using it.', activity:'Build a sentence', colors:['#e85a5a','#f5dab8','#2ec4b6'], icon:'sentence' },
-    beach: { stall:'Driftwood stall', hello:'Welcome to Bottle Beach! There are letters waiting along the shore.', about:'Open a numbered bottle space to read Jisu’s letter and write your reply.', activity:'Open a letter', colors:['#bc8b62','#f8ddb0','#6e8f9b'], icon:'bottle' },
-    light: { stall:'Lantern kiosk', hello:'Welcome to the Lighthouse! Look for useful signs on your way.', about:'The numbered spaces lead to signs and everyday manners. Explore one to see what it means.', activity:'Read a sign', colors:['#aab5a0','#f7df96','#536a70'], icon:'lighthouse' },
-    captain: { stall:'Naval stores', hello:'Welcome aboard! Check your course, plan, and progress here.', about:'The numbered spaces open today’s plan, your course, and what you can do.', activity:'See the plan', colors:['#708da0','#f0d99c','#384f62'], icon:'anchor' }
+    town: { stall:'Harbor stall', hello:'Welcome to Harbor Town! Find a conversation along the piers.', about:'Tap any conversation space along the piers to visit a townsperson and practice talking.', activity:'Try a conversation', colors:['#cf7958','#f5dba8','#75513f'], icon:'talk' },
+    lagoon: { stall:'Reed stall', hello:'Welcome to Story Lagoon! Every stop has a short story to explore.', about:'Follow the story spaces around the lagoon. Open one to read and practice its conversation.', activity:'Read a story', colors:['#65b7a1','#f4e5ae','#6a7254'], icon:'story' },
+    caves: { stall:'Crystal counter', hello:'Welcome to Echo Caves! Listen closely as the sounds bounce around.', about:'These crystal spaces lead to sound pairs, shadowing, and sound rules. Try listening before you echo.', activity:'Practice a sound', colors:['#718ca5','#b7edf1','#45546b'], icon:'sound' },
+    patterns: { stall:'Pier boutique', hello:'Welcome to Pattern Pier! Build a sentence one piece at a time.', about:'Each pattern space along the pier teaches a sentence frame. Visit one to practice using it.', activity:'Build a sentence', colors:['#e85a5a','#f5dab8','#2ec4b6'], icon:'sentence' },
+    beach: { stall:'Driftwood stall', hello:'Welcome to Bottle Beach! There are letters waiting along the shore.', about:'Open any bottle space along the shore to read Jisu’s letter and write your reply.', activity:'Open a letter', colors:['#bc8b62','#f8ddb0','#6e8f9b'], icon:'bottle' },
+    light: { stall:'Lantern kiosk', hello:'Welcome to the Lighthouse! Look for useful signs on your way.', about:'The lantern spaces lead to real signs and everyday manners. Explore one to see what it means.', activity:'Read a sign', colors:['#aab5a0','#f7df96','#536a70'], icon:'lighthouse' },
+    captain: { stall:'Naval stores', hello:'Welcome aboard! Check your course, plan, and progress here.', about:'The deck spaces open today’s plan, your course, and what you can do.', activity:'See the plan', colors:['#708da0','#f0d99c','#384f62'], icon:'anchor' }
   };
   var REGION_TOWN_PEOPLE = {
     cafe:{ species:'seahorse', body:'#e7a46b', belly:'#f7d4a1', accent:'#a9595d', dark:'#80505c' },
@@ -2438,7 +2438,7 @@
       scyl(.065,.09,.22,'#d47d5a',.02,1.10,.16,10,'stone');
     }
     var stallPos=stall.position.clone(); root.remove(stall); stall.position.set(0,0,0);
-    stall=reef3dMerge(stall,view.rig,view.bake); stall.position.copy(stallPos);
+    stall=reef3dMerge(stall,view.rig,view.bake,64); stall.position.copy(stallPos);
     if(lhShopLand && (lhShopLand.ux || lhShopLand.uz)) stall.rotation.y=Math.atan2(-lhShopLand.ux,-lhShopLand.uz);
     root.add(stall);
     view._shopPos = { x: stall.position.x, z: stall.position.z };
@@ -2473,6 +2473,9 @@
     var beak=smooth(actor,.043,'#935c42',0,1.0,.735); beak.scale.set(1,.48,.35);
     smooth(actor,.12,'#df9355',0,1.1,.5);
     var arm=smooth(actor,.21,'#df9355',side*.66,1.36,.18); arm.scale.set(.48,.9,.55);
+    // Bake & merge Bok's 33 procedural fallback primitives into 1-2 draw calls until his GLB attaches!
+    var actorPos=actor.position.clone(); root.remove(actor); actor.position.set(0,0,0);
+    actor=reef3dMerge(actor,view.rig,view.bake,64); actor.position.copy(actorPos); root.add(actor);
     // The visible body and cap carry the action.
     actor.traverse(function(o){ if(o.isMesh) o.userData.regionPerson='shop'; });
     stall.traverse(function(o){ if(o.isMesh) o.userData.regionPerson='shop'; });
@@ -2887,6 +2890,10 @@
       tubRip.rotation.x=Math.PI/2; tubRip.position.y=0.53; tub.add(tubRip);
       var tubSh=new tbT.Mesh(new tbT.CircleGeometry(1.08,20),new tbT.MeshBasicMaterial({color:'#160d06',transparent:true,opacity:0.56,depthWrite:false}));
       tubSh.rotation.x=-Math.PI/2; tubSh.position.y=0.006; tub.add(tubSh);
+      if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+        var tbPos=tub.position.clone(); tub.position.set(0,0,0);
+        tub=reef3dMerge(tub,view.rig,view.bake,1200); tub.position.copy(tbPos);
+      }
       tub.userData.isContactShadow=true; tub.userData.isFixedBasin=true;
       actor.userData.contactShadow=tub; regionPeopleSyncShadow(actor); extraShadows.push(tub); root.add(tub);
       return tub;
@@ -2925,6 +2932,10 @@
         cbPool.rotation.x=-Math.PI/2; cbPool.position.y=0.072; caveBokBasin.add(cbPool);
         var cbRing=new cvT.Mesh(new cvT.TorusGeometry(0.68,0.026,6,20),new cvT.MeshBasicMaterial({color:'#a8fdff',transparent:true,opacity:0.86}));
         cbRing.rotation.x=Math.PI/2; cbRing.position.y=0.076; caveBokBasin.add(cbRing);
+        if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+          var cbPos=caveBokBasin.position.clone(); caveBokBasin.position.set(0,0,0);
+          caveBokBasin=reef3dMerge(caveBokBasin,view.rig,view.bake,1200); caveBokBasin.position.copy(cbPos);
+        }
         caveBokBasin.userData.isContactShadow=true; caveBokBasin.userData.isFixedBasin=true;
         actor.userData.contactShadow=caveBokBasin; regionPeopleSyncShadow(actor); extraShadows.push(caveBokBasin); root.add(caveBokBasin);
       }
@@ -2959,7 +2970,7 @@
           skinRoot=new T.Group();
           npc.children.slice().forEach(function(o){ if(o.userData.octopusSkin) skinRoot.add(o); });
         }
-        npc=reef3dMerge(npc,view.rig,view.bake);
+        npc=reef3dMerge(npc,view.rig,view.bake,64);
         var skinState=null;
         if(skinRoot){ var bakedSkin=regionOctopusMerge(skinRoot,view.rig,view.bake); npc.add(bakedSkin); skinState=regionOctopusSkin(bakedSkin,style.body,view.regionGround); }
         npc.userData.species=style.species;
@@ -3016,6 +3027,10 @@
               var phRip=new phT.Mesh(new phT.TorusGeometry(pr,0.022,6,22),new phT.MeshBasicMaterial({color:'#b8fbff',transparent:true,opacity:0.86}));
               phRip.rotation.x=Math.PI/2; phRip.position.y=0.078; phBasin.add(phRip);
             });
+            if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+              var phPos=phBasin.position.clone(); phBasin.position.set(0,0,0);
+              phBasin=reef3dMerge(phBasin,view.rig,view.bake,1200); phBasin.position.copy(phPos);
+            }
             phBasin.userData.isContactShadow=true;
             phBasin.userData.isFixedBasin=true;
             npc.userData.contactShadow=phBasin;
@@ -3041,6 +3056,10 @@
             cfPool.rotation.x=-Math.PI/2; cfPool.position.y=0.168; cfBasin.add(cfPool);
             var cfRip=new cfT.Mesh(new cfT.TorusGeometry(0.42,0.020,6,20),new cfT.MeshBasicMaterial({color:'#bdfbff',transparent:true,opacity:0.86}));
             cfRip.rotation.x=Math.PI/2; cfRip.position.y=0.174; cfBasin.add(cfRip);
+            if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+              var cfPos=cfBasin.position.clone(); cfBasin.position.set(0,0,0);
+              cfBasin=reef3dMerge(cfBasin,view.rig,view.bake,1200); cfBasin.position.copy(cfPos);
+            }
             cfBasin.userData.isContactShadow=true;
             cfBasin.userData.isFixedBasin=true;
             npc.userData.contactShadow=cfBasin;
@@ -3060,7 +3079,7 @@
       var y=deck.y||0;
       marker=new T.Group();
       makeMarine(marker,regionPersonMeta(view.region).style,'host');
-      marker=reef3dMerge(marker,view.rig,view.bake);
+      marker=reef3dMerge(marker,view.rig,view.bake,64);
       if(id==='beach'){
         var motion=new T.Group(); marker.children.slice().forEach(function(o){ motion.add(o); }); marker.add(motion); marker.userData.deliveryMotion=motion;
       }

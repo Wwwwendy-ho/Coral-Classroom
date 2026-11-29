@@ -76,6 +76,7 @@
   // A modal panel over the board (shop, Chance Time, pearl, minigames). Returns the panel's body element.
   function reef3dPanel(view, cls, html){
     var old = view.wrap.querySelector('.r3-panel'); if(old) old.remove();
+    document.querySelectorAll('.jp-modal, .r3-map').forEach(function(n){ n.remove(); });
     var el = document.createElement('div'); el.className = 'r3-panel ' + (cls || ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.innerHTML = '<div class="r3-panel-card">' + html + '</div>';
     el.addEventListener('click', function(e){ e.stopPropagation(); });
@@ -357,7 +358,7 @@
     var g = games.find(function(x){ return x.id === id; }) || games[Math.floor(Math.random() * games.length)];
     var el = reef3dPanel(view, 'r3-mini', '<div class="r3-mini-intro"><p class="r3-mini-tag">' + (practice ? 'Minigame corner' : 'Minigame time!') + '</p>' +
       '<div class="r3-panel-e" aria-hidden="true">' + reefGameIcon(g, 'r3-gameic') + '</div><h3>' + esc(g.name) + '</h3><p>' + esc(g.how) + '</p>' +
-      '<div class="r3-panel-row"><button type="button" class="r3-btn main" data-go>Play!</button>' + (practice ? '' : '<button type="button" class="r3-btn" data-skip>Skip</button>') + '</div></div>');
+      '<div class="r3-panel-row"><button type="button" class="r3-btn main" data-go>Play!</button><button type="button" class="r3-btn" data-skip>' + (practice ? 'Back' : 'Skip') + '</button></div></div>');
     try { Sound.sessionStart(); } catch(e){}
     reefMusicUpdate();   // the game song comes in
     var shut = function(){ el.remove(); reefMusicUpdate(); };
@@ -766,9 +767,11 @@
   }
   // Treasure map: fast-travel within this island, or sail from the Harbor Dock to other islands.
   function reef3dMap(view, fromZoom, initialTab){
+    document.querySelectorAll('.r3-map, .jp-modal').forEach(function(n){ n.remove(); });
     var sp = view.spaces, minX = -8, maxX = 8, minZ = 0, maxZ = 2;
     sp.forEach(function(s){ minX = Math.min(minX, s.x - 2); maxX = Math.max(maxX, s.x + 2); minZ = Math.min(minZ, s.z - 2); maxZ = Math.max(maxZ, s.z + 2); });
-    var W = 300, H = sp.loop ? Math.max(340, Math.min(540, (maxZ - minZ) / (maxX - minX) * 300)) : Math.max(420, (maxZ - minZ) * 13);
+    var shortH = typeof innerHeight === 'number' && innerHeight < 520 ? Math.max(190, innerHeight - 155) : 540;
+    var W = 300, H = sp.loop ? Math.max(Math.min(340, shortH), Math.min(shortH, (maxZ - minZ) / (maxX - minX) * 300)) : Math.max(Math.min(420, shortH), Math.min(shortH, (maxZ - minZ) * 13));
     function px(s){ return ((s.x - minX) / (maxX - minX)) * (W - 60) + 30; }
     function py(s){ return ((maxZ - s.z) / (maxZ - minZ)) * (H - 60) + 30; }
     var d = reef3dPathLines(sp).map(function(ln){ return 'M' + ln.map(function(s){ return px(s).toFixed(1) + ' ' + py(s).toFixed(1); }).join('L'); }).join(' ');
@@ -781,8 +784,11 @@
       var x = px(s), y = py(s);
       var isDock = s.i === 0;
       var name = isDock ? 'Harbor Dock (Sail)' : s.kind === 'deck' ? s.item.d.name : s.kind === 'treasure' ? (view.region ? 'Treasure cache' : 'Aquarium') : (view.region ? 'Bonus bottle' : 'Story Bottle');
-      var em = isDock ? '⚓' : s.kind === 'deck' ? s.item.d.emoji : s.kind === 'treasure' ? '🐠' : '🍾';
-      return '<button type="button" class="r3-map-spot'+(isDock ? ' ready' : s.kind === 'deck' ? ' ' + s.item.state : '')+'" data-r3-select="'+s.i+'" data-map-x="'+(x / W)+'" data-map-y="'+(y / H)+'" style="left:'+(x / W * 100).toFixed(1)+'%;top:'+y.toFixed(0)+'px" aria-label="Select '+esc(name)+'" aria-pressed="false">' +
+      var em = isDock ? ccIcon('anchor')
+        : s.kind === 'deck' ? (s.item.d.icon && typeof ccIcon === 'function' && CC_ICONS[s.item.d.icon] ? ccIcon(s.item.d.icon) : s.item.d.emoji)
+        : s.kind === 'treasure' ? (typeof ccIcon === 'function' ? ccIcon(view.region ? 'sparkle' : 'fish') : '🐠')
+        : (typeof ccIcon === 'function' ? ccIcon('bottle') : '🍾');
+      return '<button type="button" class="r3-map-spot'+(isDock ? ' ready' : s.kind === 'deck' ? ' ' + s.item.state : '')+'" data-r3-select="'+s.i+'" data-map-x="'+(x / W)+'" data-map-y="'+(y / H)+'" style="left:'+(x / W * 100).toFixed(1)+'%;top:'+(y / H * 100).toFixed(1)+'%" aria-label="Select '+esc(name)+'" aria-pressed="false">' +
         '<span class="r3-map-em" aria-hidden="true">'+em+'</span></button>';
     }).join('');
     var me = sp[view.at];
@@ -806,7 +812,7 @@
         '<path d="'+d+'" fill="none" stroke="rgba(130,248,244,.34)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>' +
         '<path d="'+d+'" fill="none" stroke="#ebd198" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>' +
         '<path d="'+d+'" fill="none" stroke="#9e6d36" stroke-width="2.4" stroke-dasharray="4 7" stroke-linecap="round"/>' + dots + '</svg>' + spots +
-        '<span class="r3-map-me" style="left:'+(px(me) / W * 100).toFixed(1)+'%;top:'+py(me).toFixed(0)+'px" aria-hidden="true">'+reefGuideMini(view.night)+'</span>' +
+        '<span class="r3-map-me" style="left:'+(px(me) / W * 100).toFixed(1)+'%;top:'+(py(me) / H * 100).toFixed(1)+'%" aria-hidden="true">'+reefGuideMini(view.night)+'</span>' +
       '</div></div>' + (sea ? reefSeaHTML(view) : '') + '</div>';
     var cleanupMap = function(){};
     function close(){
@@ -833,7 +839,8 @@
       if(isDock && view.at === 0 && sea){
         ov.querySelector('.r3-map-info').innerHTML = '<b>⚓ Harbor Dock</b><button type="button" class="r3-btn main" data-sea-tab="sea">Sail to another island →</button>';
       } else {
-        ov.querySelector('.r3-map-info').innerHTML = '<b>'+esc(name)+'</b><button type="button" class="r3-btn main" data-r3-go="'+i+'">'+(isDock ? 'Go to ⚓ Dock' : 'Swim to '+esc(name))+'</button>';
+        var goLabel = isDock ? 'Go to ⚓ Dock' : (typeof reefNaturalGo === 'function' ? reefNaturalGo(name, view.region && view.region.id) : 'Visit ' + name);
+        ov.querySelector('.r3-map-info').innerHTML = '<b>'+esc(name)+'</b><button type="button" class="r3-btn main" data-r3-go="'+i+'">'+esc(goLabel)+'</button>';
       }
       var goBtn = ov.querySelector('[data-r3-go], [data-sea-tab="sea"]');
       if(goBtn) goBtn.focus();
@@ -874,8 +881,8 @@
     var out = view.outskirts;
     if(!view.zoomNow || view.zoomNow < .002){
       view.zoomNow = 0;
-      if(view.flyIn && (view.region || view.spaces.loop)) out = reef3dOutskirts(view);
-      if(out) out.visible = !!view.flyIn;
+      if(view.flyIn && (typeof R3 === 'undefined' || R3.q < 2) && (view.region || view.spaces.loop)) out = reef3dOutskirts(view);
+      if(out) out.visible = !!view.flyIn && (typeof R3 === 'undefined' || R3.q < 2);
       return false;
     }
     out = reef3dOutskirts(view); if(out) out.visible = view.zoomNow > .2;   // once the camera has risen a little, so nothing pops in beside her

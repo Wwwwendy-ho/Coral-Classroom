@@ -42,6 +42,7 @@ PALETTES = {
     'kiko-mochi': ((96, 26, 48), (212, 92, 68), (252, 196, 94), (254, 204, 192)),          # Coral-amber (iconic Kiko)
     'kiko-hermit': ((58, 26, 110), (148, 82, 206), (250, 202, 82), (252, 196, 184)),       # Violet (iconic Kiko)
     'mira': ((74, 28, 10), (224, 134, 24), (252, 214, 88), (238, 208, 132)),
+    'lumi': ((18, 42, 118), (44, 152, 228), (118, 248, 242), (104, 178, 224)),             # Bioluminescent sapphire-to-aqua jewel iris
 }
 
 # Warm species-harmonized upper-lash tint
@@ -61,6 +62,7 @@ LASH_TINTS = {
     'kiko-mochi': (108, 40, 54),
     'kiko-hermit': (78, 42, 98),
     'mira': (98, 48, 22),
+    'lumi': (34, 46, 98),
 }
 
 # Subtle optical inward eye-contact convergence per species (positive = shifts iris/pupil gently toward nose/camera)
@@ -80,6 +82,7 @@ GAZE_IN = {
     'kiko-hermit': .034,
     'mira': .036,
     'taxi-squid': .036,
+    'lumi': .044,
 }
 
 
@@ -139,6 +142,7 @@ EYE_SHAPES = {
     # Iconic cute round starry eyes (reserved ONLY for Kiko Hermit & Kiko Mochi!)
     'kiko-hermit':     {'aspect': 1.00, 'tilt':  0.0, 'style': 'round',          'upper_lid_arch': .04, 'lower_lid_lift': .03, 'brow_ridge': .28, 'lash_flick': .16, 'lid_hood': .00},
     'kiko-mochi':      {'aspect': 1.00, 'tilt':  0.0, 'style': 'round',          'upper_lid_arch': .04, 'lower_lid_lift': .03, 'brow_ridge': .28, 'lash_flick': .16, 'lid_hood': .00},
+    'lumi':            {'aspect': 1.06, 'tilt':  5.0, 'style': 'default',        'upper_lid_arch': .12, 'lower_lid_lift': .04, 'brow_ridge': .42, 'lash_flick': .68, 'lid_hood': .00},
 }
 
 DEFAULT_EYE_SHAPE = {'aspect': 1.0, 'tilt': 0.0, 'style': 'default', 'upper_lid_arch': .04, 'lower_lid_lift': .03, 'brow_ridge': .35, 'lash_flick': .15, 'lid_hood': .00}

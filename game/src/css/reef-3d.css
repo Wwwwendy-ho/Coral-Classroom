@@ -233,11 +233,12 @@ body.reef-calm .r3-prize-card, body.reef-calm .r3-prize-e, body.reef-calm .r3-pr
 .r3-map-close{ border:none; cursor:pointer; width:42px; height:42px; border-radius:50%; font-size:1.1rem; font-weight:800; background:#fff8e6; color:#4a3115; box-shadow:0 3px 0 #b08d5a; }
 .r3-map-hint{ margin:2px 0 10px; font-weight:800; opacity:.8; }
 .r3-map-board{ position:relative; }
-.r3-map-board svg{ position:absolute; inset:0; width:100%; height:100%; }
+.r3-map-board > svg{ position:absolute; inset:0; width:100%; height:100%; }
 .r3-map-board .r3-map-leaders{ pointer-events:none; }
 .r3-map-leaders line{ stroke:#a8814f; stroke-width:1.5; stroke-linecap:round; opacity:.7; }
 .r3-map-spot{ position:absolute; z-index:1; transform:translate(-50%, -50%); width:44px; height:44px; display:grid; place-items:center; border:none; background:none; cursor:pointer; padding:0; font:inherit; color:inherit; }
-.r3-map-em{ width:38px; height:38px; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.2rem; background:#fff8e6; box-shadow:0 0 0 2px #a8814f, 0 3px 0 #a8814f; }
+.r3-map-em{ width:38px; height:38px; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.2rem; color:#1d6d76; background:#fff8e6; box-shadow:0 0 0 2px #a8814f, 0 3px 0 #a8814f; }
+.r3-map-em .cc-ic{ width:21px; height:21px; display:block; }
 .r3-map-spot.ready .r3-map-em{ box-shadow:0 0 0 3px #b5452f, 0 3px 0 #8a3322; }
 .r3-map-spot.done .r3-map-em{ box-shadow:0 0 0 3px #3f7a57, 0 3px 0 #2c5a40; }
 .r3-map-spot.picked .r3-map-em{ outline:3px solid #e8a33d; outline-offset:3px; }
@@ -641,20 +642,39 @@ body.r3-full section.rb-root .rb-overlay{ top:max(12px, env(safe-area-inset-top,
 body.r3-full section.rb-root .rb-actions{ position:fixed; top:max(12px, env(safe-area-inset-top, 0px)); right:max(14px, env(safe-area-inset-right, 0px));
   z-index:46; display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; gap:6px; pointer-events:auto; }
 body.r3-full section.rb-root .rb-actions button{ display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:40px; height:40px; box-sizing:border-box;
-  padding:6px 12px; border-radius:999px; font:800 .94rem/1 'Baloo 2',sans-serif; }
+  padding:6px 13px; border-radius:999px; border:2px solid #e2c07a; background:linear-gradient(180deg, #fffaf0, #f6e6c2); color:#3c2712;
+  font:800 .94rem/1 'Baloo 2',sans-serif; box-shadow:0 3px 0 #b88d4c, 0 8px 18px rgba(18,46,56,.20); backdrop-filter:none; -webkit-backdrop-filter:none; cursor:pointer; transition:transform .1s ease; }
+body.r3-full section.rb-root .rb-actions button:active{ transform:translateY(2px); box-shadow:0 1px 0 #b88d4c; }
+body.r3-full section.rb-root .rb-actions button .cc-ic{ width:1.2rem; height:1.2rem; flex:none; color:#1d7b85; }
 body.r3-full section.rb-root .rb-actions .r3-menubtn{ width:40px; min-width:40px; padding:0; }
+body.r3-full section.rb-root .rb-actions .r3-menubtn .cc-ic{ color:#3c2712; }
+:root[data-theme="dark"] body.r3-full section.rb-root .rb-actions button,
+body.r3-full section.rb-root.night .rb-actions button{ background:linear-gradient(180deg, #1b4358, #112d3e); border-color:#4fc2cc; color:#dff7f4; box-shadow:0 3px 0 #081a26, 0 8px 20px rgba(0,0,0,.40); }
+:root[data-theme="dark"] body.r3-full section.rb-root .rb-actions button .cc-ic,
+body.r3-full section.rb-root.night .rb-actions button .cc-ic{ color:#8ff8f8; }
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) body.r3-full section.rb-root .rb-actions button{ background:linear-gradient(180deg, #1b4358, #112d3e); border-color:#4fc2cc; color:#dff7f4; box-shadow:0 3px 0 #081a26, 0 8px 20px rgba(0,0,0,.40); }
+  :root:not([data-theme="light"]) body.r3-full section.rb-root .rb-actions button .cc-ic{ color:#8ff8f8; }
+}
 body.r3-full section.rb-root .rb-guide[open]{ position:fixed; z-index:60; top:calc(max(12px, env(safe-area-inset-top, 0px)) + 48px); right:max(14px, env(safe-area-inset-right, 0px));
   width:min(460px, calc(100vw - 24px)); max-width:calc(100vw - 24px); max-height:calc(100dvh - 76px); }
-body.r3-full section.rb-root:has(.r3-panel) .rb-actions{ visibility:hidden; }
+body.r3-full section.rb-root:has(.r3-panel) .rb-actions,
+body.r3-full:has(.r3-panel, .jp-modal, .r3-map) .cv3-hero,
+body.r3-full:has(.r3-panel, .jp-modal, .r3-map) .rb-actions,
+body.r3-full:has(.r3-panel, .jp-modal, .r3-map) .r3-hud{ visibility:hidden; pointer-events:none; }
 body.r3-full .r3-dice-ui{ bottom:max(22px, env(safe-area-inset-bottom, 0px)); }
 @media (max-width:600px){
-  .r3-hud{ gap:7px; padding:5px 10px; min-height:38px; max-width:calc(100vw - 156px); }
-  .r3-hud > span{ font-size:.88rem; gap:3px; }
-  .r3-hud > span.r3-hud-place{ padding-right:13px; }
-  .r3-hud-place b{ max-width:92px; }
-  .r3-hud-place .cc-ic{ width:1rem; height:1rem; }
+  body.r3-full .cv3-hero{ padding-left:max(10px, env(safe-area-inset-left, 0px)); padding-right:max(10px, env(safe-area-inset-right, 0px)); }
+  body.r3-full section.rb-root .rb-actions{ right:max(10px, env(safe-area-inset-right, 0px)); gap:5px; }
+  body.r3-full .cv3-hero .topbar > :last-child{ gap:5px !important; }
+  .r3-hud{ left:max(10px, env(safe-area-inset-left, 0px)); gap:5px; padding:4px 9px; min-height:38px; height:38px; max-width:calc(100vw - 152px); }
+  .r3-hud > span{ font-size:.82rem; gap:3px; flex-shrink:0; }
+  .r3-hud > span.r3-hud-place{ flex:1 1 auto; min-width:0; padding-right:8px; }
+  .r3-hud-place b{ max-width:none; }
+  .r3-hud-place .cc-ic{ width:.95rem; height:.95rem; }
   body.r3-full .cv3-hero .r3-topbtn, body.r3-full .cv3-hero .r3-menubtn,
-  body.r3-full section.rb-root .rb-actions button{ width:38px; min-width:38px; height:38px; min-height:38px; padding:0; }
+  body.r3-full section.rb-root .rb-actions button,
+  body.r3-full section.rb-root .rb-actions .r3-menubtn{ width:38px; min-width:38px; height:38px; min-height:38px; padding:0; }
   body.r3-full .cv3-hero .r3-topbtn span,
   body.r3-full section.rb-root .rb-actions button span{ display:none; }
 }
@@ -741,7 +761,19 @@ body.r3-full .r3-dice-ui{ bottom:max(22px, env(safe-area-inset-bottom, 0px)); }
 .r3-menu.night .r3-menu-row.r3-menu-sub .cc-ic{ color:#82e8ec; }
 @media (prefers-reduced-motion: reduce){ .r3-menu{ transition:none; } }
 @media (max-width:420px){ .r3-menu{ width:min(336px, calc(100vw - 16px)); padding:12px; } .r3-menu-row.r3-menu-tile{ min-height:70px; padding:8px 4px; font-size:.78rem; } }
-@media (max-height:500px){ .r3-menu{ width:min(500px, calc(100vw - 24px)); } .r3-menu-grid{ grid-template-columns:repeat(4, minmax(0, 1fr)); } .r3-menu-row.r3-menu-tile{ min-height:58px; font-size:.74rem; } }
+@media (max-height:500px){
+  .r3-menu{ width:min(520px, calc(100vw - 20px)); max-height:calc(100dvh - 58px); padding:9px 10px; gap:6px; border-radius:22px; }
+  .r3-menu-banner{ padding:4px 8px; gap:8px; border-radius:14px; }
+  .r3-menu-ava{ width:30px; height:30px; } .r3-menu-ava .cc-guide-mini{ width:22px; }
+  .r3-menu-who b{ font-size:.94rem; } .r3-menu-who small{ font-size:.68rem; }
+  .r3-menu-quick{ gap:5px; } .r3-menu-row.r3-menu-pill{ min-height:42px; padding:4px; gap:2px; font-size:.70rem; flex-direction:row; }
+  .r3-menu-grid{ grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; }
+  .r3-menu-row.r3-menu-tile{ min-height:50px; padding:6px 4px; gap:3px; border-radius:14px; font-size:.72rem; }
+  .r3-menu-row.r3-menu-tile .r3-menu-ic{ width:26px; height:26px; border-radius:9px; }
+  .r3-menu-row.r3-menu-tile .cc-ic{ width:1.05rem; height:1.05rem; }
+  .r3-menu-row.r3-menu-tile.wide{ min-height:36px; padding:5px 12px; font-size:.82rem; }
+  .r3-menu-foot{ padding-top:2px; gap:6px; } .r3-menu-row.r3-menu-sub{ min-height:34px; padding:5px 10px; font-size:.78rem; }
+}
 /* drawn icons that stand in for emoji in UI text (see ui-icons.js) */
 .cc-ui-ic{ display:inline-flex; vertical-align:-.22em; line-height:0; }
 .cc-ui-ic .cc-ic{ width:1.2em; height:1.2em; vertical-align:0; }
@@ -839,6 +871,30 @@ body.r3-full .r3-dice-ui{ bottom:max(22px, env(safe-area-inset-bottom, 0px)); }
   .r3-map-close{ width:38px; height:38px; }
   .r3-map-hint{ margin:0 0 6px; font-size:.86rem; }
 }
+/* Landscape phones & short screens: keep both Sea Chart (all 8 tags clear!) and Local Island Map unclipped */
+@media (max-height:520px){
+  .r3-map{ padding:8px; }
+  .r3-map-card{ max-height:calc(100dvh - 16px); padding:8px 12px 10px; border-radius:18px; }
+  .r3-map-head b{ font-size:1.12rem; }
+  .r3-map-close{ width:34px; height:34px; font-size:.95rem; }
+  .r3-map-tabs{ margin:2px 0 6px; padding:3px; }
+  .r3-map-tab{ min-height:30px; font-size:.84rem; }
+  .r3-map-info{ margin:0 0 6px; padding:6px 10px; font-size:.84rem; }
+  .r3-map-info .r3-btn{ min-height:34px; padding:5px 12px; font-size:.84rem; }
+  .r3-map.sea-on .r3-map-card{ width:min(740px, 100%); }
+  .r3-map.sea-on .r3-sea{ display:grid; grid-template-columns:minmax(220px, 1fr) minmax(0, 1.05fr); grid-template-rows:1fr; gap:6px 12px; align-items:center; }
+  .r3-map.sea-on .r3-map-hint{ display:none; }
+  .r3-map.sea-on .r3-sea-chart{ grid-column:1; grid-row:1; width:min(100%, calc((100dvh - 102px) * 320 / 410)); min-width:196px; max-height:calc(100dvh - 102px); border-radius:14px; }
+  .r3-map.sea-on .r3-sea-side{ grid-column:2; grid-row:1; margin-top:0; gap:6px; overflow-y:auto; max-height:calc(100dvh - 102px); }
+  .r3-sea-isle{ width:54px; height:42px; }
+  .r3-sea-tag{ padding:1px 5px; margin-bottom:-5px; border-radius:7px; font-size:.54rem; line-height:1.15; border-width:1px; }
+  .r3-sea-me{ width:22px; }
+  .r3-map.sea-on .r3-sea-info{ padding:8px 10px; }
+  .r3-map.sea-on .r3-sea-info b{ font-size:.96rem; }
+  .r3-map.sea-on .r3-sea-info p{ margin:3px 0 6px; font-size:.80rem; line-height:1.25; }
+  .r3-map.sea-on .r3-sea-info .r3-btn{ min-height:34px; padding:5px 12px; font-size:.84rem; }
+  .r3-map-board{ max-width:min(100%, calc(100dvh - 140px)); max-height:calc(100dvh - 140px); margin:0 auto; }
+}
 body.reef-calm .r3-map.sea-on .r3-sea, body.reef-calm .r3-sea-me{ animation:none; }
 
 /* ---------- Mario Party-Style Cinematic Letterbox Bars & Region Intro Title Banner ---------- */
@@ -856,7 +912,7 @@ body.reef-calm .r3-map.sea-on .r3-sea, body.reef-calm .r3-sea-me{ animation:none
 .r3-cine.out .r3-cine-bar.bot{ transform:translateY(105%); opacity:0; }
 .r3-cine-banner{ position:absolute; left:50%; bottom:calc(clamp(38px, 8.8vh, 72px) + env(safe-area-inset-bottom, 0px));
   transform:translate(-50%, 24px) scale(.92); opacity:0;
-  display:flex; align-items:center; gap:14px; padding:11px 22px 12px 14px; max-width:min(460px, calc(100% - 32px));
+  display:flex; align-items:center; gap:14px; padding:11px 20px 12px 14px; width:max-content; max-width:min(460px, calc(100% - 24px)); box-sizing:border-box;
   border-radius:22px;
   background:linear-gradient(180deg, #fffdf4 0%, #f6e7c4 100%);
   border:2.5px solid #c9923d;
@@ -877,15 +933,35 @@ body.reef-calm .r3-map.sea-on .r3-sea, body.reef-calm .r3-sea-me{ animation:none
   background:linear-gradient(180deg, #42d4df 0%, #1d7a9c 100%); color:#052232;
   border-color:#b2fcf8; box-shadow:0 3px 0 #0a3c54, 0 0 14px rgba(102, 244, 246, .42); }
 .r3-cine-copy{ display:flex; flex-direction:column; min-width:0; line-height:1.12; }
-.r3-cine-eyebrow{ font:800 .68rem/1 'Nunito Sans',system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; color:#a26720; }
+.r3-cine-eyebrow{ font:800 .68rem/1 'Nunito Sans',system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; color:#a26720; white-space:nowrap; }
 .r3-cine.night .r3-cine-eyebrow{ color:#84f2f4; }
-.r3-cine-title{ font:900 clamp(1.3rem, 3.6vw, 1.82rem)/1.08 'Baloo 2',system-ui,sans-serif; letter-spacing:-.01em; margin-top:2px; }
+.r3-cine-title{ font:900 clamp(1.24rem, 3.6vw, 1.82rem)/1.08 'Baloo 2',system-ui,sans-serif; letter-spacing:-.01em; margin-top:2px; white-space:nowrap; }
 .r3-cine-sub{ font:700 .8rem/1.22 'Nunito Sans',system-ui,sans-serif; color:#73502b; margin-top:2px; }
 .r3-cine.night .r3-cine-sub{ color:#bfe8f2; }
-.r3-cine-spark{ font-size:1.2rem; color:#e59d28; opacity:.9; margin-left:4px; animation:r3CineSpark 1.6s ease-in-out infinite; }
+.r3-cine-spark{ font-size:1.2rem; color:#e59d28; opacity:.9; margin-left:4px; flex:none; animation:r3CineSpark 1.6s ease-in-out infinite; }
 .r3-cine.night .r3-cine-spark{ color:#88fcf8; }
+@media (max-width:480px){
+  .r3-cine-banner{ gap:10px; padding:9px 14px 10px 10px; border-radius:18px; max-width:calc(100% - 20px); }
+  .r3-cine-medallion{ width:40px; height:40px; border-radius:13px; }
+  .r3-cine-medallion .cc-ic{ width:22px; height:22px; }
+  .r3-cine-eyebrow{ font-size:.62rem; letter-spacing:.15em; }
+  .r3-cine-title{ font-size:1.2rem; }
+  .r3-cine-sub{ font-size:.74rem; }
+  .r3-cine-spark{ font-size:1rem; margin-left:0; }
+}
+@media (max-height:500px){
+  .r3-cine-bar{ height:clamp(18px, 5.2vh, 28px); }
+  .r3-cine-banner{ bottom:calc(clamp(24px, 7vh, 36px) + env(safe-area-inset-bottom, 0px)); gap:10px; padding:7px 14px 8px 10px; border-radius:16px; }
+  .r3-cine-medallion{ width:36px; height:36px; border-radius:11px; }
+  .r3-cine-medallion .cc-ic{ width:20px; height:20px; }
+  .r3-cine-title{ font-size:1.18rem; }
+  .r3-cine-sub{ font-size:.72rem; }
+}
 @keyframes r3CineSpark{ 0%,100%{ transform:scale(.9) rotate(0deg); opacity:.7; } 50%{ transform:scale(1.22) rotate(24deg); opacity:1; } }
-/* Tuck HUD pills cleanly out of the way while the Mario-Party intro banner & letterbox bars play */
-body.r3-cine-active .r3-hud, body.r3-cine-active .r3-topbtn, body.r3-cine-active .r3-menubtn, body.r3-cine-active .rb-overlay, body.r3-cine-active .rb-guide{ opacity:0 !important; transform:translateY(-10px); pointer-events:none !important; transition:opacity .26s ease, transform .26s ease; }
-.r3-hud, .r3-topbtn, .r3-menubtn, .rb-overlay{ transition:opacity .38s ease, transform .38s ease; }
+/* Tuck HUD pills cleanly out of the way while the Mario-Party intro banner & letterbox bars play.
+   Never animate transform on .rb-overlay (contains position:fixed .rb-actions), only opacity + transform on .rb-actions itself! */
+body.r3-cine-active .r3-hud, body.r3-cine-active .r3-topbtn, body.r3-cine-active .r3-menubtn, body.r3-cine-active .rb-actions, body.r3-cine-active .rb-guide{ opacity:0 !important; transform:translateY(-10px); pointer-events:none !important; transition:opacity .26s ease, transform .26s ease; }
+body.r3-cine-active .rb-overlay{ opacity:0 !important; pointer-events:none !important; transition:opacity .26s ease; }
+.r3-hud, .r3-topbtn, .r3-menubtn, .rb-actions{ transition:opacity .38s ease, transform .38s ease; }
+.rb-overlay{ transition:opacity .38s ease; }
 body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; transition:none !important; }

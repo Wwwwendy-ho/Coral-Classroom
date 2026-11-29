@@ -1,6 +1,7 @@
   /* Shelly's opt-in storybook model. The board still owns the guide, route and
      body wrapper; this file owns only the animated child and its materials. */
   var R3shelly = null;
+  var R3lumi = null;
   var REEF3D_SHELLY_CLIPS = ['Idle', 'Swim', 'Turn', 'Happy', 'Curious', 'Celebrate'];
   var R3shellySmallTextures = {};
 
@@ -69,12 +70,46 @@
       }).catch(function(){ return null; });
       return Promise.race([request, timeout]).then(function(gltf){
         clearTimeout(timer);
-        if(gltf){ gltf.userData = gltf.userData || {}; gltf.userData.reefShellyVariant = crafted ? 'crafted-organic-3' : 'natural-1'; }
+        if(gltf){ gltf.userData = gltf.userData || {}; gltf.userData.reefShellyVariant = crafted ? 'crafted-organic-3' : 'natural-1'; gltf.userData.reefHeroKind = 'shelly'; }
         else R3shelly = null;
         return gltf;
       });
     }).catch(function(){ R3shelly = null; return null; });
     return R3shelly;
+  }
+
+  function reef3dLumiLoad(){
+    var search = (window.location && window.location.search) || '';
+    if(new URLSearchParams(search).get('lumi') === 'procedural') return Promise.resolve(null);
+    if(R3lumi) return R3lumi;
+    R3lumi = reef3dLoad().then(function(){
+      reefInstallGLTF();
+      var THREE = window.THREE;
+      if(!THREE || !THREE.GLTFLoader || !THREE.SkeletonUtils) return null;
+      var controller = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer;
+      var timeout = new Promise(function(resolve){ timer = setTimeout(function(){
+        if(controller) controller.abort();
+        resolve(null);
+      }, 10000); });
+      var asset = R3.q >= 2 ? 'assets/models/crafted-lumi-view.glb?v=crafted-lumi-1' : 'assets/models/crafted-lumi.glb?v=crafted-lumi-1';
+      var request = fetch(asset, controller ? { signal: controller.signal } : {}).then(function(response){
+        if(!response.ok) throw new Error('Lumi model HTTP ' + response.status);
+        return response.arrayBuffer();
+      }).then(function(buffer){
+        return new Promise(function(resolve){
+          try { new THREE.GLTFLoader().parse(buffer, '', resolve, function(){ resolve(null); }); }
+          catch(e){ resolve(null); }
+        });
+      }).catch(function(){ return null; });
+      return Promise.race([request, timeout]).then(function(gltf){
+        clearTimeout(timer);
+        if(gltf){ gltf.userData = gltf.userData || {}; gltf.userData.reefShellyVariant = 'crafted-lumi-1'; gltf.userData.reefHeroKind = 'lumi'; }
+        else R3lumi = null;
+        return gltf;
+      });
+    }).catch(function(){ R3lumi = null; return null; });
+    return R3lumi;
   }
 
   function reef3dShellyClipForEmote(name){
@@ -105,7 +140,9 @@
   }
 
   function reef3dShellyAttach(view, gltf){
-    if(!view || view.night || !gltf || !gltf.scene || !gltf.animations || !view.guide) return false;
+    if(!view || !gltf || !gltf.scene || !gltf.animations || !view.guide) return false;
+    var isLumi = !!(gltf.userData && gltf.userData.reefHeroKind === 'lumi');
+    if((view.night && !isLumi) || (!view.night && isLumi)) return false;
     var THREE = window.THREE, body = view.guide.userData.body;
     if(!THREE || !THREE.SkeletonUtils || !body || view.guide.userData.shelly) return false;
     var clips = {};
@@ -137,6 +174,7 @@
           mat.morphTargets = !!(obj.morphTargetInfluences && obj.morphTargetInfluences.length);
           mat.morphNormals = !!(obj.geometry.morphAttributes && obj.geometry.morphAttributes.normal && obj.geometry.morphAttributes.normal.length);
           if(mat.map && mat.emissiveMap && mat.map.image === mat.emissiveMap.image) mat.emissiveMap = mat.map;
+          if(isLumi && mat.emissiveMap){ mat.emissive.set('#ffffff'); mat.emissiveIntensity = 1.15; }
           ['map','emissiveMap','roughnessMap','metalnessMap','normalMap','aoMap'].forEach(function(property){
             if(mat[property]) maps.push({ material: mat, property: property, texture: mat[property] });
           });
@@ -149,14 +187,16 @@
         if(obj.isSkinnedMesh) obj.frustumCulled = false;
       });
 
-      // Fit her baby proportions to the route without shrinking her face.
+      // Fit her proportions cleanly to the route without shrinking her face.
       var box = new THREE.Box3().setFromObject(root), size = new THREE.Vector3();
       box.getSize(size);
-      if(!isFinite(size.y) || size.y < .01) throw new Error('Empty Shelly model');
-      var crafted = gltf.userData && gltf.userData.reefShellyVariant === 'crafted-organic-3';
-      var scale = crafted ? Math.min(1.48 / size.y, 2.05 / size.x, 2.2 / size.z) : 1.48 / size.y;
+      if(!isFinite(size.y) || size.y < .01) throw new Error('Empty hero model');
+      var crafted = gltf.userData && (gltf.userData.reefShellyVariant === 'crafted-organic-3' || isLumi);
+      var scale = isLumi ? Math.min(1.56 / size.y, 2.02 / size.x, 2.25 / size.z)
+        : crafted ? Math.min(1.48 / size.y, 2.05 / size.x, 2.2 / size.z)
+        : 1.48 / size.y;
       root.scale.setScalar(scale);
-      root.position.set(-(box.min.x + size.x / 2) * scale, -box.min.y * scale, -(box.min.z + size.z / 2) * scale);
+      root.position.set(-(box.min.x + size.x / 2) * scale, -box.min.y * scale + (isLumi ? .18 : 0), -(box.min.z + size.z / 2) * scale);
       hat.userData.size = .34 / scale;
       var mixer = new THREE.AnimationMixer(root), actions = {};
       REEF3D_SHELLY_CLIPS.forEach(function(name){
@@ -169,7 +209,7 @@
       });
       var state = {
         root: root, mixer: mixer, actions: actions, clips: clips, materials: mats, maps: maps,
-        variant: crafted ? 'crafted-organic-3' : 'natural-1',
+        variant: isLumi ? 'crafted-lumi-1' : crafted ? 'crafted-organic-3' : 'natural-1',
         current: null, action: null, calm: false, lastX: view.guide.position.x,
         lastZ: view.guide.position.z, lastYaw: view.guide.rotation.y, turnUntil: 0,
         idleAt: 0,
@@ -273,6 +313,66 @@
     if(wanted === 'Swim') state.action.timeScale = view.moving ? 2.4 / REEF3D_HOP_TIME_SCALE : Math.max(.75, Math.min(1.7, speed / 6));
     else state.action.timeScale = 1;
     state.mixer.update(Math.max(0, elapsed || 0));
+    // Living Eye Contact & Natural Blinks on Shelly's EyeL / EyeR bones!
+    if(!state.eyes){
+      state.eyes = [];
+      state.root.traverse(function(o){ if(o && /^Eye[LR]$/i.test(o.name || '')) state.eyes.push({ bone: o, baseQ: null, lastQ: null, baseScale: null }); });
+      state._eyeYaw = 0; state._eyePitch = 0;
+    }
+    if(state.eyes.length && view && view.cam && view.cam.position){
+      var T = window.THREE;
+      var sc = state._eyeSc || (state._eyeSc = {
+        up: new T.Vector3(0, 1, 0), eyeP: new T.Vector3(), tgtP: new T.Vector3(), toTgt: new T.Vector3(),
+        fwd: new T.Vector3(), fwdY: new T.Vector3(), right: new T.Vector3(),
+        rootQ: new T.Quaternion(), pQ: new T.Quaternion(), pInvQ: new T.Quaternion(),
+        qY: new T.Quaternion(), qP: new T.Quaternion(), qW: new T.Quaternion(), qL: new T.Quaternion()
+      });
+      var encActor = view.encounter && view.encounter.actor;
+      if(encActor && encActor.position){
+        sc.tgtP.set(encActor.position.x, encActor.position.y + 0.9, encActor.position.z);
+      } else {
+        sc.tgtP.copy(view.cam.position);
+      }
+      view.guide.updateMatrixWorld(true);
+      state.root.getWorldQuaternion(sc.rootQ);
+      sc.fwd.set(0, 0, 1).applyQuaternion(sc.rootQ); sc.fwd.y = 0;
+      if(sc.fwd.lengthSq() > 1e-6) sc.fwd.normalize(); else sc.fwd.set(0, 0, 1);
+      sc.eyeP.setFromMatrixPosition(state.eyes[0].bone.matrixWorld);
+      sc.toTgt.subVectors(sc.tgtP, sc.eyeP);
+      var hDistS = Math.hypot(sc.toTgt.x, sc.toTgt.z);
+      var wantEY = 0, wantEP = 0;
+      if(hDistS > 0.15 && !view.moving){
+        var curAzS = Math.atan2(sc.fwd.x, sc.fwd.z), tgtAzS = Math.atan2(sc.toTgt.x, sc.toTgt.z);
+        var rawYS = Math.atan2(Math.sin(tgtAzS - curAzS), Math.cos(tgtAzS - curAzS));
+        if(Math.abs(rawYS) < 2.0){
+          var tS = now * .001;
+          // Shelly & Lumi use conforming sculpted eyes inset flush in eyelids:
+          // keep eye rotation subtle so irises track warmly without tucking under the upper lid!
+          wantEY = Math.max(-0.11, Math.min(0.11, rawYS * 0.24 + Math.sin(tS * .85) * 0.015));
+          wantEP = Math.max(-0.05, Math.min(0.05, Math.atan2(sc.toTgt.y, hDistS) * 0.14));
+        }
+      }
+      var eK = Math.min(1, (elapsed || .016) * 10);
+      state._eyeYaw += (wantEY - state._eyeYaw) * eK;
+      state._eyePitch += (wantEP - state._eyePitch) * eK;
+      sc.qY.setFromAxisAngle(sc.up, state._eyeYaw);
+      sc.fwdY.copy(sc.fwd).applyQuaternion(sc.qY);
+      sc.right.crossVectors(sc.fwdY, sc.up);
+      if(sc.right.lengthSq() > 1e-6) sc.right.normalize(); else sc.right.set(-1, 0, 0);
+      sc.qP.setFromAxisAngle(sc.right, state._eyePitch);
+      sc.qW.multiplyQuaternions(sc.qP, sc.qY);
+      for(var si = 0; si < state.eyes.length; si++){
+        var slot = state.eyes[si], b = slot.bone;
+        if(!b || !b.parent) continue;
+        if(slot.lastQ && slot.baseQ && Math.abs(b.quaternion.dot(slot.lastQ)) > 0.999998) b.quaternion.copy(slot.baseQ);
+        else { if(!slot.baseQ) slot.baseQ = new T.Quaternion(); slot.baseQ.copy(b.quaternion); }
+        b.parent.getWorldQuaternion(sc.pQ); sc.pInvQ.copy(sc.pQ).conjugate();
+        sc.qL.multiplyQuaternions(sc.pInvQ, sc.qW).multiply(sc.pQ);
+        b.quaternion.premultiply(sc.qL);
+        if(!slot.lastQ) slot.lastQ = new T.Quaternion();
+        slot.lastQ.copy(b.quaternion);
+      }
+    }
   }
 
   function reef3dShellyDispose(view){

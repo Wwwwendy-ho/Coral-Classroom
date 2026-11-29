@@ -274,6 +274,7 @@ var ReefCraftedWorld = (function(){
   function garden(o){
     var T = o.THREE, spaces = o.spaces, start = spaces[0], next = spaces[1], isNight = !!o.night;
     if(!next) return;
+    var isLite = (typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0) || (typeof innerWidth !== 'undefined' && innerWidth < 640);
     var root = new T.Group();
     root.name = 'Crafted Cove stone gardens';
     o.statics.add(root);
@@ -1661,8 +1662,9 @@ var ReefCraftedWorld = (function(){
       footG.scale(1.18, .52, 1.10);
       mesh(sculpt(footG, deepC.getStyle(), true), painted, 0, .02, 0, grp);
       // 5 curving branching coral ribs fanning gracefully upward & cupped in Z.
-      for(var rb = -2; rb <= 2; rb++){
-        var ang = rb * .32 + (random(seed + rb + 5) - .5) * .05;
+      var ribSpan = isLite ? 1 : 2;
+      for(var rb = -ribSpan; rb <= ribSpan; rb++){
+        var ang = rb * (isLite ? .46 : .32) + (random(seed + rb + 5) - .5) * .05;
         var rLen = height * (.82 + .18 * Math.cos(ang * 1.4));
         var pts = [
           [0, .03, 0],
@@ -1670,10 +1672,10 @@ var ReefCraftedWorld = (function(){
           [Math.sin(ang * 1.06) * rLen * .74, Math.cos(ang * 1.04) * rLen * .76, .07 * height],
           [Math.sin(ang * 1.12) * rLen, Math.cos(ang * 1.08) * rLen, .04 * height]
         ];
-        tube(grp, pts, height * .026, rb % 2 ? pigment : tipC.getStyle(), 8);
+        tube(grp, pts, height * .026, rb % 2 ? pigment : tipC.getStyle(), isLite ? 5 : 8);
       }
       // Scalloped deeply-notched lacy fan webbing stretched across the branching ribs.
-      panelGrid(16, 6, function(u, v){
+      panelGrid(isLite ? 10 : 16, isLite ? 4 : 6, function(u, v){
         var ang = (u - .5) * Math.PI * .82;
         var lobe = .78 + .22 * Math.pow(Math.abs(Math.cos(ang * 5.2 + seed * .4)), 1.35);
         var rad = (.10 + .90 * v) * height * lobe * (.84 + .16 * Math.cos(ang * 1.3));
@@ -1698,7 +1700,7 @@ var ReefCraftedWorld = (function(){
         var theta = seed + arm * 2.15 + (arm ? .22 : 0);
         var spread = arm ? .34 + .08 * random(seed + arm) : .12;
         var h = height * (arm === 0 ? .95 : .62 + .18 * random(seed + arm + 3));
-        var twig = panelGrid(7, 7, function(u, v){
+        var twig = panelGrid(isLite ? 5 : 7, isLite ? 5 : 7, function(u, v){
           var a = u * TAU, stem = Math.min(1, v / .76), cap = Math.max(0, (v - .76) / .24) * Math.PI * .5;
           var bulb = 1 + .16 * Math.sin(Math.max(0, stem - .50) / .50 * Math.PI);
           var round = (.115 - .028 * stem + .020 * Math.sin(stem * Math.PI)) * bulb * Math.cos(cap);
@@ -1804,8 +1806,8 @@ var ReefCraftedWorld = (function(){
       var rimC = isNight ? baseC.clone().lerp(new T.Color('#e8ffff'), .48) : baseC.clone().lerp(new T.Color('#ffe8c4'), .34);
       var underC = baseC.clone().lerp(recess, isNight ? .72 : .58);
       // Short sturdy reef stem
-      lathe(parent, [[0,0],[rad*.34,0],[rad*.22,.22*rad],[rad*.28,.38*rad],[0,.38*rad]], underC.getStyle(), x, y, z, 1, 1, 10);
-      var plate = panelGrid(20, 5, function(u, v){
+      lathe(parent, [[0,0],[rad*.34,0],[rad*.22,.22*rad],[rad*.28,.38*rad],[0,.38*rad]], underC.getStyle(), x, y, z, 1, 1, isLite ? 7 : 10);
+      var plate = panelGrid(isLite ? 12 : 20, isLite ? 3 : 5, function(u, v){
         var a = u * TAU;
         var ruff = 1 + .14 * Math.sin(a * 5 + seed) + .09 * Math.cos(a * 9 - seed * 1.3);
         var r = (.10 + .90 * v) * rad * ruff;
@@ -1855,12 +1857,13 @@ var ReefCraftedWorld = (function(){
       mesh(sculptStrata(bRad, bH * .68, seed, wallHi, wallMid, wallLo), painted, 0, 0, 0, grp);
       mesh(sculptStrata(bRad * .76, bH * .54, seed + 5, wallHi, wallMid, wallLo), painted, Math.cos(seed) * bRad * .28, bH * .40, Math.sin(seed) * bRad * .28, grp);
       // Prominent overhanging crimson/tangerine/magenta table coral shelves & brain coral domes clinging to the outer canyon face!
-      for(var lv = 0; lv < 7; lv++){
-        var la = seed * 1.1 + lv * .92;
+      var wallShelves = isLite ? 4 : 7;
+      for(var lv = 0; lv < wallShelves; lv++){
+        var la = seed * 1.1 + lv * (isLite ? 1.55 : .92);
         var ly = bH * (.14 + (lv % 4) * .20);
         var lr = bRad * (1.02 - (lv % 4) * .12);
         var col = reefPal[(Math.floor(seed) + lv) % reefPal.length];
-        tableCoralShelf(grp, Math.cos(la) * lr, ly, Math.sin(la) * lr, 1.05 + random(seed + lv) * .68, seed + lv * 4, col);
+        tableCoralShelf(grp, Math.cos(la) * lr, ly, Math.sin(la) * lr, (isLite ? 1.25 : 1.05) + random(seed + lv) * .68, seed + lv * 4, col);
         if(lv % 2 === 0){
           brainCoral(grp, Math.cos(la + .52) * lr * .98, ly + .14, Math.sin(la + .52) * lr * .98, .75 + random(seed + lv + 9) * .38, reefPal[(Math.floor(seed) + lv + 2) % reefPal.length]);
         } else {
@@ -1869,8 +1872,9 @@ var ReefCraftedWorld = (function(){
       }
       // Crown of vibrant table corals & kelp along the sunlit/moonlit upper ridge
       tableCoralShelf(grp, 0, bH * .82, 0, bRad * .52, seed + 17, reefPal[Math.floor(seed) % reefPal.length]);
-      for(var ck = 0; ck < 3; ck++){
-        var ca = seed + ck * 2.1;
+      var wallKelp = isLite ? 2 : 3;
+      for(var ck = 0; ck < wallKelp; ck++){
+        var ca = seed + ck * (TAU / wallKelp);
         kelp(grp, Math.cos(ca) * bRad * .42, Math.sin(ca) * bRad * .42, 2.0 + random(seed + ck) * 1.2, ca, seed + ck);
       }
     }
@@ -1967,8 +1971,9 @@ var ReefCraftedWorld = (function(){
       submergedCoralCluster({ x: cx - 1.8, z: cz + .8, y: o.groundY(cx - 1.8, cz + .8) }, 2.15, 778);
       submergedCoralCluster({ x: cx + 2.0, z: cz - .9, y: o.groundY(cx + 2.0, cz - .9) }, 1.95, 779);
     }
-    for(var ic = 0; ic < 28; ic++){
-      var icAng = ic * (TAU / 28) + random(ic + 301) * .28;
+    var innerCount = isLite ? 18 : 28;
+    for(var ic = 0; ic < innerCount; ic++){
+      var icAng = ic * (TAU / innerCount) + random(ic + 301) * .28;
       var icR = 3.2 + (ic % 4) * 3.4 + random(ic + 319) * 2.0;
       var ix = cx + Math.cos(icAng) * icR, iz = cz + Math.sin(icAng) * icR;
       if(clear(ix, iz, 2.75, 2.2) && outerClear(ix, iz, 2.7, 2.5, 1.55)){
@@ -1978,9 +1983,10 @@ var ReefCraftedWorld = (function(){
       }
     }
 
-    // 3. Twenty-Four Multi-Level Outer Coral Shelves, Kelp Groves & Anemone Terraces ringing the entire board!
-    for(var ti = 0; ti < 24; ti++){
-      var tAng = ti * (TAU / 24) + .08;
+    // 3. Multi-Level Outer Coral Shelves, Kelp Groves & Anemone Terraces ringing the entire board!
+    var outerShelfCount = isLite ? 16 : 24;
+    for(var ti = 0; ti < outerShelfCount; ti++){
+      var tAng = ti * (TAU / outerShelfCount) + .08;
       var tSpot = findOuterSpot(tAng, 4.2, 14.5, 1.75, 3.8, 3.4);
       if(tSpot){
         if(ti % 2 === 0) submergedCoralCluster(tSpot, 1.95 + .65 * random(ti + 40), 50 + ti * 7);
@@ -1989,21 +1995,23 @@ var ReefCraftedWorld = (function(){
     }
 
     // 4. Mid-Ring Submerged Reef Canyon Walls, Coral Spires & Natural Limestone Reef Arches (12..26u beyond the loop)!
-    for(var wi = 0; wi < 22; wi++){
-      var wAng = wi * (TAU / 22) + (random(wi + 90) - .5) * .14;
+    var midWallCount = isLite ? 14 : 22;
+    for(var wi = 0; wi < midWallCount; wi++){
+      var wAng = wi * (TAU / midWallCount) + (random(wi + 90) - .5) * .14;
       var wSpot = findOuterSpot(wAng, 11.5, 25.5, 2.8, 6.2, 4.8);
       if(!wSpot) continue;
       if(wi % 4 === 1){
         horizonArch(wSpot, 7.6 + random(wi + 20) * 2.2, 5.6 + random(wi + 24) * 1.8, wAng + Math.PI * .5, 110 + wi);
         submergedCoralCluster({ x: wSpot.x, z: wSpot.z, y: wSpot.y }, 2.1, 140 + wi);
       } else {
-        coralCanyonWall(wSpot, 3.6 + random(wi + 12) * 1.8, 6.2 + random(wi + 16) * 5.2, 90 + wi * 7);
+        coralCanyonWall(wSpot, (isLite ? 4.3 : 3.6) + random(wi + 12) * 1.8, 6.2 + random(wi + 16) * 5.2, 90 + wi * 7);
       }
     }
 
     // 5. Grand Distant Reef Amphitheater Horizon Ring (28..56u beyond the loop — ZERO empty bare ocean horizon in 360°!)
-    for(var hi = 0; hi < 28; hi++){
-      var hAng = hi * (TAU / 28) + (random(hi + 410) - .5) * .12;
+    var farRingCount = isLite ? 16 : 28;
+    for(var hi = 0; hi < farRingCount; hi++){
+      var hAng = hi * (TAU / farRingCount) + (random(hi + 410) - .5) * .12;
       var hDist = 29.0 + (hi % 3) * 9.5 + random(hi + 421) * 5.5;
       var hx = cx + Math.cos(hAng) * (rx + hDist), hz = cz + Math.sin(hAng) * (rz + hDist);
       var hSpot = { x: hx, z: hz, y: o.groundY(hx, hz) };
@@ -2013,17 +2021,18 @@ var ReefCraftedWorld = (function(){
       } else {
         // Towering distant coral-encrusted atoll ridge mesa & reef spire!
         var hGrp = new T.Group(); hGrp.position.set(hx, hSpot.y - .55, hz); outerRoot.add(hGrp);
-        var hRad = 5.4 + random(hi + 443) * 3.2, hHgt = 8.5 + random(hi + 449) * 8.2;
+        var hRad = (isLite ? 6.8 : 5.4) + random(hi + 443) * 3.2, hHgt = 8.5 + random(hi + 449) * 8.2;
         var mLo = isNight ? '#071b38' : '#165a8a';
         var mMid = isNight ? '#123862' : '#32729c';
         var mHi = isNight ? '#1f648e' : '#7a7288';
         mesh(sculptStrata(hRad, hHgt * .78, 600 + hi * 3, mHi, mMid, mLo), painted, 0, 0, 0, hGrp);
         mesh(sculptStrata(hRad * .68, hHgt, 610 + hi * 5, mHi, mMid, mLo), painted, Math.cos(hi) * hRad * .42, 0, Math.sin(hi) * hRad * .42, hGrp);
         // Bold overhanging table-coral shelf crowns silhouetted along the distant reef ridge!
-        for(var hc = 0; hc < 3; hc++){
-          var hca = hi * 1.3 + hc * 2.09;
+        var crownCount = isLite ? 2 : 3;
+        for(var hc = 0; hc < crownCount; hc++){
+          var hca = hi * 1.3 + hc * (TAU / crownCount);
           tableCoralShelf(hGrp, Math.cos(hca) * hRad * .76, hHgt * (.32 + hc * .20), Math.sin(hca) * hRad * .76,
-            2.1 + random(hi + hc * 7) * 1.1, 650 + hi + hc, reefPal[(hi + hc) % reefPal.length]);
+            (isLite ? 2.6 : 2.1) + random(hi + hc * 7) * 1.1, 650 + hi + hc, reefPal[(hi + hc) % reefPal.length]);
         }
       }
     }

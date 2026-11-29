@@ -38,3 +38,7 @@
 
 .ask-btn.ask-inline{position:static;flex:none;width:44px;height:44px;min-width:44px;padding:5px;left:auto;bottom:auto;z-index:auto;box-shadow:none;justify-content:center;margin-left:auto}
 .ask-inline > span:last-child{display:none}
+body:not(.r3-full):not(.r3-lobby):not(.rpg-lesson) #app{ padding-bottom:max(78px, calc(66px + env(safe-area-inset-bottom, 0px))); }
+@media (max-width:480px){
+  .ask-btn:not(.ask-inline){ left:max(10px, env(safe-area-inset-left,0px)); bottom:max(10px, env(safe-area-inset-bottom,0px)); padding:6px !important; }
+}

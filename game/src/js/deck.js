@@ -109,7 +109,6 @@
   function deckCheerNow(){
     if(!S.deckCheer || S.view !== 'captain') return;
     S.deckCheer = false;
-    setTimeout(function(){ try { Speech.speak(DECK_ALL_DONE_SAY); } catch(e){} }, 500);
     try { if(!reefCalm()) Ocean.bubbles(10); } catch(e){}
   }
   // A leg opens its region right at its item; leaving the region (its own way out, goHome) comes back here

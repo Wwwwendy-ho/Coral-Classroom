@@ -315,6 +315,7 @@
     gltf.scene.traverse(function(o){
       if(!o.isMesh) return;
       o.castShadow=false;o.receiveShadow=true;
+      o.frustumCulled=false;   // Animated SkinnedMeshes (like Echo) can shift past bind-pose bounds; never cull them mid-frame!
       if(!o.userData.residentRaycastGuarded && o.raycast){
         var baseRaycast=o.raycast;
         o.raycast=function(raycaster,intersects){
@@ -373,16 +374,16 @@
                   '#if defined( RE_IndirectSpecular )\nradiance*=(1.05+0.25*residentFresnel);\n#endif\n'
                 : 'float residentSunSide=smoothstep(-0.35,0.68,geometry.normal.x*0.52+geometry.normal.y*0.85);\n'+
                   'float residentOceanUp=smoothstep(0.18,-0.72,geometry.normal.y);\n'+
-                  // Directive #364: Strict cornea-only mirror reflections (roughness < 0.16) & matte-velvet body cap (<= 0.03) so bodies never look plastic/robotic!
-                  'float residentCorneaMask=(1.0-smoothstep(0.10,0.16,material.specularRoughness))*(1.0-smoothstep(0.06,0.16,metalnessFactor));\n'+
+                  // Directive #364 + Dimensional Cornea Upgrade: wet glossy corneal sparkle & sharp specular catchlights on eyes (fixes flat/matte eyes like Echo!) while keeping velvet body matte!
+                  'float residentCorneaMask=(1.0-smoothstep(0.10,0.24,material.specularRoughness))*(1.0-smoothstep(0.06,0.18,metalnessFactor));\n'+
                   'float residentMetalMask=smoothstep(0.32,0.68,metalnessFactor);\n'+
                   'float residentBodyMask=(1.0-residentCorneaMask)*(1.0-residentMetalMask);\n'+
                   'float residentSatinMask=(1.0-smoothstep(0.32,0.56,material.specularRoughness));\n'+
                   '#if defined( RE_IndirectDiffuse )\n'+
-                  'iblIrradiance*=clamp(residentCorneaMask*0.15+residentMetalMask*0.12+residentBodyMask*(0.065+0.045*residentSunSide+0.025*residentOceanUp),0.0,1.0);\n'+
+                  'iblIrradiance*=clamp(residentCorneaMask*0.18+residentMetalMask*0.12+residentBodyMask*(0.065+0.045*residentSunSide+0.025*residentOceanUp),0.0,1.0);\n'+
                   '#endif\n'+
                   '#if defined( RE_IndirectSpecular )\n'+
-                  'radiance*=clamp(residentCorneaMask*(1.08+0.22*residentFresnel)+residentMetalMask*0.58+residentBodyMask*residentFresnel*residentSatinMask*0.025,0.0,1.35);\n'+
+                  'radiance*=clamp(residentCorneaMask*(1.45+0.55*residentFresnel)+residentMetalMask*0.58+residentBodyMask*residentFresnel*residentSatinMask*0.025,0.0,1.85);\n'+
                   '#endif\n')+
               '#endif');
             if(!dedicatedEye){
@@ -391,6 +392,11 @@
                 'vec3 residentRimTint=mix(residentRimSea,residentRimSun,residentSunSide);\n'+
                 'vec3 residentVelvetBase=mix(vec3(1.0),material.diffuseColor,0.62);\n'+
                 'reflectedLight.indirectDiffuse+=residentVelvetBase*residentRimTint*residentFresnel*residentBodyMask*(0.025+0.075*residentSunSide+0.035*residentOceanUp);\n'+
+                // Crisp dual wet-cornea catchlight glints so eyes look deep, dimensional & alive from every angle!
+                'vec3 corHalf1=normalize(geometry.viewDir+normalize(vec3(0.42,0.62,0.66)));\n'+
+                'vec3 corHalf2=normalize(geometry.viewDir+normalize(vec3(-0.36,-0.28,0.88)));\n'+
+                'float corGlint=pow(clamp(dot(geometry.normal,corHalf1),0.0,1.0),96.0)*0.82+pow(clamp(dot(geometry.normal,corHalf2),0.0,1.0),64.0)*0.26;\n'+
+                'reflectedLight.directSpecular+=vec3(1.0,0.99,0.96)*corGlint*residentCorneaMask;\n'+
                 '#endif');
             }
           }
@@ -487,9 +493,60 @@
     });
     return head || neck || mantle || null;
   }
-  // Directive #364 (Mutual Eye Contact): Smooth world-space head gaze tracking toward Shelly's head during
-  // every encounter & whenever Shelly approaches within 9.5u on the board (invariant to local bone axes!).
-  function regionResidentApplyGaze(view,state,player,dt,inEncounter){
+  function regionResidentFindRigBones(root){
+    var out={ head:null, neck:null, eyes:[], finsL:[], finsR:[], tails:[], antennae:[], arms:[] };
+    if(!root || typeof root.traverse!=='function') return out;
+    root.traverse(function(o){
+      var nm=o && o.name;
+      if(!nm) return;
+      if(!out.head && /^Head$/i.test(nm)) out.head=o;
+      else if(!out.neck && /^Neck$/i.test(nm)) out.neck=o;
+      else if(/^Eye[\._]?[LR]$/i.test(nm)) out.eyes.push(o);
+      else if(/^(Fin|Pectoral|FlipperF|Claw|Arm|WingIn)[\._]?L$/i.test(nm)) out.finsL.push(o);
+      else if(/^(Fin|Pectoral|FlipperF|Claw|Arm|WingIn)[\._]?R$/i.test(nm)) out.finsR.push(o);
+      else if(/^Tail(\s*base|\s*curl)?$/i.test(nm)) out.tails.push(o);
+      else if(/^Antenna[\._]?[LR]$/i.test(nm)) out.antennae.push(o);
+      else if(/^(Oral|Arm0[1-8]|Tentacle)/i.test(nm)) out.arms.push(o);
+    });
+    return out;
+  }
+  // Apply an axis-invariant world-space delta quaternion to any bone with non-accumulating base-pose tracking.
+  function regionResidentApplyBoneDelta(bone,slot,sc,qWorldDelta){
+    if(!bone || !bone.parent || !bone.quaternion || typeof bone.parent.getWorldQuaternion!=='function') return;
+    if(slot.lastOutQ && slot.baseQ && Math.abs(bone.quaternion.dot(slot.lastOutQ))>0.999998){
+      bone.quaternion.copy(slot.baseQ);
+    } else {
+      if(!slot.baseQ) slot.baseQ=new window.THREE.Quaternion();
+      slot.baseQ.copy(bone.quaternion);
+    }
+    bone.parent.getWorldQuaternion(sc.parentQ);
+    sc.parentInvQ.copy(sc.parentQ).conjugate();
+    sc.qLocalDelta.multiplyQuaternions(sc.parentInvQ,qWorldDelta).multiply(sc.parentQ);
+    bone.quaternion.premultiply(sc.qLocalDelta);
+    if(!slot.lastOutQ) slot.lastOutQ=new window.THREE.Quaternion();
+    slot.lastOutQ.copy(bone.quaternion);
+  }
+  // Apply a clean non-accumulating local Euler additive delta (for fins, tails, claws, antennae & blinks).
+  function regionResidentApplyLocalAnim(bone,slot,rx,ry,rz){
+    if(!bone || !bone.quaternion) return;
+    var T=window.THREE;
+    if(slot.lastOutQ && slot.baseQ && Math.abs(bone.quaternion.dot(slot.lastOutQ))>0.999998){
+      bone.quaternion.copy(slot.baseQ);
+    } else {
+      if(!slot.baseQ) slot.baseQ=new T.Quaternion();
+      slot.baseQ.copy(bone.quaternion);
+    }
+    if(!slot.tmpQ) slot.tmpQ=new T.Quaternion();
+    if(!slot.tmpE) slot.tmpE=new T.Euler(0,0,0,'YXZ');
+    slot.tmpE.set(rx,ry,rz,'YXZ');
+    slot.tmpQ.setFromEuler(slot.tmpE);
+    bone.quaternion.multiply(slot.tmpQ);
+    if(!slot.lastOutQ) slot.lastOutQ=new T.Quaternion();
+    slot.lastOutQ.copy(bone.quaternion);
+  }
+  // Directive #364 + Living Eye Contact: Smooth world-space Head AND Eyeball (Eye.L / Eye.R) tracking toward
+  // the player's camera & Shelly, plus natural eye saccades and periodic blinks!
+  function regionResidentApplyGaze(view,state,player,dt,inEncounter,now){
     var T=window.THREE;
     if(!T || !T.Vector3 || !T.Quaternion || !player || !player.root) return;
     if(typeof player.root.getWorldQuaternion!=='function') return;
@@ -497,14 +554,20 @@
     if(!actor) return;
     if(!player._gazeResolved){
       player._gazeBone=regionResidentFindGazeBone(player.root);
+      player._rigBones=regionResidentFindRigBones(player.root);
+      player._eyeSlots=player._rigBones.eyes.map(function(){ return {}; });
+      player._limbSlots={};
       player._gazeResolved=true;
       player._gazeYaw=0;
       player._gazePitch=0;
+      player._eyeYaw=0;
+      player._eyePitch=0;
       player._gazeBaseQ=null;
       player._gazeLastOutQ=null;
     }
     var bone=player._gazeBone;
-    if(!bone || !bone.parent || !bone.quaternion || typeof bone.parent.getWorldQuaternion!=='function') return;
+    var eyeBones=player._rigBones ? player._rigBones.eyes : [];
+    if(!bone && !eyeBones.length) return;
     if(!regionResidentGazeScratch){
       regionResidentGazeScratch={
         up:new T.Vector3(0,1,0),
@@ -519,62 +582,50 @@
         parentInvQ:new T.Quaternion(),
         qYaw:new T.Quaternion(),
         qPitch:new T.Quaternion(),
+        qRoll:new T.Quaternion(),
         qWorldDelta:new T.Quaternion(),
         qLocalDelta:new T.Quaternion()
       };
     }
     var sc=regionResidentGazeScratch;
-    // FPS Fix #378: Skip odd frames on non-encounter board residents (re-apply cached gaze delta if bone was reset by mixer, near-zero CPU cost!).
-    if(!inEncounter && view && typeof view.frameN==='number' && (view.frameN & 1)===1){
-      if(player._gazeLastDeltaQ && (Math.abs(player._gazeYaw)>=0.001 || Math.abs(player._gazePitch)>=0.001)){
-        if(!player._gazeLastOutQ || Math.abs(bone.quaternion.dot(player._gazeLastOutQ))<=0.999998){
-          if(!player._gazeBaseQ) player._gazeBaseQ=new T.Quaternion();
-          player._gazeBaseQ.copy(bone.quaternion);
-          bone.quaternion.premultiply(player._gazeLastDeltaQ);
-          if(!player._gazeLastOutQ) player._gazeLastOutQ=new T.Quaternion();
-          player._gazeLastOutQ.copy(bone.quaternion);
-        }
+    var tSec=(now||performance.now())*.001;
+    var phase=(actor.position.x*.73+actor.position.z*.51)%6.28;
+    var calmNow=typeof reefCalm==='function' && reefCalm();
+    // Non-accumulating base-pose restore on Head bone
+    if(bone && bone.quaternion){
+      if(player._gazeLastOutQ && player._gazeBaseQ && Math.abs(bone.quaternion.dot(player._gazeLastOutQ))>0.999998){
+        bone.quaternion.copy(player._gazeBaseQ);
+      } else {
+        if(!player._gazeBaseQ) player._gazeBaseQ=new T.Quaternion();
+        player._gazeBaseQ.copy(bone.quaternion);
       }
-      return;
-    }
-    // Non-accumulating base-pose tracking so static bones, dt===0, & reefCalm() never spin!
-    if(player._gazeLastOutQ && player._gazeBaseQ && Math.abs(bone.quaternion.dot(player._gazeLastOutQ))>0.999998){
-      bone.quaternion.copy(player._gazeBaseQ);
-    } else {
-      if(!player._gazeBaseQ) player._gazeBaseQ=new T.Quaternion();
-      player._gazeBaseQ.copy(bone.quaternion);
     }
 
     var fwdBias=(state && state.entry && typeof state.entry.localFwdYaw==='number') ? state.entry.localFwdYaw : 0;
     var fwdX=fwdBias ? Math.sin(fwdBias) : 0, fwdZ=fwdBias ? Math.cos(fwdBias) : 1;
-    function syncActorWorld(){
-      var ax=actor.position.x, ay=actor.position.y, az=actor.position.z;
-      var ary=actor.rotation ? actor.rotation.y : 0;
-      var rry=player.root.rotation ? player.root.rotation.y : 0;
-      if(inEncounter || !player._gazeMatReady ||
-         player._gazeAx!==ax || player._gazeAy!==ay || player._gazeAz!==az ||
-         player._gazeAry!==ary || player._gazeRry!==rry){
-        actor.updateMatrixWorld(true);
-        player._gazeMatReady=true;
-        player._gazeAx=ax; player._gazeAy=ay; player._gazeAz=az;
-        player._gazeAry=ary; player._gazeRry=rry;
-      }
-    }
+    actor.updateMatrixWorld(true);
 
+    // Choose natural gaze target: during encounters OR when camera is looking straight at the resident,
+    // make warm eye contact directly with the player's camera; when Shelly hops nearby, glance smoothly between Shelly & player!
     var guide=view && view.guide;
     var hasGuide=!!(guide && guide.position && guide.visible!==false);
-    var useCamFallback=!!(inEncounter && !hasGuide && view && view.cam && view.cam.position);
-    var targetYaw=0, targetPitch=0, wantGaze=false;
-    if(hasGuide || useCamFallback){
-      if(hasGuide){
-        sc.tgtPos.set(guide.position.x,guide.position.y+0.55,guide.position.z);
-      } else {
+    var hasCam=!!(view && view.cam && view.cam.position);
+    var targetYaw=0, targetPitch=0, eyeTargetYaw=0, eyeTargetPitch=0, wantGaze=false;
+    var lookBone=bone || eyeBones[0];
+    if((hasGuide || hasCam) && lookBone){
+      var dxS=hasGuide ? guide.position.x-actor.position.x : 99;
+      var dzS=hasGuide ? guide.position.z-actor.position.z : 99;
+      var dShelly=Math.hypot(dxS,dzS);
+      // Glance cadence: in encounter -> player camera; on board when Shelly is close (<9u) -> alternate smoothly between Shelly & player camera!
+      var lookAtPlayer=inEncounter || !hasGuide || (hasCam && (dShelly>8.5 || Math.sin(tSec*.48+phase)>-.15));
+      if(lookAtPlayer && hasCam){
         sc.tgtPos.copy(view.cam.position);
+      } else if(hasGuide){
+        sc.tgtPos.set(guide.position.x,guide.position.y+0.62,guide.position.z);
       }
       var dxG=sc.tgtPos.x-actor.position.x, dzG=sc.tgtPos.z-actor.position.z;
-      if(inEncounter || (dxG*dxG+dzG*dzG)<13.5*13.5){
-        syncActorWorld();
-        sc.headPos.setFromMatrixPosition(bone.matrixWorld);
+      if(inEncounter || (dxG*dxG+dzG*dzG)<26*26){
+        sc.headPos.setFromMatrixPosition(lookBone.matrixWorld);
         player.root.getWorldQuaternion(sc.rootQ);
         sc.fwd.set(fwdX,0,fwdZ).applyQuaternion(sc.rootQ);
         sc.fwd.y=0;
@@ -587,54 +638,79 @@
             var curAz=Math.atan2(sc.fwd.x,sc.fwd.z);
             var tgtAz=Math.atan2(sc.toTgt.x,sc.toTgt.z);
             var rawYaw=Math.atan2(Math.sin(tgtAz-curAz),Math.cos(tgtAz-curAz));
-            if(inEncounter || Math.abs(rawYaw)<2.15){
-              targetYaw=Math.max(-0.68,Math.min(0.68,rawYaw));
+            if(inEncounter || Math.abs(rawYaw)<2.35){
+              // Subtle living micro-saccade so eyes feel genuinely observant rather than locked like a turret
+              var sacYaw=calmNow ? 0 : (Math.sin(tSec*.9+phase)*0.035 + Math.sin(tSec*2.1+phase*2)*0.015);
+              var sacPit=calmNow ? 0 : (Math.cos(tSec*.7+phase)*0.022);
+              // Head takes ~55% of turn, eyeballs lead & finish the remaining gaze directly onto the player!
+              targetYaw=Math.max(-0.56,Math.min(0.56,rawYaw*0.62));
               var rawPitch=Math.atan2(sc.toTgt.y,Math.max(0.25,hDist));
-              targetPitch=Math.max(-0.28,Math.min(0.22,rawPitch));
+              targetPitch=Math.max(-0.24,Math.min(0.22,rawPitch*0.65));
+              eyeTargetYaw=Math.max(-0.44,Math.min(0.44,(rawYaw-targetYaw)*0.85+sacYaw));
+              eyeTargetPitch=Math.max(-0.28,Math.min(0.26,(rawPitch-targetPitch)*0.85+sacPit));
               wantGaze=true;
             }
           }
         }
       }
     }
-    var stepDt=(!inEncounter && view && typeof view.frameN==='number') ? (dt*2) : dt;
     var firstSnap=!!(wantGaze && !player._gazeSettled);
-    var instant=firstSnap || !!((inEncounter || wantGaze) && (dt<=0 || (typeof reefCalm==='function' && reefCalm())));
-    var ease=instant ? 1 : (stepDt>0 ? (1-Math.exp(-stepDt*7.5)) : 0);
-    if(ease>0){
-      player._gazeYaw+=(targetYaw-player._gazeYaw)*ease;
-      player._gazePitch+=(targetPitch-player._gazePitch)*ease;
+    var instant=firstSnap || !!((inEncounter || wantGaze) && (dt<=0 || calmNow));
+    var headEase=instant ? 1 : (dt>0 ? (1-Math.exp(-dt*6.0)) : 0);
+    var eyeEase=instant ? 1 : (dt>0 ? (1-Math.exp(-dt*14.0)) : 0); // Eyes snap faster than heads — just like real living creatures!
+    if(headEase>0){
+      player._gazeYaw+=(targetYaw-player._gazeYaw)*headEase;
+      player._gazePitch+=(targetPitch-player._gazePitch)*headEase;
+      player._eyeYaw+=(eyeTargetYaw-player._eyeYaw)*eyeEase;
+      player._eyePitch+=(eyeTargetPitch-player._eyePitch)*eyeEase;
       if(wantGaze) player._gazeSettled=true;
     }
-    if(Math.abs(player._gazeYaw)<0.001 && Math.abs(player._gazePitch)<0.001){
-      if(!wantGaze){ player._gazeYaw=0; player._gazePitch=0; }
-      player._gazeLastDeltaQ=null;
-      if(!player._gazeLastOutQ) player._gazeLastOutQ=new T.Quaternion();
-      player._gazeLastOutQ.copy(bone.quaternion);
-      return;
-    }
     if(!wantGaze){
-      syncActorWorld();
       player.root.getWorldQuaternion(sc.rootQ);
       sc.fwd.set(fwdX,0,fwdZ).applyQuaternion(sc.rootQ);
       sc.fwd.y=0;
       if(sc.fwd.lengthSq()>1e-6) sc.fwd.normalize(); else sc.fwd.set(0,0,1);
     }
-    // World-space quaternion conjugation: Q_local_new = Q_parent^-1 * Q_worldDelta * Q_parent * Q_local_base
-    bone.parent.getWorldQuaternion(sc.parentQ);
-    sc.parentInvQ.copy(sc.parentQ).conjugate();
-    sc.qYaw.setFromAxisAngle(sc.up,player._gazeYaw);
-    sc.fwdYawed.copy(sc.fwd).applyQuaternion(sc.qYaw);
-    sc.right.crossVectors(sc.fwdYawed,sc.up);
-    if(sc.right.lengthSq()>1e-6) sc.right.normalize(); else sc.right.set(-1,0,0);
-    sc.qPitch.setFromAxisAngle(sc.right,player._gazePitch);
-    sc.qWorldDelta.multiplyQuaternions(sc.qPitch,sc.qYaw);
-    sc.qLocalDelta.multiplyQuaternions(sc.parentInvQ,sc.qWorldDelta).multiply(sc.parentQ);
-    if(!player._gazeLastDeltaQ) player._gazeLastDeltaQ=new T.Quaternion();
-    player._gazeLastDeltaQ.copy(sc.qLocalDelta);
-    bone.quaternion.premultiply(sc.qLocalDelta);
-    if(!player._gazeLastOutQ) player._gazeLastOutQ=new T.Quaternion();
-    player._gazeLastOutQ.copy(bone.quaternion);
+    // 1. Apply smooth Head gaze + curious head-tilt roll
+    if(bone && bone.parent && bone.quaternion && typeof bone.parent.getWorldQuaternion==='function'){
+      var curiousTilt=calmNow ? 0 : Math.sin(tSec*.85+phase)*(inEncounter ? .055 : .085);
+      bone.parent.getWorldQuaternion(sc.parentQ);
+      sc.parentInvQ.copy(sc.parentQ).conjugate();
+      sc.qYaw.setFromAxisAngle(sc.up,player._gazeYaw);
+      sc.fwdYawed.copy(sc.fwd).applyQuaternion(sc.qYaw);
+      sc.right.crossVectors(sc.fwdYawed,sc.up);
+      if(sc.right.lengthSq()>1e-6) sc.right.normalize(); else sc.right.set(-1,0,0);
+      sc.qPitch.setFromAxisAngle(sc.right,player._gazePitch);
+      sc.qRoll.setFromAxisAngle(sc.fwdYawed,curiousTilt);
+      sc.qWorldDelta.multiplyQuaternions(sc.qRoll,sc.qPitch).multiply(sc.qYaw);
+      sc.qLocalDelta.multiplyQuaternions(sc.parentInvQ,sc.qWorldDelta).multiply(sc.parentQ);
+      bone.quaternion.premultiply(sc.qLocalDelta);
+      if(!player._gazeLastOutQ) player._gazeLastOutQ=new T.Quaternion();
+      player._gazeLastOutQ.copy(bone.quaternion);
+    }
+    // 2. Apply active 3D Eyeball tracking + natural periodic blinking on Eye.L / Eye.R!
+    if(eyeBones.length){
+      actor.updateMatrixWorld(true);
+      var blinkPeriod=4.1+(Math.abs(phase)*0.65);
+      var blinkPhase=(tSec+phase*1.3)%blinkPeriod;
+      var blinkAmt=(!calmNow && blinkPhase<.14) ? Math.sin((blinkPhase/.14)*Math.PI) : 0;
+      sc.qYaw.setFromAxisAngle(sc.up,player._eyeYaw);
+      sc.fwdYawed.copy(sc.fwd).applyQuaternion(sc.qYaw);
+      sc.right.crossVectors(sc.fwdYawed,sc.up);
+      if(sc.right.lengthSq()>1e-6) sc.right.normalize(); else sc.right.set(-1,0,0);
+      sc.qPitch.setFromAxisAngle(sc.right,player._eyePitch - blinkAmt*.45);
+      sc.qWorldDelta.multiplyQuaternions(sc.qPitch,sc.qYaw);
+      for(var ei=0;ei<eyeBones.length;ei++){
+        var eb=eyeBones[ei];
+        regionResidentApplyBoneDelta(eb,player._eyeSlots[ei],sc,sc.qWorldDelta);
+        // Gentle eyelid-squint compression during the 140ms blink
+        if(eb.scale){
+          if(!player._eyeSlots[ei].baseScale) player._eyeSlots[ei].baseScale=eb.scale.clone();
+          var bSc=player._eyeSlots[ei].baseScale;
+          eb.scale.set(bSc.x*(1+blinkAmt*.08), bSc.y*(1-blinkAmt*.62), bSc.z*(1-blinkAmt*.18));
+        }
+      }
+    }
   }
   function regionResidentAttach(view,state){
     if(!regionResidentAlive(view,state) || !state.pending || view.parked ||
@@ -794,17 +870,19 @@
       state.lastTime=0;
       return;
     }
-    var seen=inEncounter;
+    var d2=dx*dx+dz*dz;
+    var seen=inEncounter || d2<26*26;   // Always keep nearby residents rock-solid (prevents Echo flickering/disappearing!)
     if(!seen && actor.visible && view.cam){
       var point=state.point.copy(actor.position); point.y+=actor.userData.regionBounds.centerY; point.project(view.cam);
-      seen=point.z>-1 && point.z<1 && Math.abs(point.x)<1.2 && Math.abs(point.y)<1.2;
+      var ndcLim=state.detailed ? 1.9 : 1.5;
+      seen=point.z>-1.2 && point.z<1.1 && Math.abs(point.x)<ndcLim && Math.abs(point.y)<ndcLim;
     }
     // Keep the authored mesh for a nearby visible resident or its encounter;
     // the lightweight procedural version carries far-away board views.
     var encRegion=inEncounter && view.encounter ? view.encounter.region : null;
     regionResidentApplyBoardYaw(state,inEncounter,(inEncounter && !close) ? view.encounter.interior : null,encRegion);
-    var limit=state.detailed ? 54 : 48;
-    var detailed=seen && (inEncounter || dx*dx+dz*dz<limit*limit);
+    var limit=state.detailed ? 58 : 50;
+    var detailed=seen && (inEncounter || d2<limit*limit);
     if(detailed!==state.detailed){
       state.detailed=detailed;
       if(state.root) state.root.visible=detailed && !close;
@@ -824,40 +902,73 @@
       player.lastTime=now;
       player.mixer.update(dt);
     }
-    regionResidentApplyGaze(view,state,player,dt,inEncounter);
-    // Living Animal Procedural Life Layer: gives every GLB resident expressive breathing, buoyant swimming,
-    // jellyfish bell pulsing, weight-shift sway & playful occasional hops so ZERO animals ever stand frozen like statues!
+    regionResidentApplyGaze(view,state,player,dt,inEncounter,now);
+    // Expressive Articulated Skeletal Choreography: real fin/flipper waves, tail S-curve swimming,
+    // curious claw/antenna gestures & subtle breathing/stance shift — NO repetitive pogo-stick bouncing!
     if(player.root && !calmNow){
       var tLife=now*.001, spName=(actor.userData && actor.userData.species) || '', eId=(state.entry && state.entry.id) || '';
       var phase=(actor.position.x*.7 + actor.position.z*.5) % 6.28;
       if(player._baseScale==null) player._baseScale=player.root.scale.y || 1;
-      var bs=player._baseScale, amp=inEncounter ? .38 : 1.0;
+      var bs=player._baseScale, amp=inEncounter ? .52 : 1.0;
+      var nearWave=(!inEncounter && d2<8.5*8.5) ? 1.0 : (inEncounter ? 0.65 : 0.0);
+      var rig=player._rigBones, slots=player._limbSlots || (player._limbSlots={});
+      if(rig){
+        // Graceful flipper / pectoral / fin swimming & friendly wave when Shelly is close!
+        var wavePulse=nearWave>0 ? Math.max(0, Math.sin(tLife*1.1+phase))*nearWave : 0;
+        for(var fl=0;fl<rig.finsL.length;fl++){
+          var slL=slots['fL'+fl] || (slots['fL'+fl]={});
+          var fSwim=Math.sin(tLife*2.1+phase+fl*.4)*.14*amp;
+          var fWave=wavePulse*Math.sin(tLife*6.2+phase)*.28;
+          regionResidentApplyLocalAnim(rig.finsL[fl],slL,fSwim*.55,-fSwim*.4,fSwim+fWave);
+        }
+        for(var fr=0;fr<rig.finsR.length;fr++){
+          var slR=slots['fR'+fr] || (slots['fR'+fr]={});
+          var rSwim=Math.sin(tLife*2.1+phase+Math.PI*.35+fr*.4)*.14*amp;
+          regionResidentApplyLocalAnim(rig.finsR[fr],slR,rSwim*.55,rSwim*.4,-rSwim);
+        }
+        // Fluid swimming tail sweep (echo, bok, pip, mira, seahorse, whale, ray, otter)
+        for(var ti=0;ti<rig.tails.length;ti++){
+          var slT=slots['t'+ti] || (slots['t'+ti]={});
+          var tSwish=Math.sin(tLife*2.4+phase-ti*.6)*.20*amp;
+          var tPitch=Math.cos(tLife*1.7+phase)*.07*amp;
+          regionResidentApplyLocalAnim(rig.tails[ti],slT,tPitch,tSwish,0);
+        }
+        // Expressive curious antennae twitches (Jisu)
+        for(var ai=0;ai<rig.antennae.length;ai++){
+          var slA=slots['a'+ai] || (slots['a'+ai]={});
+          var aTw=Math.sin(tLife*3.2+phase+ai*1.8)*.16 + Math.sin(tLife*7.5+ai)*Math.max(0,Math.sin(tLife*.9+phase))*.12;
+          regionResidentApplyLocalAnim(rig.antennae[ai],slA,aTw*.6,0,aTw*(ai?1:-1));
+        }
+        // Rippling tentacles & jellyfish oral arms (Shop Octopus, Taxi Squid, Keeper Hana)
+        for(var ar=0;ar<rig.arms.length;ar++){
+          var slAr=slots['ar'+ar] || (slots['ar'+ar]={});
+          var rWave=Math.sin(tLife*2.3+phase+ar*.75)*.16*amp;
+          regionResidentApplyLocalAnim(rig.arms[ar],slAr,rWave,0,Math.cos(tLife*1.8+phase+ar*.6)*.10*amp);
+        }
+      }
       if(spName==='jellyfish' || eId==='keeper-hana'){
-        // Graceful rhythmic jellyfish bell pulsing + buoyant hover
-        var pulse=Math.sin(tLife*2.1+phase);
-        player.root.scale.set(bs*(1-.055*pulse*amp), bs*(1+.068*pulse*amp), bs*(1-.055*pulse*amp));
+        // Graceful rhythmic jellyfish bell pulsing + serene buoyant hover
+        var pulse=Math.sin(tLife*1.9+phase);
+        player.root.scale.set(bs*(1-.048*pulse*amp), bs*(1+.058*pulse*amp), bs*(1-.048*pulse*amp));
         if(player.fitAnchor && typeof player.fitAnchor.baseY==='number'){
           var baseY=(player.fitAnchor.baseY+(state.appliedYOff||0));
-          player.root.position.y=baseY+Math.sin(tLife*1.5+phase)*.11*amp;
+          player.root.position.y=baseY+Math.sin(tLife*1.3+phase)*.075*amp;
         }
       } else if(spName==='beluga' || spName==='sea turtle' || spName==='royal gramma' || spName==='whale' || spName==='ray' || eId==='echo' || eId==='mira' || eId==='pip'){
-        // Living aquatic swimmers: soft breathing + gentle banking roll + buoyant water bob
-        var sw=Math.sin(tLife*2.2+phase), bob=Math.sin(tLife*1.75+phase);
-        player.root.scale.set(bs*(1-.018*sw*amp), bs*(1+.026*sw*amp), bs*(1-.012*sw*amp));
+        // Living aquatic swimmers: subtle figure-8 hover glide + natural banking roll + gentle breathing (no vertical pogo bounce!)
+        var sw=Math.sin(tLife*1.8+phase), glide=Math.sin(tLife*1.15+phase);
+        player.root.scale.set(bs*(1-.012*sw*amp), bs*(1+.018*sw*amp), bs*(1-.008*sw*amp));
         if(!inEncounter && player.fitAnchor && typeof player.fitAnchor.baseY==='number'){
-          player.root.position.y=player.fitAnchor.baseY+(state.appliedYOff||0)+bob*.065;
-          player.root.rotation.z=(state.appliedRoll||0)+Math.sin(tLife*1.45+phase)*.055;
+          player.root.position.y=player.fitAnchor.baseY+(state.appliedYOff||0)+glide*.038;
+          player.root.rotation.z=(state.appliedRoll||0)+Math.sin(tLife*1.1+phase)*.065;
         }
       } else {
-        // Living land/deck animals (Captain Bay, Jisu, Bok, Harbor Town cast): soft breathing squash-stretch,
-        // cheerful side-to-side weight shift & playful occasional friendly hop!
-        var br=Math.sin(tLife*2.6+phase), sway=Math.sin(tLife*1.35+phase);
-        var hopCyc=(tLife+phase*1.7)%5.4;
-        var hop=(!inEncounter && hopCyc<.42) ? Math.sin((hopCyc/.42)*Math.PI)*.095 : 0;
-        player.root.scale.set(bs*(1-.022*br*amp-.035*hop), bs*(1+.030*br*amp+.055*hop), bs*(1-.022*br*amp-.035*hop));
+        // Living land/deck animals: expressive stance weight-shift + gentle breathing (NO random bouncing!)
+        var br=Math.sin(tLife*2.2+phase), sway=Math.sin(tLife*1.05+phase);
+        player.root.scale.set(bs*(1-.014*br*amp), bs*(1+.020*br*amp), bs*(1-.014*br*amp));
         if(!inEncounter && player.fitAnchor && typeof player.fitAnchor.baseY==='number'){
-          player.root.position.y=player.fitAnchor.baseY+(state.appliedYOff||0)+hop;
-          player.root.rotation.z=(state.appliedRoll||0)+sway*.042;
+          player.root.position.y=player.fitAnchor.baseY+(state.appliedYOff||0);
+          player.root.rotation.z=(state.appliedRoll||0)+sway*.038;
         }
       }
     }

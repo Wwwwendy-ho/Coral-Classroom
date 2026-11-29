@@ -134,7 +134,6 @@
       tour.querySelector('.cc-tour-n').textContent = steps.length > 1 ? (i + 1) + ' of ' + steps.length : '';
       next.textContent = i === steps.length - 1 ? 'Got it' : 'Next';
       place(); requestAnimationFrame(place);   // once the text is in, the card's height is known
-      try { if(st.say) Speech.speak(st.say); } catch(e){}
       try { next.focus({ preventScroll:true }); } catch(e){}
     }
     function close(){

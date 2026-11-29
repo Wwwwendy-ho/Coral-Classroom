@@ -302,10 +302,22 @@
           var was = view;
           if(view) reef3dDispose(view);
           view = R3.view = reef3dBuild(rw, zones, models); view.key = key;
-          if(reef3dShellyAttach(view, R3.shellyModel)){
+          var heroGltf = view.night ? R3.lumiModel : R3.shellyModel;
+          if(reef3dShellyAttach(view, heroGltf)){
             view.crabFit = reefCrabExtent(view.guide) * .7;
             reefCrabFit(view.crab, view.crabFit);
             view.crabGap = reefCrabExtent(view.guide) / 2 + view.crabFit / 2 + .2;
+          } else if(view.night && typeof reef3dLumiLoad === 'function'){
+            reef3dLumiLoad().then(function(lGltf){
+              if(!lGltf || R3.view !== view || !view.night) return;
+              R3.lumiModel = lGltf;
+              if(reef3dShellyAttach(view, lGltf)){
+                view.crabFit = reefCrabExtent(view.guide) * .7;
+                reefCrabFit(view.crab, view.crabFit);
+                view.crabGap = reefCrabExtent(view.guide) / 2 + view.crabFit / 2 + .2;
+                reef3dHat(view);
+              }
+            });
           }
           if(region && typeof window.regionBoardDecorate === 'function') window.regionBoardDecorate(view, region);
           if(region) regionPeopleBuild(view);
@@ -368,8 +380,14 @@
   }
 
   function reef3dBoardAssets(){
-    return Promise.all([reef3dModels(), reef3dShellyLoad(), window.ReefTileArt.loadSurface()]).then(function(assets){
-      R3.shellyModel = assets[1]; R3.shellyReady = true;
+    var heroLoad = reefNight() && typeof reef3dLumiLoad === 'function' ? reef3dLumiLoad() : reef3dShellyLoad();
+    return Promise.all([reef3dModels(), heroLoad, window.ReefTileArt.loadSurface()]).then(function(assets){
+      if(assets[1] && assets[1].userData && assets[1].userData.reefHeroKind === 'lumi') R3.lumiModel = assets[1];
+      else R3.shellyModel = assets[1];
+      R3.shellyReady = true;
+      // Pre-warm the opposite day/night hero quietly in the background so switching Day <-> Night is instant!
+      if(reefNight()){ reef3dShellyLoad().then(function(g){ if(g) R3.shellyModel = g; }); }
+      else if(typeof reef3dLumiLoad === 'function'){ reef3dLumiLoad().then(function(g){ if(g) R3.lumiModel = g; }); }
       return assets[0];
     });
   }

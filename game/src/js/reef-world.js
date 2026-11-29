@@ -309,13 +309,51 @@
     '</svg>';
   }
 
+  // Natural English phrasing so titles like "At a cafe", "In a taxi", "Your letters", or "Cafe owner"
+  // never produce awkward lines like "Let's dive into At a cafe!" or "Swim to At a cafe".
+  function reefNaturalDive(name){
+    var s = String(name || '').trim();
+    if(!s) return 'Let\'s dive in!';
+    if(/^(at|in|on)\s+(a|an|the)\s+/i.test(s)){
+      var place = s.replace(/^(at|in|on)\s+/i, '');
+      if(/^in\s+/i.test(s)) return 'Let\'s hop in ' + place + '!';
+      return 'Let\'s visit ' + place.replace(/^a\s+/i, 'the ') + '!';
+    }
+    if(/\?$/.test(s)) return 'Let\'s answer: ' + s;
+    if(/^your\s+/i.test(s)) return 'Let\'s read ' + s.toLowerCase() + '!';
+    if(/^(cafe owner|restaurant server|shop clerk|taxi driver|subway helper|hotel front desk|pharmacist|a new friend)$/i.test(s)){
+      var who = /^a\s+/i.test(s) ? s.toLowerCase() : 'the ' + s.toLowerCase();
+      return 'Let\'s chat with ' + who + '!';
+    }
+    if(/^(arriving|shopping|asking the way|meeting someone|saying goodbye|bowing and greetings|calling a server)$/i.test(s)){
+      return 'Let\'s practice ' + s.toLowerCase() + '!';
+    }
+    return 'Let\'s dive into ' + s + '!';
+  }
+  function reefNaturalGo(name, regionId){
+    var s = String(name || '').trim();
+    if(!s) return 'Go here';
+    var dry = regionId && regionId !== 'lagoon' && regionId !== 'caves';
+    if(/^(at|in|on)\s+(a|an|the)\s+/i.test(s)){
+      var place = s.replace(/^(at|in|on)\s+/i, '');
+      if(/^in\s+/i.test(s)) return 'Hop in ' + place;
+      return 'Visit ' + place.replace(/^a\s+/i, 'the ');
+    }
+    if(/^(cafe owner|restaurant server|shop clerk|taxi driver|subway helper|hotel front desk|pharmacist|a new friend)$/i.test(s)){
+      var who = /^a\s+/i.test(s) ? s.toLowerCase() : 'the ' + s.toLowerCase();
+      return 'Meet ' + who;
+    }
+    if(/\?$/.test(s)) return 'Open bottle';
+    return (dry ? 'Visit ' : 'Swim to ') + s;
+  }
+
   function reefWorldHTML(zones){
     var night = reefNight();
     var names = REEF_ZONE_NAMES[night ? 'night' : 'day'];
     var next = null;
     zones.forEach(function(z){ z.items.forEach(function(it){ if(!next && it.state === 'ready') next = it; }); });
     var guide = 'Shelly'; try { guide = coveSwimName() || 'Shelly'; } catch(e){}
-    var line = next ? 'Let\'s dive into ' + next.d.name + '!' : 'All done!';   // short, and said by Shelly herself (reefHeadOnce)
+    var line = next ? reefNaturalDive(next.d.name) : 'All done!';   // short, natural, and said by Shelly herself (reefHeadOnce)
     var L = reefLayout(zones), tally = reefTally();
     function pos(s, i){ return 'style="--x:'+reefN(s.x / L.W * 100)+'%;--y:'+reefN(s.y / L.H * 100)+'%;--i:'+i+'"'; }
     var html = L.stops.map(function(s, i){
@@ -422,11 +460,10 @@
     function trySay(){
       if(!document.body.contains(head) || document.querySelector('.cc-shelly-dive')) return;
       if(document.body.classList.contains('r3-loading') && tries++ < 12){ setTimeout(trySay, 500); return; }
-      // on the 3D board Shelly is already there: she waves and says it
+      // on the 3D board Shelly is already there: she waves warmly without repetitive spoken transition narration
       var v = typeof R3 !== 'undefined' && R3.view;
       if(v && v.wrap && document.body.contains(v.wrap)){
         try { if(!v.moving) reef3dEmote(v, 'hello'); } catch(e){}
-        try { Speech.speak(say.dataset.reefSay); } catch(e){}
         return;
       }
       var d = document.createElement('div');
@@ -434,8 +471,7 @@
       d.innerHTML = '<div class="cc-sayit-shelly">' + mascotTurtleSVG('cc-sayit-svg') + '</div>';
       document.body.appendChild(d);
       var gone = function(){ if(!d.parentNode || d.classList.contains('out')) return; d.classList.add('out'); setTimeout(function(){ d.remove(); }, 900); };
-      setTimeout(function(){ try { Speech.speakThen(say.dataset.reefSay, function(){ setTimeout(gone, 500); }); } catch(e){ gone(); } }, 700);
-      setTimeout(gone, 8000);   // never stays on screen
+      setTimeout(gone, 2400);   // visual wave only — never speaks repetitive transition lines aloud
     }
     setTimeout(trySay, 900);
   }

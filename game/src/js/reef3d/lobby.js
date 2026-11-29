@@ -45,10 +45,14 @@
     reef3dLoad().then(function(){
       return Promise.all([
         reef3dModels(),
-        !reefNight() && typeof reef3dShellyLoad === 'function' ? reef3dShellyLoad() : Promise.resolve(null)
+        reefNight() ? (typeof reef3dLumiLoad === 'function' ? reef3dLumiLoad() : Promise.resolve(null))
+          : (typeof reef3dShellyLoad === 'function' ? reef3dShellyLoad() : Promise.resolve(null))
       ]);
     }).then(function(res){
-      if(res[1]) R3.shellyModel = res[1];
+      if(res[1]){
+        if(res[1].userData && res[1].userData.reefHeroKind === 'lumi') R3.lumiModel = res[1];
+        else R3.shellyModel = res[1];
+      }
       attach(res[0]);
     }, function(){ document.body.classList.remove('r3-lobby'); });
   }
@@ -612,13 +616,18 @@
     var t0 = performance.now();
     var view = { wrap: wrap, renderer: renderer, scene: scene, cam: cam, night: night, guide: guide, caus: caus, rays: rays, fish: fish, mixers: mixers, crab: crab, crabHome: crabHome, leaving: null, spareCrab: null,
       food: [], target: new THREE.Vector3(0, 4, -1), vel: new THREE.Vector3(), t0: t0, lastT: t0, wanderAt: t0 + 2600, kit: kit, bake: bake, floorY: -.15, baked: true, blobG: blobG, blobC: blobC, groundY: groundY, portrait: null, moving: false, disposed: false };
-    // Mount the real hero Shelly GLB in day mode so the intro turtle matches the board cast.
-    if(!night && typeof reef3dShellyAttach === 'function'){
-      if(typeof R3 !== 'undefined' && R3 && R3.shellyModel) reef3dShellyAttach(view, R3.shellyModel);
-      else if(typeof reef3dShellyLoad === 'function'){
-        reef3dShellyLoad().then(function(gltf){
-          if(gltf && !view.disposed && !view.night){
-            if(typeof R3 !== 'undefined' && R3) R3.shellyModel = gltf;
+    // Mount the real crafted hero GLB (Shelly by day, Lumi by night) so the lobby guide matches the board cast 1:1.
+    if(typeof reef3dShellyAttach === 'function'){
+      var cachedHero = night ? (typeof R3 !== 'undefined' && R3 && R3.lumiModel) : (typeof R3 !== 'undefined' && R3 && R3.shellyModel);
+      var heroLoader = night ? (typeof reef3dLumiLoad === 'function' && reef3dLumiLoad) : (typeof reef3dShellyLoad === 'function' && reef3dShellyLoad);
+      if(cachedHero) reef3dShellyAttach(view, cachedHero);
+      else if(heroLoader){
+        heroLoader().then(function(gltf){
+          if(gltf && !view.disposed && view.night === night){
+            if(typeof R3 !== 'undefined' && R3){
+              if(night) R3.lumiModel = gltf;
+              else R3.shellyModel = gltf;
+            }
             reef3dShellyAttach(view, gltf);
           }
         });

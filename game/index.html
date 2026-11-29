@@ -12995,7 +12995,8 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       document.body.appendChild(d);
       var gone = function(){ if(!d.parentNode) return; d.classList.add('out'); setTimeout(function(){ d.remove(); }, 900); };
       setTimeout(function(){
-        try { Speech.speakThen('Say it with me!', function(){ setTimeout(function(){ if(reefSayWord() === word) Speech.speak(word); }, 250); setTimeout(gone, 2600); }); } catch(e){ gone(); }
+        try { if(reefSayWord() === word) Speech.speak(word); } catch(e){}
+        setTimeout(gone, 2400);
       }, 700);
       setTimeout(gone, 9000);   // never stays on screen
     }, 1800);   // after the card has been read once
@@ -13017,7 +13018,6 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       clearTimeout(reefPraiseCheck.t);
       reefPopBubbles();
       reefWinSound(false);
-      reefPraiseCheck.t = setTimeout(function(){ try { if(app.querySelector('.choice-feedback.ok')) Speech.speak(line); } catch(e){} }, 1100);
     }
     if(ok && S.reefPraise){ var bub = app.querySelector('.reef-buddy-say'); if(bub) bub.textContent = S.reefPraise + ' 🎉'; }
     if(!ok) S.reefPraise = null;
@@ -13374,7 +13374,6 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       if(!reefNudgeEncounterOpen() && !reefNudge.spoken[stateKey]){
         if(Object.keys(reefNudge.spoken).length > 80) reefNudge.spoken = {};
         reefNudge.spoken[stateKey] = true;
-        try { Speech.speak(REEF_NUDGES[i][1]); } catch(e){}
       }
       return;
     }
@@ -13722,13 +13721,51 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     '</svg>';
   }
 
+  // Natural English phrasing so titles like "At a cafe", "In a taxi", "Your letters", or "Cafe owner"
+  // never produce awkward lines like "Let's dive into At a cafe!" or "Swim to At a cafe".
+  function reefNaturalDive(name){
+    var s = String(name || '').trim();
+    if(!s) return 'Let\'s dive in!';
+    if(/^(at|in|on)\s+(a|an|the)\s+/i.test(s)){
+      var place = s.replace(/^(at|in|on)\s+/i, '');
+      if(/^in\s+/i.test(s)) return 'Let\'s hop in ' + place + '!';
+      return 'Let\'s visit ' + place.replace(/^a\s+/i, 'the ') + '!';
+    }
+    if(/\?$/.test(s)) return 'Let\'s answer: ' + s;
+    if(/^your\s+/i.test(s)) return 'Let\'s read ' + s.toLowerCase() + '!';
+    if(/^(cafe owner|restaurant server|shop clerk|taxi driver|subway helper|hotel front desk|pharmacist|a new friend)$/i.test(s)){
+      var who = /^a\s+/i.test(s) ? s.toLowerCase() : 'the ' + s.toLowerCase();
+      return 'Let\'s chat with ' + who + '!';
+    }
+    if(/^(arriving|shopping|asking the way|meeting someone|saying goodbye|bowing and greetings|calling a server)$/i.test(s)){
+      return 'Let\'s practice ' + s.toLowerCase() + '!';
+    }
+    return 'Let\'s dive into ' + s + '!';
+  }
+  function reefNaturalGo(name, regionId){
+    var s = String(name || '').trim();
+    if(!s) return 'Go here';
+    var dry = regionId && regionId !== 'lagoon' && regionId !== 'caves';
+    if(/^(at|in|on)\s+(a|an|the)\s+/i.test(s)){
+      var place = s.replace(/^(at|in|on)\s+/i, '');
+      if(/^in\s+/i.test(s)) return 'Hop in ' + place;
+      return 'Visit ' + place.replace(/^a\s+/i, 'the ');
+    }
+    if(/^(cafe owner|restaurant server|shop clerk|taxi driver|subway helper|hotel front desk|pharmacist|a new friend)$/i.test(s)){
+      var who = /^a\s+/i.test(s) ? s.toLowerCase() : 'the ' + s.toLowerCase();
+      return 'Meet ' + who;
+    }
+    if(/\?$/.test(s)) return 'Open bottle';
+    return (dry ? 'Visit ' : 'Swim to ') + s;
+  }
+
   function reefWorldHTML(zones){
     var night = reefNight();
     var names = REEF_ZONE_NAMES[night ? 'night' : 'day'];
     var next = null;
     zones.forEach(function(z){ z.items.forEach(function(it){ if(!next && it.state === 'ready') next = it; }); });
     var guide = 'Shelly'; try { guide = coveSwimName() || 'Shelly'; } catch(e){}
-    var line = next ? 'Let\'s dive into ' + next.d.name + '!' : 'All done!';   // short, and said by Shelly herself (reefHeadOnce)
+    var line = next ? reefNaturalDive(next.d.name) : 'All done!';   // short, natural, and said by Shelly herself (reefHeadOnce)
     var L = reefLayout(zones), tally = reefTally();
     function pos(s, i){ return 'style="--x:'+reefN(s.x / L.W * 100)+'%;--y:'+reefN(s.y / L.H * 100)+'%;--i:'+i+'"'; }
     var html = L.stops.map(function(s, i){
@@ -13835,11 +13872,10 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     function trySay(){
       if(!document.body.contains(head) || document.querySelector('.cc-shelly-dive')) return;
       if(document.body.classList.contains('r3-loading') && tries++ < 12){ setTimeout(trySay, 500); return; }
-      // on the 3D board Shelly is already there: she waves and says it
+      // on the 3D board Shelly is already there: she waves warmly without repetitive spoken transition narration
       var v = typeof R3 !== 'undefined' && R3.view;
       if(v && v.wrap && document.body.contains(v.wrap)){
         try { if(!v.moving) reef3dEmote(v, 'hello'); } catch(e){}
-        try { Speech.speak(say.dataset.reefSay); } catch(e){}
         return;
       }
       var d = document.createElement('div');
@@ -13847,8 +13883,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       d.innerHTML = '<div class="cc-sayit-shelly">' + mascotTurtleSVG('cc-sayit-svg') + '</div>';
       document.body.appendChild(d);
       var gone = function(){ if(!d.parentNode || d.classList.contains('out')) return; d.classList.add('out'); setTimeout(function(){ d.remove(); }, 900); };
-      setTimeout(function(){ try { Speech.speakThen(say.dataset.reefSay, function(){ setTimeout(gone, 500); }); } catch(e){ gone(); } }, 700);
-      setTimeout(gone, 8000);   // never stays on screen
+      setTimeout(gone, 2400);   // visual wave only — never speaks repetitive transition lines aloud
     }
     setTimeout(trySay, 900);
   }
@@ -19502,7 +19537,6 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
   function deckCheerNow(){
     if(!S.deckCheer || S.view !== 'captain') return;
     S.deckCheer = false;
-    setTimeout(function(){ try { Speech.speak(DECK_ALL_DONE_SAY); } catch(e){} }, 500);
     try { if(!reefCalm()) Ocean.bubbles(10); } catch(e){}
   }
   // A leg opens its region right at its item; leaving the region (its own way out, goHome) comes back here
@@ -19978,20 +20012,29 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     });
     return out;
   }
+  var REGION_ICON_GLYPH = {
+    cup:'☕', bowl:'🍜', bag:'🛍️', car:'🚕', train:'🚇', bed:'🏨', plus:'💊', wave:'👋',
+    story:'📖', pairs:'🔊', mic:'🎤', bulb:'💡', sentence:'🧩', bottle:'🍾', search:'🪧',
+    heart:'🤝', compass:'🧭', island:'🏝️', progress:'⭐', map:'🗺️', lock:'🚪', school:'👟',
+    talk:'💬', ask:'🙋', profiles:'👥', sun:'☀️', plane:'✈️', anchor:'⚓', check:'✓'
+  };
   function regionBoardZones(region, acts){
     var meta = REGION_BOARD_META[region];
     acts = acts || regionBoardActivities(region);
     var place = reefPlaceFor('korean', meta.name);
-    function item(a, emoji){
+    function item(a, glyph){
       var rehearsal = a.practice && !a.practice.rule;
-      return { d:{ id:'rb-' + region + '-' + a.id, name:a.name, emoji:emoji, regionActivity:{ region:region, id:a.id } },
+      return { d:{ id:'rb-' + region + '-' + a.id, name:a.name, emoji:glyph, icon:a.icon || meta.icon || 'story', regionActivity:{ region:region, id:a.id } },
         dc:{ due:rehearsal || a.done ? 0 : 1, total:rehearsal ? 0 : 1 }, kind:rehearsal ? 'Rehearsal' : null,
         state:rehearsal ? 'practice' : a.done ? 'done' : 'ready' };
     }
     var zone = { id:region, label:meta.name, place:place, region:{ id:region, name:meta.name, theme:meta.theme },
-      items:acts.filter(function(a){ return !a.practice; }).map(function(a, i){ return item(a, String(i + 1)); }) };
+      items:acts.filter(function(a){ return !a.practice; }).map(function(a){
+        var glyph = REGION_ICON_GLYPH[a.icon] || REGION_ICON_GLYPH[meta.icon] || '✦';
+        return item(a, glyph);
+      }) };
     var zones = [zone]; zones.region = zone.region;
-    zones.expansion = { learning:acts.filter(function(a){ return a.practice; }).map(function(a){ return item(a, '📝'); }) };
+    zones.expansion = { learning:acts.filter(function(a){ return a.practice; }).map(function(a){ return item(a, REGION_ICON_GLYPH[a.icon] || '✨'); }) };
     return zones;
   }
   function regionBoardNavigate(region, immediate){
@@ -20595,7 +20638,6 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       tour.querySelector('.cc-tour-n').textContent = steps.length > 1 ? (i + 1) + ' of ' + steps.length : '';
       next.textContent = i === steps.length - 1 ? 'Got it' : 'Next';
       place(); requestAnimationFrame(place);   // once the text is in, the card's height is known
-      try { if(st.say) Speech.speak(st.say); } catch(e){}
       try { next.focus({ preventScroll:true }); } catch(e){}
     }
     function close(){
@@ -26110,6 +26152,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
   /* Shelly's opt-in storybook model. The board still owns the guide, route and
      body wrapper; this file owns only the animated child and its materials. */
   var R3shelly = null;
+  var R3lumi = null;
   var REEF3D_SHELLY_CLIPS = ['Idle', 'Swim', 'Turn', 'Happy', 'Curious', 'Celebrate'];
   var R3shellySmallTextures = {};
 
@@ -26178,12 +26221,46 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       }).catch(function(){ return null; });
       return Promise.race([request, timeout]).then(function(gltf){
         clearTimeout(timer);
-        if(gltf){ gltf.userData = gltf.userData || {}; gltf.userData.reefShellyVariant = crafted ? 'crafted-organic-3' : 'natural-1'; }
+        if(gltf){ gltf.userData = gltf.userData || {}; gltf.userData.reefShellyVariant = crafted ? 'crafted-organic-3' : 'natural-1'; gltf.userData.reefHeroKind = 'shelly'; }
         else R3shelly = null;
         return gltf;
       });
     }).catch(function(){ R3shelly = null; return null; });
     return R3shelly;
+  }
+
+  function reef3dLumiLoad(){
+    var search = (window.location && window.location.search) || '';
+    if(new URLSearchParams(search).get('lumi') === 'procedural') return Promise.resolve(null);
+    if(R3lumi) return R3lumi;
+    R3lumi = reef3dLoad().then(function(){
+      reefInstallGLTF();
+      var THREE = window.THREE;
+      if(!THREE || !THREE.GLTFLoader || !THREE.SkeletonUtils) return null;
+      var controller = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer;
+      var timeout = new Promise(function(resolve){ timer = setTimeout(function(){
+        if(controller) controller.abort();
+        resolve(null);
+      }, 10000); });
+      var asset = R3.q >= 2 ? 'assets/models/crafted-lumi-view.glb?v=crafted-lumi-1' : 'assets/models/crafted-lumi.glb?v=crafted-lumi-1';
+      var request = fetch(asset, controller ? { signal: controller.signal } : {}).then(function(response){
+        if(!response.ok) throw new Error('Lumi model HTTP ' + response.status);
+        return response.arrayBuffer();
+      }).then(function(buffer){
+        return new Promise(function(resolve){
+          try { new THREE.GLTFLoader().parse(buffer, '', resolve, function(){ resolve(null); }); }
+          catch(e){ resolve(null); }
+        });
+      }).catch(function(){ return null; });
+      return Promise.race([request, timeout]).then(function(gltf){
+        clearTimeout(timer);
+        if(gltf){ gltf.userData = gltf.userData || {}; gltf.userData.reefShellyVariant = 'crafted-lumi-1'; gltf.userData.reefHeroKind = 'lumi'; }
+        else R3lumi = null;
+        return gltf;
+      });
+    }).catch(function(){ R3lumi = null; return null; });
+    return R3lumi;
   }
 
   function reef3dShellyClipForEmote(name){
@@ -26214,7 +26291,9 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
   }
 
   function reef3dShellyAttach(view, gltf){
-    if(!view || view.night || !gltf || !gltf.scene || !gltf.animations || !view.guide) return false;
+    if(!view || !gltf || !gltf.scene || !gltf.animations || !view.guide) return false;
+    var isLumi = !!(gltf.userData && gltf.userData.reefHeroKind === 'lumi');
+    if((view.night && !isLumi) || (!view.night && isLumi)) return false;
     var THREE = window.THREE, body = view.guide.userData.body;
     if(!THREE || !THREE.SkeletonUtils || !body || view.guide.userData.shelly) return false;
     var clips = {};
@@ -26246,6 +26325,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
           mat.morphTargets = !!(obj.morphTargetInfluences && obj.morphTargetInfluences.length);
           mat.morphNormals = !!(obj.geometry.morphAttributes && obj.geometry.morphAttributes.normal && obj.geometry.morphAttributes.normal.length);
           if(mat.map && mat.emissiveMap && mat.map.image === mat.emissiveMap.image) mat.emissiveMap = mat.map;
+          if(isLumi && mat.emissiveMap){ mat.emissive.set('#ffffff'); mat.emissiveIntensity = 1.15; }
           ['map','emissiveMap','roughnessMap','metalnessMap','normalMap','aoMap'].forEach(function(property){
             if(mat[property]) maps.push({ material: mat, property: property, texture: mat[property] });
           });
@@ -26258,14 +26338,16 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
         if(obj.isSkinnedMesh) obj.frustumCulled = false;
       });
 
-      // Fit her baby proportions to the route without shrinking her face.
+      // Fit her proportions cleanly to the route without shrinking her face.
       var box = new THREE.Box3().setFromObject(root), size = new THREE.Vector3();
       box.getSize(size);
-      if(!isFinite(size.y) || size.y < .01) throw new Error('Empty Shelly model');
-      var crafted = gltf.userData && gltf.userData.reefShellyVariant === 'crafted-organic-3';
-      var scale = crafted ? Math.min(1.48 / size.y, 2.05 / size.x, 2.2 / size.z) : 1.48 / size.y;
+      if(!isFinite(size.y) || size.y < .01) throw new Error('Empty hero model');
+      var crafted = gltf.userData && (gltf.userData.reefShellyVariant === 'crafted-organic-3' || isLumi);
+      var scale = isLumi ? Math.min(1.56 / size.y, 2.02 / size.x, 2.25 / size.z)
+        : crafted ? Math.min(1.48 / size.y, 2.05 / size.x, 2.2 / size.z)
+        : 1.48 / size.y;
       root.scale.setScalar(scale);
-      root.position.set(-(box.min.x + size.x / 2) * scale, -box.min.y * scale, -(box.min.z + size.z / 2) * scale);
+      root.position.set(-(box.min.x + size.x / 2) * scale, -box.min.y * scale + (isLumi ? .18 : 0), -(box.min.z + size.z / 2) * scale);
       hat.userData.size = .34 / scale;
       var mixer = new THREE.AnimationMixer(root), actions = {};
       REEF3D_SHELLY_CLIPS.forEach(function(name){
@@ -26278,7 +26360,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       });
       var state = {
         root: root, mixer: mixer, actions: actions, clips: clips, materials: mats, maps: maps,
-        variant: crafted ? 'crafted-organic-3' : 'natural-1',
+        variant: isLumi ? 'crafted-lumi-1' : crafted ? 'crafted-organic-3' : 'natural-1',
         current: null, action: null, calm: false, lastX: view.guide.position.x,
         lastZ: view.guide.position.z, lastYaw: view.guide.rotation.y, turnUntil: 0,
         idleAt: 0,
@@ -26382,6 +26464,66 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     if(wanted === 'Swim') state.action.timeScale = view.moving ? 2.4 / REEF3D_HOP_TIME_SCALE : Math.max(.75, Math.min(1.7, speed / 6));
     else state.action.timeScale = 1;
     state.mixer.update(Math.max(0, elapsed || 0));
+    // Living Eye Contact & Natural Blinks on Shelly's EyeL / EyeR bones!
+    if(!state.eyes){
+      state.eyes = [];
+      state.root.traverse(function(o){ if(o && /^Eye[LR]$/i.test(o.name || '')) state.eyes.push({ bone: o, baseQ: null, lastQ: null, baseScale: null }); });
+      state._eyeYaw = 0; state._eyePitch = 0;
+    }
+    if(state.eyes.length && view && view.cam && view.cam.position){
+      var T = window.THREE;
+      var sc = state._eyeSc || (state._eyeSc = {
+        up: new T.Vector3(0, 1, 0), eyeP: new T.Vector3(), tgtP: new T.Vector3(), toTgt: new T.Vector3(),
+        fwd: new T.Vector3(), fwdY: new T.Vector3(), right: new T.Vector3(),
+        rootQ: new T.Quaternion(), pQ: new T.Quaternion(), pInvQ: new T.Quaternion(),
+        qY: new T.Quaternion(), qP: new T.Quaternion(), qW: new T.Quaternion(), qL: new T.Quaternion()
+      });
+      var encActor = view.encounter && view.encounter.actor;
+      if(encActor && encActor.position){
+        sc.tgtP.set(encActor.position.x, encActor.position.y + 0.9, encActor.position.z);
+      } else {
+        sc.tgtP.copy(view.cam.position);
+      }
+      view.guide.updateMatrixWorld(true);
+      state.root.getWorldQuaternion(sc.rootQ);
+      sc.fwd.set(0, 0, 1).applyQuaternion(sc.rootQ); sc.fwd.y = 0;
+      if(sc.fwd.lengthSq() > 1e-6) sc.fwd.normalize(); else sc.fwd.set(0, 0, 1);
+      sc.eyeP.setFromMatrixPosition(state.eyes[0].bone.matrixWorld);
+      sc.toTgt.subVectors(sc.tgtP, sc.eyeP);
+      var hDistS = Math.hypot(sc.toTgt.x, sc.toTgt.z);
+      var wantEY = 0, wantEP = 0;
+      if(hDistS > 0.15 && !view.moving){
+        var curAzS = Math.atan2(sc.fwd.x, sc.fwd.z), tgtAzS = Math.atan2(sc.toTgt.x, sc.toTgt.z);
+        var rawYS = Math.atan2(Math.sin(tgtAzS - curAzS), Math.cos(tgtAzS - curAzS));
+        if(Math.abs(rawYS) < 2.0){
+          var tS = now * .001;
+          // Shelly & Lumi use conforming sculpted eyes inset flush in eyelids:
+          // keep eye rotation subtle so irises track warmly without tucking under the upper lid!
+          wantEY = Math.max(-0.11, Math.min(0.11, rawYS * 0.24 + Math.sin(tS * .85) * 0.015));
+          wantEP = Math.max(-0.05, Math.min(0.05, Math.atan2(sc.toTgt.y, hDistS) * 0.14));
+        }
+      }
+      var eK = Math.min(1, (elapsed || .016) * 10);
+      state._eyeYaw += (wantEY - state._eyeYaw) * eK;
+      state._eyePitch += (wantEP - state._eyePitch) * eK;
+      sc.qY.setFromAxisAngle(sc.up, state._eyeYaw);
+      sc.fwdY.copy(sc.fwd).applyQuaternion(sc.qY);
+      sc.right.crossVectors(sc.fwdY, sc.up);
+      if(sc.right.lengthSq() > 1e-6) sc.right.normalize(); else sc.right.set(-1, 0, 0);
+      sc.qP.setFromAxisAngle(sc.right, state._eyePitch);
+      sc.qW.multiplyQuaternions(sc.qP, sc.qY);
+      for(var si = 0; si < state.eyes.length; si++){
+        var slot = state.eyes[si], b = slot.bone;
+        if(!b || !b.parent) continue;
+        if(slot.lastQ && slot.baseQ && Math.abs(b.quaternion.dot(slot.lastQ)) > 0.999998) b.quaternion.copy(slot.baseQ);
+        else { if(!slot.baseQ) slot.baseQ = new T.Quaternion(); slot.baseQ.copy(b.quaternion); }
+        b.parent.getWorldQuaternion(sc.pQ); sc.pInvQ.copy(sc.pQ).conjugate();
+        sc.qL.multiplyQuaternions(sc.pInvQ, sc.qW).multiply(sc.pQ);
+        b.quaternion.premultiply(sc.qL);
+        if(!slot.lastQ) slot.lastQ = new T.Quaternion();
+        slot.lastQ.copy(b.quaternion);
+      }
+    }
   }
 
   function reef3dShellyDispose(view){
@@ -27953,6 +28095,7 @@ var ReefCraftedWorld = (function(){
   function garden(o){
     var T = o.THREE, spaces = o.spaces, start = spaces[0], next = spaces[1], isNight = !!o.night;
     if(!next) return;
+    var isLite = (typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0) || (typeof innerWidth !== 'undefined' && innerWidth < 640);
     var root = new T.Group();
     root.name = 'Crafted Cove stone gardens';
     o.statics.add(root);
@@ -29340,8 +29483,9 @@ var ReefCraftedWorld = (function(){
       footG.scale(1.18, .52, 1.10);
       mesh(sculpt(footG, deepC.getStyle(), true), painted, 0, .02, 0, grp);
       // 5 curving branching coral ribs fanning gracefully upward & cupped in Z.
-      for(var rb = -2; rb <= 2; rb++){
-        var ang = rb * .32 + (random(seed + rb + 5) - .5) * .05;
+      var ribSpan = isLite ? 1 : 2;
+      for(var rb = -ribSpan; rb <= ribSpan; rb++){
+        var ang = rb * (isLite ? .46 : .32) + (random(seed + rb + 5) - .5) * .05;
         var rLen = height * (.82 + .18 * Math.cos(ang * 1.4));
         var pts = [
           [0, .03, 0],
@@ -29349,10 +29493,10 @@ var ReefCraftedWorld = (function(){
           [Math.sin(ang * 1.06) * rLen * .74, Math.cos(ang * 1.04) * rLen * .76, .07 * height],
           [Math.sin(ang * 1.12) * rLen, Math.cos(ang * 1.08) * rLen, .04 * height]
         ];
-        tube(grp, pts, height * .026, rb % 2 ? pigment : tipC.getStyle(), 8);
+        tube(grp, pts, height * .026, rb % 2 ? pigment : tipC.getStyle(), isLite ? 5 : 8);
       }
       // Scalloped deeply-notched lacy fan webbing stretched across the branching ribs.
-      panelGrid(16, 6, function(u, v){
+      panelGrid(isLite ? 10 : 16, isLite ? 4 : 6, function(u, v){
         var ang = (u - .5) * Math.PI * .82;
         var lobe = .78 + .22 * Math.pow(Math.abs(Math.cos(ang * 5.2 + seed * .4)), 1.35);
         var rad = (.10 + .90 * v) * height * lobe * (.84 + .16 * Math.cos(ang * 1.3));
@@ -29377,7 +29521,7 @@ var ReefCraftedWorld = (function(){
         var theta = seed + arm * 2.15 + (arm ? .22 : 0);
         var spread = arm ? .34 + .08 * random(seed + arm) : .12;
         var h = height * (arm === 0 ? .95 : .62 + .18 * random(seed + arm + 3));
-        var twig = panelGrid(7, 7, function(u, v){
+        var twig = panelGrid(isLite ? 5 : 7, isLite ? 5 : 7, function(u, v){
           var a = u * TAU, stem = Math.min(1, v / .76), cap = Math.max(0, (v - .76) / .24) * Math.PI * .5;
           var bulb = 1 + .16 * Math.sin(Math.max(0, stem - .50) / .50 * Math.PI);
           var round = (.115 - .028 * stem + .020 * Math.sin(stem * Math.PI)) * bulb * Math.cos(cap);
@@ -29483,8 +29627,8 @@ var ReefCraftedWorld = (function(){
       var rimC = isNight ? baseC.clone().lerp(new T.Color('#e8ffff'), .48) : baseC.clone().lerp(new T.Color('#ffe8c4'), .34);
       var underC = baseC.clone().lerp(recess, isNight ? .72 : .58);
       // Short sturdy reef stem
-      lathe(parent, [[0,0],[rad*.34,0],[rad*.22,.22*rad],[rad*.28,.38*rad],[0,.38*rad]], underC.getStyle(), x, y, z, 1, 1, 10);
-      var plate = panelGrid(20, 5, function(u, v){
+      lathe(parent, [[0,0],[rad*.34,0],[rad*.22,.22*rad],[rad*.28,.38*rad],[0,.38*rad]], underC.getStyle(), x, y, z, 1, 1, isLite ? 7 : 10);
+      var plate = panelGrid(isLite ? 12 : 20, isLite ? 3 : 5, function(u, v){
         var a = u * TAU;
         var ruff = 1 + .14 * Math.sin(a * 5 + seed) + .09 * Math.cos(a * 9 - seed * 1.3);
         var r = (.10 + .90 * v) * rad * ruff;
@@ -29534,12 +29678,13 @@ var ReefCraftedWorld = (function(){
       mesh(sculptStrata(bRad, bH * .68, seed, wallHi, wallMid, wallLo), painted, 0, 0, 0, grp);
       mesh(sculptStrata(bRad * .76, bH * .54, seed + 5, wallHi, wallMid, wallLo), painted, Math.cos(seed) * bRad * .28, bH * .40, Math.sin(seed) * bRad * .28, grp);
       // Prominent overhanging crimson/tangerine/magenta table coral shelves & brain coral domes clinging to the outer canyon face!
-      for(var lv = 0; lv < 7; lv++){
-        var la = seed * 1.1 + lv * .92;
+      var wallShelves = isLite ? 4 : 7;
+      for(var lv = 0; lv < wallShelves; lv++){
+        var la = seed * 1.1 + lv * (isLite ? 1.55 : .92);
         var ly = bH * (.14 + (lv % 4) * .20);
         var lr = bRad * (1.02 - (lv % 4) * .12);
         var col = reefPal[(Math.floor(seed) + lv) % reefPal.length];
-        tableCoralShelf(grp, Math.cos(la) * lr, ly, Math.sin(la) * lr, 1.05 + random(seed + lv) * .68, seed + lv * 4, col);
+        tableCoralShelf(grp, Math.cos(la) * lr, ly, Math.sin(la) * lr, (isLite ? 1.25 : 1.05) + random(seed + lv) * .68, seed + lv * 4, col);
         if(lv % 2 === 0){
           brainCoral(grp, Math.cos(la + .52) * lr * .98, ly + .14, Math.sin(la + .52) * lr * .98, .75 + random(seed + lv + 9) * .38, reefPal[(Math.floor(seed) + lv + 2) % reefPal.length]);
         } else {
@@ -29548,8 +29693,9 @@ var ReefCraftedWorld = (function(){
       }
       // Crown of vibrant table corals & kelp along the sunlit/moonlit upper ridge
       tableCoralShelf(grp, 0, bH * .82, 0, bRad * .52, seed + 17, reefPal[Math.floor(seed) % reefPal.length]);
-      for(var ck = 0; ck < 3; ck++){
-        var ca = seed + ck * 2.1;
+      var wallKelp = isLite ? 2 : 3;
+      for(var ck = 0; ck < wallKelp; ck++){
+        var ca = seed + ck * (TAU / wallKelp);
         kelp(grp, Math.cos(ca) * bRad * .42, Math.sin(ca) * bRad * .42, 2.0 + random(seed + ck) * 1.2, ca, seed + ck);
       }
     }
@@ -29646,8 +29792,9 @@ var ReefCraftedWorld = (function(){
       submergedCoralCluster({ x: cx - 1.8, z: cz + .8, y: o.groundY(cx - 1.8, cz + .8) }, 2.15, 778);
       submergedCoralCluster({ x: cx + 2.0, z: cz - .9, y: o.groundY(cx + 2.0, cz - .9) }, 1.95, 779);
     }
-    for(var ic = 0; ic < 28; ic++){
-      var icAng = ic * (TAU / 28) + random(ic + 301) * .28;
+    var innerCount = isLite ? 18 : 28;
+    for(var ic = 0; ic < innerCount; ic++){
+      var icAng = ic * (TAU / innerCount) + random(ic + 301) * .28;
       var icR = 3.2 + (ic % 4) * 3.4 + random(ic + 319) * 2.0;
       var ix = cx + Math.cos(icAng) * icR, iz = cz + Math.sin(icAng) * icR;
       if(clear(ix, iz, 2.75, 2.2) && outerClear(ix, iz, 2.7, 2.5, 1.55)){
@@ -29657,9 +29804,10 @@ var ReefCraftedWorld = (function(){
       }
     }
 
-    // 3. Twenty-Four Multi-Level Outer Coral Shelves, Kelp Groves & Anemone Terraces ringing the entire board!
-    for(var ti = 0; ti < 24; ti++){
-      var tAng = ti * (TAU / 24) + .08;
+    // 3. Multi-Level Outer Coral Shelves, Kelp Groves & Anemone Terraces ringing the entire board!
+    var outerShelfCount = isLite ? 16 : 24;
+    for(var ti = 0; ti < outerShelfCount; ti++){
+      var tAng = ti * (TAU / outerShelfCount) + .08;
       var tSpot = findOuterSpot(tAng, 4.2, 14.5, 1.75, 3.8, 3.4);
       if(tSpot){
         if(ti % 2 === 0) submergedCoralCluster(tSpot, 1.95 + .65 * random(ti + 40), 50 + ti * 7);
@@ -29668,21 +29816,23 @@ var ReefCraftedWorld = (function(){
     }
 
     // 4. Mid-Ring Submerged Reef Canyon Walls, Coral Spires & Natural Limestone Reef Arches (12..26u beyond the loop)!
-    for(var wi = 0; wi < 22; wi++){
-      var wAng = wi * (TAU / 22) + (random(wi + 90) - .5) * .14;
+    var midWallCount = isLite ? 14 : 22;
+    for(var wi = 0; wi < midWallCount; wi++){
+      var wAng = wi * (TAU / midWallCount) + (random(wi + 90) - .5) * .14;
       var wSpot = findOuterSpot(wAng, 11.5, 25.5, 2.8, 6.2, 4.8);
       if(!wSpot) continue;
       if(wi % 4 === 1){
         horizonArch(wSpot, 7.6 + random(wi + 20) * 2.2, 5.6 + random(wi + 24) * 1.8, wAng + Math.PI * .5, 110 + wi);
         submergedCoralCluster({ x: wSpot.x, z: wSpot.z, y: wSpot.y }, 2.1, 140 + wi);
       } else {
-        coralCanyonWall(wSpot, 3.6 + random(wi + 12) * 1.8, 6.2 + random(wi + 16) * 5.2, 90 + wi * 7);
+        coralCanyonWall(wSpot, (isLite ? 4.3 : 3.6) + random(wi + 12) * 1.8, 6.2 + random(wi + 16) * 5.2, 90 + wi * 7);
       }
     }
 
     // 5. Grand Distant Reef Amphitheater Horizon Ring (28..56u beyond the loop — ZERO empty bare ocean horizon in 360°!)
-    for(var hi = 0; hi < 28; hi++){
-      var hAng = hi * (TAU / 28) + (random(hi + 410) - .5) * .12;
+    var farRingCount = isLite ? 16 : 28;
+    for(var hi = 0; hi < farRingCount; hi++){
+      var hAng = hi * (TAU / farRingCount) + (random(hi + 410) - .5) * .12;
       var hDist = 29.0 + (hi % 3) * 9.5 + random(hi + 421) * 5.5;
       var hx = cx + Math.cos(hAng) * (rx + hDist), hz = cz + Math.sin(hAng) * (rz + hDist);
       var hSpot = { x: hx, z: hz, y: o.groundY(hx, hz) };
@@ -29692,17 +29842,18 @@ var ReefCraftedWorld = (function(){
       } else {
         // Towering distant coral-encrusted atoll ridge mesa & reef spire!
         var hGrp = new T.Group(); hGrp.position.set(hx, hSpot.y - .55, hz); outerRoot.add(hGrp);
-        var hRad = 5.4 + random(hi + 443) * 3.2, hHgt = 8.5 + random(hi + 449) * 8.2;
+        var hRad = (isLite ? 6.8 : 5.4) + random(hi + 443) * 3.2, hHgt = 8.5 + random(hi + 449) * 8.2;
         var mLo = isNight ? '#071b38' : '#165a8a';
         var mMid = isNight ? '#123862' : '#32729c';
         var mHi = isNight ? '#1f648e' : '#7a7288';
         mesh(sculptStrata(hRad, hHgt * .78, 600 + hi * 3, mHi, mMid, mLo), painted, 0, 0, 0, hGrp);
         mesh(sculptStrata(hRad * .68, hHgt, 610 + hi * 5, mHi, mMid, mLo), painted, Math.cos(hi) * hRad * .42, 0, Math.sin(hi) * hRad * .42, hGrp);
         // Bold overhanging table-coral shelf crowns silhouetted along the distant reef ridge!
-        for(var hc = 0; hc < 3; hc++){
-          var hca = hi * 1.3 + hc * 2.09;
+        var crownCount = isLite ? 2 : 3;
+        for(var hc = 0; hc < crownCount; hc++){
+          var hca = hi * 1.3 + hc * (TAU / crownCount);
           tableCoralShelf(hGrp, Math.cos(hca) * hRad * .76, hHgt * (.32 + hc * .20), Math.sin(hca) * hRad * .76,
-            2.1 + random(hi + hc * 7) * 1.1, 650 + hi + hc, reefPal[(hi + hc) % reefPal.length]);
+            (isLite ? 2.6 : 2.1) + random(hi + hc * 7) * 1.1, 650 + hi + hc, reefPal[(hi + hc) % reefPal.length]);
         }
       }
     }
@@ -29853,12 +30004,12 @@ var ReefCraftedWorld = (function(){
   function reef3dQEncounter(view, active){
     view.renderer.setPixelRatio(reef3dQRatio(R3.q,active,!!(view.encounter && view.encounter.pixelPressure)));
     if(view.renderer && view.renderer.shadowMap){
-      var shE = !!(view.shadowCatcher || (active && view.encounter && view.encounter.interior));
+      var shE = !!(active && view.encounter && view.encounter.interior) || (R3.q < 2 && !!view.shadowCatcher);
       if(view.renderer.shadowMap.enabled !== shE){
         view.renderer.shadowMap.enabled = shE;
         view.scene.traverse(function(o){ if(o.material) [].concat(o.material).forEach(function(m){ m.needsUpdate = true; }); });
       }
-      view.renderer.shadowMap.needsUpdate = true;
+      if(shE) view.renderer.shadowMap.needsUpdate = true;
     }
     view.w=0; view.qs=null;
   }
@@ -29870,11 +30021,12 @@ var ReefCraftedWorld = (function(){
       if(debug && /swiftshader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))){ R3.qMin = R3.q = q = 3; }
     }
     r.setPixelRatio(reef3dQRatio(q,!!view.encounter,!!(view.encounter && view.encounter.pixelPressure)));
-    var sh = !!(view.shadowCatcher || (view.encounter && view.encounter.interior)) || (q < 2 && !view.baked);
+    var sh = !!(view.encounter && view.encounter.interior) || (q < 2 && (!!view.shadowCatcher || !view.baked));
     if(r.shadowMap.enabled !== sh){
-      r.shadowMap.enabled = sh; r.shadowMap.needsUpdate = true;
+      r.shadowMap.enabled = sh; if(sh) r.shadowMap.needsUpdate = true;
       view.scene.traverse(function(o){ if(o.material) [].concat(o.material).forEach(function(m){ m.needsUpdate = true; }); });
     }
+    if(view.shadowCatcher) view.shadowCatcher.visible = sh && !(view.encounter && view.encounter.interior);
     (view.rayList || view.rays || []).forEach(function(rm){ rm.visible = q < 2; });
     view.every = q >= 3 ? 2 : 1; view.w = 0; view.qs = null; view.drawNext = null;
     if(view.post) view.post.on = q < 1 && reef3dPostWanted(q);
@@ -30389,48 +30541,56 @@ var ReefCraftedWorld = (function(){
         var tail = mesh(new THREE.ConeGeometry(.1, .32, 12), M('#8fd18e'), 0, .24, -R * OV - .08); tail.rotation.x = -Math.PI / 2 - .2; body.add(tail);
         parts.neck = neck;
       } else {
-        // Redesigned Plush Lumi: organic sculpted teardrop lantern-spirit matching Shelly's hand-crafted charm!
-        // 1. Custom 512x512 hand-painted Nintendo-plush UV texture (matching Shelly's soft pastel quality!):
-        //    Cozy twilight-periwinkle velvet crown & back -> soft seafoam-aqua flanks -> warm pearl-cream belly,
-        //    delicate golden constellation star-freckles on her back, and soft airbrushed rosy cheek blush!
+        // High-Craft Sculpted Lumi (brought up to Shelly's sculpted Nintendo/Pixar standard!):
+        // 1. Seamless 512x512 hand-painted organic watercolor skin texture (ZERO vertical UV seam, soft mottled
+        //    twilight-cerulean -> iridescent lavender-aqua -> warm cream-pearl belly, rosy airbrushed cheeks, golden star-freckles!).
         function lumiSkinTexture(){
           var c = document.createElement('canvas'); c.width = 512; c.height = 512; var g = c.getContext('2d');
-          // Note: LatheGeometry UV v=1 is TOP (canvas y=0), v=0 is BOTTOM (canvas y=512);
-          // UV u=0.25 is +Z (FRONT face), u=0.75 is -Z (BACK/tail).
+          // LatheGeometry: u=0/+X, u=0.25/+Z (front face), u=0.5/-X, u=0.75/-Z (back). All waves use periodic 2*PI so u=0===u=1 seamlessly!
           var bg = g.createLinearGradient(0, 0, 0, 512);
-          bg.addColorStop(0.00, '#3656b8'); // Cozy twilight-periwinkle crown
-          bg.addColorStop(0.26, '#4d76d4'); // Soft royal periwinkle-lavender back
-          bg.addColorStop(0.46, '#6bb2e8'); // Dreamy pastel sky-aqua flanks
-          bg.addColorStop(0.58, '#a8f0ee'); // Soft seafoam mint cheek blend
-          bg.addColorStop(0.68, '#f8f2e0'); // Warm creamy pearl chin & belly
-          bg.addColorStop(1.00, '#fffaf0'); // Plush ivory underbelly
+          bg.addColorStop(0.00, '#364fb0'); // Deep velvet twilight-indigo crown
+          bg.addColorStop(0.24, '#4e74d4'); // Soft periwinkle-royal dorsal curve
+          bg.addColorStop(0.44, '#60b4e4'); // Luminous seafoam-cerulean flanks
+          bg.addColorStop(0.58, '#9ef0ec'); // Glowing pastel aqua cheek transition
+          bg.addColorStop(0.69, '#f6eedb'); // Warm cream-pearl chin & belly
+          bg.addColorStop(1.00, '#fffaf0'); // Soft ivory plush underbelly
           g.fillStyle = bg; g.fillRect(0, 0, 512, 512);
-          // Soft gentle scalloped cream-aqua belly seam wave
-          var seamGr = g.createLinearGradient(0, 278, 0, 345);
+          // Organic painterly watercolor mottling (like Shelly's mottled seafoam skin, 100% periodic across x=0..512!)
+          var lRnd = reefRand(907);
+          for(var mi = 0; mi < 68; mi++){
+            var mx = lRnd() * 512, my = 36 + lRnd() * 260, mr = 14 + lRnd() * 28;
+            var mCol = mi % 3 === 0 ? 'rgba(146,238,244,0.16)' : (mi % 3 === 1 ? 'rgba(164,140,240,0.18)' : 'rgba(42,74,166,0.14)');
+            [mx, mx - 512, mx + 512].forEach(function(wx){
+              var mg = g.createRadialGradient(wx, my, 2, wx, my, mr);
+              mg.addColorStop(0, mCol); mg.addColorStop(1, 'rgba(0,0,0,0)');
+              g.fillStyle = mg; g.beginPath(); g.arc(wx, my, mr, 0, Math.PI * 2); g.fill();
+            });
+          }
+          // Soft scalloped pearlescent belly seam wave (periodic 6 cycles -> seamless at u=0/1)
+          var seamGr = g.createLinearGradient(0, 280, 0, 352);
           seamGr.addColorStop(0, 'rgba(255,250,236,0)');
-          seamGr.addColorStop(0.52, 'rgba(255,248,232,0.52)');
-          seamGr.addColorStop(1, 'rgba(255,250,238,0.92)');
+          seamGr.addColorStop(0.45, 'rgba(255,248,232,0.58)');
+          seamGr.addColorStop(1, 'rgba(255,250,238,0.96)');
           g.fillStyle = seamGr;
           g.beginPath(); g.moveTo(0, 512);
           for(var sx = 0; sx <= 512; sx += 8){
-            var sy = 306 + Math.sin(sx * Math.PI * 2 / 512 * 6) * 9;
-            g.lineTo(sx, sy);
+            g.lineTo(sx, 308 + Math.sin(sx * Math.PI * 2 / 512 * 6) * 8);
           }
           g.lineTo(512, 512); g.closePath(); g.fill();
-          // Subtle pastel lavender-rose blush glow around her cheeks (u ≈ 0.18 & 0.32 -> x ≈ 92 & 164, y ≈ 290)
-          [94, 162].forEach(function(bx){
-            var bl = g.createRadialGradient(bx, 286, 4, bx, 286, 30);
-            bl.addColorStop(0, 'rgba(255,152,178,0.72)');
-            bl.addColorStop(0.55, 'rgba(255,168,192,0.34)');
-            bl.addColorStop(1, 'rgba(255,168,192,0)');
-            g.fillStyle = bl; g.beginPath(); g.arc(bx, 286, 30, 0, Math.PI * 2); g.fill();
+          // Soft sculpted cheek blush airbrushed directly into Lumi's face skin (u ≈ 0.19 & 0.31 -> x ≈ 96 & 160 — zero stuck-on flat red planes!)
+          [96, 160].forEach(function(bx){
+            var bl = g.createRadialGradient(bx, 286, 3, bx, 286, 26);
+            bl.addColorStop(0, 'rgba(255,146,182,0.72)');
+            bl.addColorStop(0.50, 'rgba(255,162,196,0.34)');
+            bl.addColorStop(1, 'rgba(255,162,196,0)');
+            g.fillStyle = bl; g.beginPath(); g.arc(bx, 286, 26, 0, Math.PI * 2); g.fill();
           });
-          // Delicate golden star-freckles & tiny pearl constellation dots across her twilight-periwinkle back!
-          function drawStar(cxS, cyS, rS, col){
-            var halo = g.createRadialGradient(cxS, cyS, 1, cxS, cyS, rS * 2.4);
-            halo.addColorStop(0, col); halo.addColorStop(0.45, 'rgba(180,248,255,0.35)'); halo.addColorStop(1, 'rgba(180,248,255,0)');
-            g.fillStyle = halo; g.beginPath(); g.arc(cxS, cyS, rS * 2.4, 0, Math.PI * 2); g.fill();
-            g.fillStyle = '#fff9d4';
+          // Delicate glowing constellation star-freckles & pearl dots across her back & brow
+          function drawStar(cxS, cyS, rS){
+            var halo = g.createRadialGradient(cxS, cyS, 1, cxS, cyS, rS * 2.5);
+            halo.addColorStop(0, 'rgba(255,246,192,0.85)'); halo.addColorStop(0.45, 'rgba(154,244,255,0.34)'); halo.addColorStop(1, 'rgba(154,244,255,0)');
+            g.fillStyle = halo; g.beginPath(); g.arc(cxS, cyS, rS * 2.5, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#fff9da';
             g.beginPath();
             for(var k = 0; k < 8; k++){
               var a = k * Math.PI / 4, rr = k % 2 ? rS * .35 : rS;
@@ -30439,68 +30599,150 @@ var ReefCraftedWorld = (function(){
             }
             g.closePath(); g.fill();
           }
-          [[384,116,9],[342,148,6],[426,148,6],[360,192,7],[408,192,7],[384,166,6],
-           [298,136,5],[470,136,5],[268,176,5],[500,176,5],[322,226,5],[446,226,5],
-           [128,96,7],[96,124,4],[160,124,4]].forEach(function(st){
-            drawStar(st[0], st[1], st[2], 'rgba(255,244,184,0.88)');
+          [[384,116,8],[344,148,5.5],[424,148,5.5],[360,192,6.5],[408,192,6.5],[384,166,5.5],
+           [300,140,4.5],[468,140,4.5],[322,226,4.5],[446,226,4.5],[128,92,6],[102,118,3.8],[154,118,3.8]].forEach(function(st){
+            drawStar(st[0], st[1], st[2]);
           });
           var t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return t;
         }
-        // Sculpted graceful betta-ribbon fin helper (tapered, swept, delicately curved!)
-        function lumiFinGeo(len, wid, sweep){
-          var s = new THREE.Shape();
-          s.moveTo(0, -wid * .30);
-          s.bezierCurveTo(len * .30, -wid * .72, len * .78, -wid * .46 - sweep, len, -sweep * .82);
-          s.quadraticCurveTo(len * 1.04, -sweep * .22, len * .86, wid * .20 - sweep * .32);
-          s.quadraticCurveTo(len * .62, wid * .46, len * .34, wid * .38);
-          s.bezierCurveTo(len * .16, wid * .40, len * .04, wid * .28, 0, wid * .24);
-          s.closePath();
-          var geo = new THREE.ExtrudeGeometry(s, { depth: .022, bevelEnabled: true, bevelSize: .028, bevelThickness: .028, bevelSegments: 3, curveSegments: 16 });
-          geo.translate(0, 0, -.011);
+        // Hand-painted translucent iridescent betta-fin texture with delicate radial fin-rays & pearlescent tips!
+        function lumiFinTexture(colBase, colMid, colTip){
+          var c = document.createElement('canvas'); c.width = 128; c.height = 128; var g = c.getContext('2d');
+          var gr = g.createLinearGradient(0, 64, 128, 64);
+          gr.addColorStop(0.00, colBase); gr.addColorStop(0.52, colMid); gr.addColorStop(0.88, colTip); gr.addColorStop(1.00, '#fff9df');
+          g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+          for(var r = 0; r < 11; r++){
+            var ry = 10 + (r / 10) * 108;
+            g.strokeStyle = r % 2 ? 'rgba(255,252,238,0.42)' : 'rgba(92,164,236,0.34)';
+            g.lineWidth = r % 2 ? 1.8 : 1.2;
+            g.beginPath(); g.moveTo(0, 64); g.quadraticCurveTo(64, (64 + ry) * .5, 128, ry); g.stroke();
+          }
+          return new THREE.CanvasTexture(c);
+        }
+        // Sculpted thin curved organic fin membrane (gracefully tapered & softly cupped — ZERO chunky plastic slabs!)
+        function lumiFinSurface(len, wid, sweep, cup){
+          var uSeg = 14, vSeg = 8, pts = [], uvs = [], idx = [];
+          for(var iv = 0; iv <= vSeg; iv++){
+            var v = iv / vSeg; // -1..1 across width
+            var vn = (v - .5) * 2;
+            for(var iu = 0; iu <= uSeg; iu++){
+              var u = iu / uSeg; // 0..1 along length
+              var env = Math.sin(Math.pow(u, .72) * Math.PI) * (.78 + .22 * Math.sin(u * Math.PI * 2.2));
+              var x = u * len;
+              var y = vn * wid * .5 * (.24 + .76 * env) - sweep * u * u;
+              var z = Math.sin(u * Math.PI) * (1 - vn * vn * .6) * (cup || .06) + Math.sin(u * 5 + vn * 2) * .012 * u;
+              pts.push(x, y, z);
+              uvs.push(u, v);
+              if(iu && iv){
+                var d = iv * (uSeg + 1) + iu, c2 = d - 1, b = d - uSeg - 1, a = b - 1;
+                idx.push(a, c2, b, b, c2, d);
+              }
+            }
+          }
+          var geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+          geo.setIndex(idx); geo.computeVertexNormals();
           return geo;
         }
-        function plushMat(col, opts){
-          return new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: .72, metalness: .04 }, opts || {}));
+        // Custom 128x128 Pixar jewel-iris eye texture (luminous sapphire limbus -> electric aqua crescent -> twin starlight catchlights!)
+        function lumiEyeTexture(){
+          var c = document.createElement('canvas'); c.width = 256; c.height = 128; var g = c.getContext('2d');
+          // SphereGeometry UV: front (+Z) sits around u=0.25 (x=64), v=0.5 (y=64)
+          g.fillStyle = '#fffdf8'; g.fillRect(0, 0, 256, 128);
+          // Subtle warm-lavender sclera rim shading
+          var sGr = g.createRadialGradient(64, 64, 18, 64, 64, 52);
+          sGr.addColorStop(0, 'rgba(255,253,248,0)'); sGr.addColorStop(1, 'rgba(182,196,232,0.36)');
+          g.fillStyle = sGr; g.fillRect(0, 0, 256, 128);
+          // Deep lustrous sapphire outer iris
+          var iGr = g.createRadialGradient(64, 64, 4, 64, 64, 30);
+          iGr.addColorStop(0.00, '#0a1230'); iGr.addColorStop(0.42, '#142664');
+          iGr.addColorStop(0.76, '#2858c0'); iGr.addColorStop(0.94, '#1b3578'); iGr.addColorStop(1.00, '#0e1d4a');
+          g.fillStyle = iGr; g.beginPath(); g.arc(64, 64, 30, 0, Math.PI * 2); g.fill();
+          // Glowing bioluminescent aqua lower iris crescent
+          var aq = g.createRadialGradient(64, 78, 2, 64, 76, 18);
+          aq.addColorStop(0, 'rgba(154,252,255,0.96)'); aq.addColorStop(0.6, 'rgba(92,226,250,0.58)'); aq.addColorStop(1, 'rgba(92,226,250,0)');
+          g.fillStyle = aq; g.beginPath(); g.arc(64, 74, 17, 0, Math.PI * 2); g.fill();
+          // Velvet deep pupil
+          g.fillStyle = '#080e24'; g.beginPath(); g.arc(64, 62, 14, 0, Math.PI * 2); g.fill();
+          // Twin sparkling Nintendo/Pixar starlight corneal catchlights
+          g.fillStyle = '#ffffff';
+          g.beginPath(); g.ellipse(73, 52, 7.5, 6.2, -.35, 0, Math.PI * 2); g.fill();
+          g.fillStyle = 'rgba(220,255,255,0.92)';
+          g.beginPath(); g.arc(54, 72, 3.4, 0, Math.PI * 2); g.fill();
+          return new THREE.CanvasTexture(c);
         }
-        // 2. Resculpted Nintendo-plush teardrop baby-lanternfish body (chubby cheeks + tapered mermaid tail peduncle, ZERO black outline!)
-        var lPts = [], LN = 30;
+        function plushMat(col, opts){
+          return new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: .62, metalness: .04 }, opts || {}));
+        }
+
+        // 2. Sculpted organic Pixar baby-lanternfish silhouette (sculpted forehead brow, plump cute cheeks,
+        //    tapered mermaid tail torso — rotated so UV seam sits invisibly on the underside/tail, NEVER on the face!)
+        var lPts = [], LN = 32;
         for(var li = 0; li <= LN; li++){
           var lt = li / LN, th = Math.PI - lt * Math.PI;
           var rBase = Math.sin(th);
-          // Soft slightly pear-cheeked profile (fuller cuddly lower cheeks, gentle rounded crown)
-          var rPlush = Math.pow(Math.max(0, rBase), .86) * (.62 + .06 * Math.sin(lt * Math.PI * 1.6));
-          lPts.push(new THREE.Vector2(rPlush, Math.cos(th) * .54));
+          var rPlush = Math.pow(Math.max(0, rBase), .84) * (.58 + .07 * Math.sin(lt * Math.PI * 1.5));
+          lPts.push(new THREE.Vector2(rPlush, Math.cos(th) * .52));
         }
-        var lGeo = new THREE.LatheGeometry(lPts, 40);
+        var lGeo = new THREE.LatheGeometry(lPts, 44);
         var lPos = lGeo.attributes.position;
         for(var lv = 0; lv < lPos.count; lv++){
           var lx = lPos.getX(lv), ly = lPos.getY(lv), lz = lPos.getZ(lv);
-          var frontK = Math.max(0, lz / .66), backK = Math.max(0, -lz / .66);
-          // Wider soft plump cheeks near the lower face, graceful tapering caudal body toward her flowing fantail!
-          var cheekBoost = frontK * Math.max(0, 1 - Math.abs(ly + .06) * 2.2) * .12;
-          var xNew = lx * (.92 + cheekBoost - .34 * backK * backK);
-          var yNew = ly * (.92 - .22 * backK * backK) + .05 * backK;
-          var zNew = lz * (1.24 + .22 * backK);
+          var frontK = Math.max(0, lz / .62), backK = Math.max(0, -lz / .62);
+          // Sculpted soft cheeks + subtle cute brow overhang + sleek tapered swimming body toward her tail!
+          var cheekBoost = frontK * Math.max(0, 1 - Math.abs(ly + .08) * 2.3) * .15;
+          var browBoost = frontK * Math.max(0, 1 - Math.abs(ly - .22) * 3.0) * .06;
+          var snoutTaper = frontK * frontK * .06;
+          var xNew = lx * (.90 + cheekBoost - snoutTaper - .40 * backK * backK);
+          var yNew = ly * (.90 - .26 * backK * backK) + .06 * backK + browBoost * .35;
+          var zNew = lz * (1.26 + .28 * backK) + browBoost;
           lPos.setXYZ(lv, xNew, yNew, zNew);
         }
         lGeo.computeVertexNormals();
         var lumiBodyMat = new THREE.MeshStandardMaterial({
-          map: lumiSkinTexture(), roughness: .74, metalness: .04,
-          emissive: '#3e7cc8', emissiveIntensity: .22
+          map: lumiSkinTexture(), roughness: .64, metalness: .04,
+          emissive: '#3472be', emissiveIntensity: .20
         });
         var lumiBody = new THREE.Mesh(lGeo, lumiBodyMat);
         lumiBody.position.set(0, .92, 0); lumiBody.userData.noOutline = true;
         body.add(lumiBody);
 
-        // 3. Dainty opalescent lavender-aqua scalloped dorsal ribbon crest & tiny pearl-gold spine jewels!
+        // 3. Signature Sculpted Iridescent Starlight Shell-Mantle (gives Lumi Shelly-level silhouette craft from behind!)
+        var mantlePts = [];
+        for(var mi2 = 0; mi2 <= 14; mi2++){
+          var mt = mi2 / 14, ma = mt * Math.PI * .56;
+          mantlePts.push(new THREE.Vector2(Math.sin(ma) * .56, Math.cos(ma) * .42));
+        }
+        var mantleGeo = new THREE.LatheGeometry(mantlePts, 28, Math.PI * .06, Math.PI * .88);
+        mantleGeo.rotateY(Math.PI); // Wraps gracefully over the back (-Z) & flanks
+        var mPos = mantleGeo.attributes.position;
+        for(var mv2 = 0; mv2 < mPos.count; mv2++){
+          var mx2 = mPos.getX(mv2), my2 = mPos.getY(mv2), mz2 = mPos.getZ(mv2);
+          var backM = Math.max(0, -mz2 / .56);
+          var scallop = 1 + .045 * Math.cos(Math.atan2(mx2, -mz2) * 7) * (1 - Math.max(0, my2 / .42));
+          mPos.setXYZ(mv2, mx2 * (.98 - .28 * backM * backM) * scallop, my2 * (.95 - .12 * backM) + .04, mz2 * (1.36 + .18 * backM));
+        }
+        mantleGeo.computeVertexNormals();
+        var mantleMat = new THREE.MeshStandardMaterial({
+          map: lumiFinTexture('#5c66d8', '#8a8cf8', '#7ef2f6'),
+          roughness: .38, metalness: .10, emissive: '#4a68d8', emissiveIntensity: .24,
+          side: THREE.DoubleSide
+        });
+        var mantleMesh = new THREE.Mesh(mantleGeo, mantleMat);
+        mantleMesh.position.set(0, 1.00, -.04); mantleMesh.userData.noOutline = true;
+        body.add(mantleMesh);
+        // Sculpted opalescent pearl-rimmed dorsal veil crest along her spine
+        var finTexA = lumiFinTexture('#4a92e8', '#78d8f8', '#c6fffc');
+        var finTexB = lumiFinTexture('#746ce2', '#b8a4fc', '#96f6fc');
+        var finMatA = new THREE.MeshStandardMaterial({ map: finTexA, roughness: .34, metalness: .06, emissive: '#3a90d8', emissiveIntensity: .28, transparent: true, opacity: .90, side: THREE.DoubleSide });
+        var finMatB = new THREE.MeshStandardMaterial({ map: finTexB, roughness: .34, metalness: .06, emissive: '#6e5ed8', emissiveIntensity: .26, transparent: true, opacity: .88, side: THREE.DoubleSide });
         var dorsalRibbon = new THREE.Group();
-        var finMatA = plushMat('#86c8f8', { emissive: '#4aa8e8', emissiveIntensity: .32, transparent: true, opacity: .88, roughness: .42 });
-        var finMatB = plushMat('#c4b4fc', { emissive: '#8e7ef0', emissiveIntensity: .28, transparent: true, opacity: .86, roughness: .42 });
-        var crestGeo = lumiFinGeo(.30, .18, -.08);
+        var crestGeo = lumiFinSurface(.36, .22, -.06, .03);
         [
-          { y: 1.40, z: -.08, sc: 1.02, rx: -.52, mat: finMatB },
-          { y: 1.32, z: -.30, sc: .88,  rx: -.72, mat: finMatA },
-          { y: 1.18, z: -.50, sc: .74,  rx: -.92, mat: finMatB }
+          { y: 1.41, z: -.08, sc: 1.05, rx: -.48, mat: finMatB },
+          { y: 1.33, z: -.32, sc: .92,  rx: -.68, mat: finMatA },
+          { y: 1.19, z: -.54, sc: .78,  rx: -.88, mat: finMatB }
         ].forEach(function(cr){
           var fm = new THREE.Mesh(crestGeo, cr.mat);
           fm.position.set(0, cr.y, cr.z);
@@ -30509,136 +30751,139 @@ var ReefCraftedWorld = (function(){
           dorsalRibbon.add(fm);
         });
         body.add(dorsalRibbon);
-        // Subtle golden-pearl constellation stars & freckles down her twilight-periwinkle back (magical from behind!)
-        var pearlDotMat = new THREE.MeshBasicMaterial({ color: '#fff4bc' });
-        [[0, 1.38, -.18, .038], [0, 1.28, -.40, .036], [0, 1.12, -.60, .032],
-         [-.26, 1.22, -.34, .030], [.26, 1.22, -.34, .030],
-         [-.34, 1.04, -.46, .026], [.34, 1.04, -.46, .026]].forEach(function(pt){
-          var pOrb = new THREE.Mesh(new THREE.OctahedronGeometry(pt[3], 0), pearlDotMat);
-          pOrb.position.set(pt[0], pt[1], pt[2]); pOrb.rotation.set(.4, .6, .3); pOrb.userData.noOutline = true; body.add(pOrb);
+        // Delicate luminous pearl studs tracing her starlight mantle spine
+        var pearlStudMat = new THREE.MeshStandardMaterial({ color: '#fff8dc', emissive: '#ffe496', emissiveIntensity: .45, roughness: .22, metalness: .12 });
+        [[0, 1.40, -.14, .036], [0, 1.31, -.36, .034], [0, 1.17, -.58, .030],
+         [-.24, 1.24, -.34, .026], [.24, 1.24, -.34, .026]].forEach(function(pt){
+          var pOrb = new THREE.Mesh(new THREE.SphereGeometry(pt[3], 10, 8), pearlStudMat);
+          pOrb.position.set(pt[0], pt[1], pt[2]); pOrb.userData.noOutline = true; body.add(pOrb);
         });
 
-        // 4. Sculpted swept fairy-ear fins, airbrushed rosy blush cheeks & sweet dainty ':3' smile!
-        var blushTex = null;
-        try {
-          var bc2 = document.createElement('canvas'); bc2.width = bc2.height = 64;
-          var bg2 = bc2.getContext('2d'), bgr = bg2.createRadialGradient(32, 32, 3, 32, 32, 30);
-          bgr.addColorStop(0, 'rgba(255,148,176,0.92)'); bgr.addColorStop(0.55, 'rgba(255,162,188,0.48)'); bgr.addColorStop(1, 'rgba(255,162,188,0)');
-          bg2.fillStyle = bgr; bg2.fillRect(0, 0, 64, 64);
-          blushTex = new THREE.CanvasTexture(bc2);
-        } catch(e){}
+        // 4. Gracefully swept opalescent fairy ear-fins & sweet sculpted smile (zero stuck-on flat blush rectangles!)
+        var earFinGeo = lumiFinSurface(.32, .19, -.05, .04);
         [-1, 1].forEach(function(sd){
-          // Soft airbrushed rosy coral-pink blush right beneath each cheerful eye
-          var blM = new THREE.Mesh(
-            new THREE.PlaneGeometry(.24, .14),
-            new THREE.MeshBasicMaterial({ map: blushTex, color: '#ff8eb4', transparent: true, opacity: .90, depthWrite: false, side: THREE.DoubleSide })
-          );
-          blM.position.set(sd * .33, .89, .735);
-          blM.rotation.set(.08, sd * .44, -sd * .06); blM.userData.noOutline = true; body.add(blM);
-          // Cute softly swept opalescent ear-fin framing her face gently (swept backward, not sticking straight out!)
-          var earF = new THREE.Mesh(lumiFinGeo(.26, .16, -.08), finMatB);
-          earF.position.set(sd * .46, 1.18, .12);
-          earF.scale.x = sd; earF.rotation.set(.18, -sd * .68, sd * .38); earF.userData.noOutline = true;
+          var earF = new THREE.Mesh(earFinGeo, finMatB);
+          earF.position.set(sd * .44, 1.17, .12);
+          earF.scale.x = sd; earF.rotation.set(.14, -sd * .64, sd * .34); earF.userData.noOutline = true;
           body.add(earF);
         });
-        // Dainty warm indigo ':3' smile sitting crisply on her plump front muzzle!
-        var smileMat = plushMat('#1e3262', { roughness: .42 });
+        var smileMat = plushMat('#1a2c5c', { roughness: .38 });
         [-1, 1].forEach(function(sd){
-          var smL = new THREE.Mesh(new THREE.TorusGeometry(.068, .017, 8, 16, Math.PI * .90), smileMat);
-          smL.position.set(sd * .064, .81, .795);
-          smL.rotation.z = Math.PI * 1.05; smL.rotation.x = -.14; smL.userData.noOutline = true;
+          var smL = new THREE.Mesh(new THREE.TorusGeometry(.058, .014, 8, 16, Math.PI * .88), smileMat);
+          smL.position.set(sd * .055, .80, .775);
+          smL.rotation.z = Math.PI * 1.06; smL.rotation.x = -.16; smL.userData.noOutline = true;
           body.add(smL);
         });
-        parts.mouth = new THREE.Object3D(); parts.mouth.position.set(0, .76, .76); body.add(parts.mouth);
+        parts.mouth = new THREE.Object3D(); parts.mouth.position.set(0, .76, .74); body.add(parts.mouth);
 
-        // 5. Bright, cheerful, wide-eyed Nintendo-plush eyes (joyful & expressive like Shelly — never sleepy!)
+        // 5. True Sculpted Pixar Glossy 3D Tracking Eyes (painted 256x128 jewel-iris cornea spheres that actively track the player & blink!)
+        var lumiEyeTex = lumiEyeTexture();
+        var lumiEyeMat = new THREE.MeshStandardMaterial({ map: lumiEyeTex, roughness: .08, metalness: .04, emissive: '#1e5088', emissiveIntensity: .14 });
+        var eyeLidMat = plushMat('#446ac8', { emissive: '#224494', emissiveIntensity: .18, roughness: .52 });
         function lumiEye(side, x, y, z, r){
           var e = new THREE.Group(); e.position.set(x, y, z);
-          e.rotation.y = side * .28; // Follows cheek contour naturally (never bug-eyed!)
-          // Bright warm-white sclera gently flattened so it nestles smoothly into the face
-          var scl = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), plushMat('#fffdf8', { roughness: .32 }));
-          scl.scale.set(.94, 1.06, .56); scl.userData.noOutline = true; e.add(scl);
-          // Deep lustrous twilight-sapphire iris with glossy inner pupil & glowing aqua lower crescent!
-          var iris = new THREE.Mesh(new THREE.SphereGeometry(r * .78, 16, 12), plushMat('#1e3882', { emissive: '#1e4ea8', emissiveIntensity: .38, roughness: .16 }));
-          iris.position.set(0, .005, r * .24); iris.scale.set(.94, 1.06, .52); iris.userData.noOutline = true; e.add(iris);
-          var pupil = new THREE.Mesh(new THREE.SphereGeometry(r * .46, 14, 10), new THREE.MeshBasicMaterial({ color: '#0c1638' }));
-          pupil.position.set(0, .018, r * .46); pupil.scale.set(.94, 1.05, .34); pupil.userData.noOutline = true; e.add(pupil);
-          var aquaCres = new THREE.Mesh(new THREE.SphereGeometry(r * .48, 12, 10), new THREE.MeshBasicMaterial({ color: '#82f6ff' }));
-          aquaCres.position.set(0, -r * .28, r * .46); aquaCres.scale.set(.94, .44, .32); aquaCres.userData.noOutline = true; e.add(aquaCres);
-          // Twin sparkling Nintendo starlight catchlights
-          var gl1 = new THREE.Mesh(new THREE.SphereGeometry(r * .25, 10, 8), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
-          gl1.position.set(r * .24, r * .28, r * .58); gl1.scale.set(1, 1, .45); gl1.userData.noOutline = true; e.add(gl1);
-          var gl2 = new THREE.Mesh(new THREE.SphereGeometry(r * .12, 8, 6), new THREE.MeshBasicMaterial({ color: '#e6ffff' }));
-          gl2.position.set(-r * .22, -r * .14, r * .56); gl2.scale.set(1, 1, .45); gl2.userData.noOutline = true; e.add(gl2);
-          // High cheerful upper eyelid accent & joyful arched lash (leaves 90% of eye wide, bright & smiling!)
-          var lid = new THREE.Mesh(new THREE.SphereGeometry(r * 1.04, 16, 10, 0, Math.PI * 2, 0, Math.PI * .22), plushMat('#466cc8', { emissive: '#264694', emissiveIntensity: .20 }));
-          lid.scale.set(.96, 1.06, .60); lid.rotation.x = -.36; lid.userData.noOutline = true; e.add(lid);
-          var lash = new THREE.Mesh(new THREE.TorusGeometry(r * .94, .014, 6, 16, Math.PI * .74), smileMat);
-          lash.position.set(0, r * .24, r * .26); lash.rotation.z = Math.PI * .13; lash.scale.set(.96, 1.02, .45); lash.userData.noOutline = true; e.add(lash);
+          e.rotation.y = side * .26;
+          // Recessed soft orbital brow rim
+          var rim = new THREE.Mesh(new THREE.TorusGeometry(r * .98, .018, 8, 22), eyeLidMat);
+          rim.scale.set(.96, 1.06, .48); rim.position.z = -.01; rim.userData.noOutline = true; e.add(rim);
+          // Smooth rotating 3D eyeball pivot (rotates independently to make live eye contact with the player!)
+          var ballPivot = new THREE.Group();
+          var ball = new THREE.Mesh(new THREE.SphereGeometry(r, 22, 16), lumiEyeMat);
+          ball.scale.set(.94, 1.04, .76); ball.userData.noOutline = true;
+          ballPivot.add(ball); e.add(ballPivot);
+          // High cheerful upper eyelid & expressive curved lash
+          var lid = new THREE.Mesh(new THREE.SphereGeometry(r * 1.04, 18, 10, 0, Math.PI * 2, 0, Math.PI * .22), eyeLidMat);
+          lid.scale.set(.96, 1.06, .78); lid.rotation.x = -.38; lid.userData.noOutline = true; e.add(lid);
+          var lash = new THREE.Mesh(new THREE.TorusGeometry(r * .95, .013, 6, 18, Math.PI * .72), smileMat);
+          lash.position.set(0, r * .24, r * .46); lash.rotation.z = Math.PI * .14; lash.scale.set(.96, 1.02, .45); lash.userData.noOutline = true; e.add(lash);
+          e.userData.ball = ballPivot;
           return e;
         }
-        var eL2 = lumiEye(1, .23, 1.05, .64, .165), eR2 = lumiEye(-1, -.23, 1.05, .64, .165);
-        body.add(eL2, eR2); parts.eyes = [eL2, eR2];
+        var eL2 = lumiEye(1, .215, 1.04, .635, .158), eR2 = lumiEye(-1, -.215, 1.04, .635, .158);
+        body.add(eL2, eR2); parts.eyes = [eL2, eR2]; parts.eyePivots = [eL2.userData.ball, eR2.userData.ball];
         parts.hat = new THREE.Group(); parts.hat.position.set(0, 1.44, -.06); parts.hat.userData.size = .42; body.add(parts.hat);
 
-        // 6. Lush sweeping twin-lobed iridescent betta/mermaid fantail (gorgeous silhouette from behind!)
-        var tailP = new THREE.Group(); tailP.position.set(0, .92, -.74); body.add(tailP);
-        var tailLobeGeo = lumiFinGeo(.82, .46, .22);
+        // 6. Sculpted 3D Volumetric Twin-Lobe Mermaid/Angler Tail (plush curved 3D volume — looks lush from EVERY angle!)
+        var tailP = new THREE.Group(); tailP.position.set(0, .90, -.72); body.add(tailP);
+        // Sculpted muscular tapered tail peduncle bridging body into twin sculpted lobes
+        var peduncle = new THREE.Mesh(new THREE.CylinderGeometry(.09, .22, .38, 16), lumiBodyMat);
+        peduncle.rotation.x = Math.PI * .5; peduncle.position.set(0, .01, .02); peduncle.userData.noOutline = true;
+        tailP.add(peduncle);
+        function lumiVolumetricFin(len, wid, thick, mat){
+          var g = new THREE.SphereGeometry(1, 18, 12);
+          var p = g.attributes.position;
+          for(var vi = 0; vi < p.count; vi++){
+            var x = p.getX(vi), y = p.getY(vi), z = p.getZ(vi);
+            var u = (z + 1) * .5; // 0 at base -> 1 at scalloped trailing tip
+            var flare = .34 + Math.sin(Math.pow(u, .68) * Math.PI * .86) * .74;
+            var scallop = 1 + .08 * Math.sin(y * Math.PI * 3.5) * u * u;
+            var taper = (1 - u * .68) * thick;
+            var curve = Math.sin(u * Math.PI) * .12 * wid;
+            p.setXYZ(vi, x * taper + curve * .35, y * wid * flare * scallop, -u * len);
+          }
+          g.computeVertexNormals();
+          var m = new THREE.Mesh(g, mat); m.userData.noOutline = true; return m;
+        }
         [1, -1].forEach(function(sd){
-          var lobe = new THREE.Mesh(tailLobeGeo, sd > 0 ? finMatA : finMatB);
-          lobe.position.set(0, sd * .04, -.02);
-          lobe.rotation.y = Math.PI * .5;
-          lobe.rotation.x = sd * .44;
-          if(sd < 0) lobe.scale.y = -1;
-          lobe.userData.noOutline = true;
+          var lobe = lumiVolumetricFin(.86, .34, .062, sd > 0 ? finMatA : finMatB);
+          lobe.position.set(0, sd * .06, -.10);
+          lobe.rotation.x = sd * .36;
           tailP.add(lobe);
-          var tipGlow = new THREE.Mesh(new THREE.SphereGeometry(.10, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff3ba', transparent: true, opacity: .85 }));
-          tipGlow.position.set(0, sd * .38, -.68); tipGlow.scale.set(.22, .72, 1.28); tipGlow.userData.noOutline = true; tailP.add(tipGlow);
         });
         parts.tail = tailP; parts.flippers = [];
 
-        // 7. Gracefully swept-back opalescent pectoral ribbon-fins hugging her flanks naturally (NOT stiff 90° sticks!)
-        var pecFinGeo = lumiFinGeo(.48, .26, .16);
-        pecFinGeo.rotateX(Math.PI * .5);
+        // 7. Plush Sculpted 3D Teardrop Pectoral Flippers (Shelly-level sculpted paddle silhouette!)
+        function lumiPecFlipper(side){
+          var g = new THREE.SphereGeometry(1, 18, 12);
+          var p = g.attributes.position;
+          for(var vi = 0; vi < p.count; vi++){
+            var x = p.getX(vi), y = p.getY(vi), z = p.getZ(vi);
+            var u = (x * side + 1) * .5; // 0 at shoulder -> 1 at rounded flipper tip
+            var w = .22 + Math.sin(Math.pow(u, .62) * Math.PI * .88) * .26;
+            var h = (.085 - u * .048);
+            var sweep = -u * u * .24;
+            var arch = Math.sin(u * Math.PI) * .06;
+            p.setXYZ(vi, side * u * .64, y * h + arch, z * w + sweep);
+          }
+          g.computeVertexNormals();
+          var m = new THREE.Mesh(g, finMatA); m.userData.noOutline = true; return m;
+        }
         [1, -1].forEach(function(s){
-          var fp = new THREE.Group(); fp.position.set(s * .50, .82, .06); body.add(fp);
-          var fin = new THREE.Mesh(pecFinGeo, finMatA);
-          fin.scale.x = s; fin.rotation.y = -s * .72; fin.rotation.z = -s * .28; fin.userData.noOutline = true;
+          var fp = new THREE.Group(); fp.position.set(s * .44, .82, .12); body.add(fp);
+          var fin = lumiPecFlipper(s);
+          fin.rotation.y = -s * .28; fin.rotation.z = -s * .16;
           fp.add(fin);
-          var fTip = new THREE.Mesh(new THREE.SphereGeometry(.075, 8, 6), new THREE.MeshBasicMaterial({ color: '#e8d8ff', transparent: true, opacity: .78 }));
-          fTip.position.set(s * .30, -.10, -.26); fTip.scale.set(.95, .24, .70); fTip.userData.noOutline = true; fp.add(fTip);
           fp.userData.side = s; parts.flippers.push(fp);
         });
 
-        // 8. Jewel-like miniature Golden Star-Lantern Lure curving gracefully over her brow (crisp & warm, never washing out her face!)
+        // 8. Refined Miniature Brass & Sea-Glass Star-Lantern Lure (delicate sculpted filigree & pearl star — zero harsh white disc!)
         var lureGrp = new THREE.Group(); body.add(lureGrp);
+        var goldMat = plushMat('#e2b85e', { emissive: '#6e5016', emissiveIntensity: .22, roughness: .28, metalness: .45 });
         var stalk = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, 1.38, .12), new THREE.Vector3(0, 1.88, .24),
-          new THREE.Vector3(0, 1.94, .58), new THREE.Vector3(0, 1.72, .80)
-        ]), 20, .026, 8), plushMat('#d8b264', { emissive: '#6e5218', emissiveIntensity: .25, roughness: .35, metalness: .35 }));
+          new THREE.Vector3(0, 1.38, .12), new THREE.Vector3(0, 1.84, .24),
+          new THREE.Vector3(0, 1.90, .56), new THREE.Vector3(0, 1.70, .78)
+        ]), 22, .022, 8), goldMat);
         stalk.userData.noOutline = true; lureGrp.add(stalk);
-        // Sculpted miniature burnished-gold filigree lantern bell-cap
-        var capBell = new THREE.Mesh(new THREE.ConeGeometry(.10, .09, 10), plushMat('#e8bc58', { emissive: '#7a5210', emissiveIntensity: .3, roughness: .3, metalness: .4 }));
-        capBell.position.set(0, 1.73, .81); capBell.userData.noOutline = true; lureGrp.add(capBell);
-        // Crisp dainty crystal teardrop glass globe (r = 0.135 — jewel-like, never blocking her face!)
+        var stalkCollar = new THREE.Mesh(new THREE.TorusGeometry(.055, .016, 8, 16), goldMat);
+        stalkCollar.rotation.x = Math.PI * .5; stalkCollar.position.set(0, 1.39, .12); stalkCollar.userData.noOutline = true; lureGrp.add(stalkCollar);
+        var capBell = new THREE.Mesh(new THREE.ConeGeometry(.095, .085, 12), goldMat);
+        capBell.position.set(0, 1.71, .78); capBell.userData.noOutline = true; lureGrp.add(capBell);
+        var lanternRing = new THREE.Mesh(new THREE.TorusGeometry(.115, .012, 8, 18), goldMat);
+        lanternRing.position.set(0, 1.59, .78); lanternRing.userData.noOutline = true; lureGrp.add(lanternRing);
         var lanternDome = new THREE.Mesh(
-          new THREE.SphereGeometry(.135, 16, 12),
-          new THREE.MeshBasicMaterial({ color: '#fff0be', transparent: true, opacity: .34, depthWrite: false, blending: THREE.AdditiveBlending })
+          new THREE.SphereGeometry(.115, 16, 12),
+          new THREE.MeshBasicMaterial({ color: '#fff2c4', transparent: true, opacity: .28, depthWrite: false, blending: THREE.AdditiveBlending })
         );
-        lanternDome.position.set(0, 1.61, .82); lanternDome.userData.noOutline = true; lureGrp.add(lanternDome);
-        var bulb = new THREE.Group(); bulb.position.set(0, 1.61, .82);
-        var starA = new THREE.Mesh(new THREE.OctahedronGeometry(.095, 0), new THREE.MeshBasicMaterial({ color: '#fff8c4' }));
-        var starB = new THREE.Mesh(new THREE.OctahedronGeometry(.095, 0), new THREE.MeshBasicMaterial({ color: '#ffd562' }));
-        starB.rotation.set(Math.PI * .25, Math.PI * .25, Math.PI * .25);
-        starA.userData.noOutline = starB.userData.noOutline = true;
-        bulb.add(starA, starB); lureGrp.add(bulb);
+        lanternDome.position.set(0, 1.59, .78); lanternDome.userData.noOutline = true; lureGrp.add(lanternDome);
+        var bulb = new THREE.Group(); bulb.position.set(0, 1.59, .78);
+        var starCore = new THREE.Mesh(new THREE.SphereGeometry(.072, 14, 10), new THREE.MeshBasicMaterial({ color: '#fff8d4' }));
+        starCore.userData.noOutline = true; bulb.add(starCore); lureGrp.add(bulb);
         var bulbHalo = new THREE.Sprite(new THREE.SpriteMaterial({
           map: R3haloTex || (R3haloTex = reef3dBlobTex(true)),
-          color: '#ffe89c', transparent: true, opacity: .82, depthWrite: false, blending: THREE.AdditiveBlending
+          color: '#ffe494', transparent: true, opacity: .58, depthWrite: false, blending: THREE.AdditiveBlending
         }));
-        bulbHalo.position.copy(bulb.position); bulbHalo.scale.setScalar(1.15); bulbHalo.userData.noOutline = true; lureGrp.add(bulbHalo);
-        // Cozy warm fairy-lantern PointLight offset gently forward/above so it lights the world softly without blowing out Lumi's face!
-        var glow = new THREE.PointLight('#ffe4a0', .88, 10, 1.8); glow.position.set(0, 1.86, 1.05); lureGrp.add(glow);
+        bulbHalo.position.copy(bulb.position); bulbHalo.scale.setScalar(.78); bulbHalo.userData.noOutline = true; lureGrp.add(bulbHalo);
+        var glow = new THREE.PointLight('#ffe4a0', .84, 10, 1.8); glow.position.set(0, 1.82, 1.02); lureGrp.add(glow);
         parts.lure = lureGrp; parts.bulb = bulb; parts.glow = glow; parts.bulbHalo = bulbHalo;
       }
       g.userData.body = body; g.userData.parts = parts; return g;
@@ -31168,7 +31413,7 @@ var ReefCraftedWorld = (function(){
       if(peak>1) c.multiplyScalar((1+(peak-1)*.12)/peak);
       c.r *= alb.r; c.g *= alb.g; c.b *= alb.b;
       if(old){ c.r *= old.getX(i); c.g *= old.getY(i); c.b *= old.getZ(i); }
-      if(em){ c.r += em.r; c.g += em.g; c.b += em.b; }
+      if(em){ var ei = mat.emissiveIntensity != null ? mat.emissiveIntensity : 1; c.r += em.r * ei; c.g += em.g * ei; c.b += em.b * ei; }
       out[i * 3] = c.r; out[i * 3 + 1] = c.g; out[i * 3 + 2] = c.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(out, 3));
@@ -31194,7 +31439,7 @@ var ReefCraftedWorld = (function(){
   // Bake a group into world space and merge it into a few big meshes, cut into sections along the path so the
   // sections off screen are skipped entirely.
   var REEF3D_CHUNK = 16;
-  function reef3dMerge(root, rig, cache){
+  function reef3dMerge(root, rig, cache, chunkSize){
     var THREE = window.THREE, U = THREE.BufferGeometryUtils, buckets = {}, out = new THREE.Group(), ctr = new THREE.Vector3();
     if(!U){ out.add(root); return out; }
     root.updateMatrixWorld(true);
@@ -31206,12 +31451,16 @@ var ReefCraftedWorld = (function(){
         g.applyMatrix4(m.matrixWorld);
         if(!g.attributes.normal) g.computeVertexNormals();
         reef3dBakeGeo(g, pc.mat, rig);
-        var surfaced = typeof reef3dSurfaceGeometry === 'function' && reef3dSurfaceGeometry(g, m, pc.mat);
+        var ground = !!(m.userData && m.userData.reefGround);
+        var surfaced = (ground || typeof R3 === 'undefined' || R3.q < 2) && typeof reef3dSurfaceGeometry === 'function' && reef3dSurfaceGeometry(g, m, pc.mat);
         Object.keys(g.attributes).forEach(function(n){ if(n !== 'position' && n !== 'color' && !(n === 'uv' && (pc.mat.map || surfaced)) && !(n === 'reefSurface' && surfaced)) g.deleteAttribute(n); });
         g.morphAttributes = {}; g.groups = [];
         g.computeBoundingBox(); g.boundingBox.getCenter(ctr);
-        var ground = !!(m.userData && m.userData.reefGround);
-        var mat = surfaced ? reef3dSurfaceMaterial(cache, pc.mat) : reef3dBakedMat(cache, pc.mat), key = (ground ? 'g:' : '') + mat.uuid + '@' + Math.floor(ctr.z / REEF3D_CHUNK) + ',' + Math.floor(ctr.x / REEF3D_CHUNK);
+        var nearChunk = (typeof R3 !== 'undefined' && R3.q >= 2) ? 20 : 16;
+        var farChunk = (typeof R3 !== 'undefined' && R3.q >= 2) ? 1200 : 44;
+        var cSz = chunkSize || (Math.hypot(ctr.x, ctr.z) > 28 ? farChunk : nearChunk);
+        var cellKey = cSz >= 1000 ? '0,0' : (Math.floor(ctr.z / cSz) + ',' + Math.floor(ctr.x / cSz));
+        var mat = surfaced ? reef3dSurfaceMaterial(cache, pc.mat) : reef3dBakedMat(cache, pc.mat), key = (ground ? 'g:' : '') + mat.uuid + '@' + cellKey;
         var bucket = buckets[key] || (buckets[key] = { mat: mat, geos: [], ground: ground });
         bucket.geos.push(g);
       });
@@ -31853,13 +32102,15 @@ var ReefCraftedWorld = (function(){
       interiorPointLight.position.set(0, 12.5, 0);
       scene.add(interiorPointLight);
     } else if(ridFog === 'captain' && night){
-      interiorPointLight = new THREE.PointLight('#ffb858', 1.22, 48, 1.25);
+      interiorPointLight = new THREE.PointLight('#ffb858', R3Q_TOUCH ? 1.45 : 1.22, 48, 1.25);
       interiorPointLight.position.set(0, 3.5, 0);
       scene.add(interiorPointLight);
-      var capWarm2 = new THREE.PointLight('#ffc870', .95, 36, 1.30);
-      capWarm2.position.set(-9, 3.4, 3);
-      scene.add(capWarm2);
-    } else if(ridFog === 'caves'){
+      if(!R3Q_TOUCH){
+        var capWarm2 = new THREE.PointLight('#ffc870', .95, 36, 1.30);
+        capWarm2.position.set(-9, 3.4, 3);
+        scene.add(capWarm2);
+      }
+    } else if(ridFog === 'caves' && !R3Q_TOUCH){
       interiorPointLight = new THREE.PointLight(night ? '#56f2ff' : '#7ad6ff', night ? 1.15 : .85, 44, 1.5);
       interiorPointLight.position.set(0, 7.5, 0);
       scene.add(interiorPointLight);
@@ -32142,16 +32393,19 @@ var ReefCraftedWorld = (function(){
             emissive: new THREE.Color(night ? '#2c4c58' : '#5a4a2c'), emissiveIntensity: night ? 0.12 : 0.06
           })
         : new THREE.MeshBasicMaterial({ vertexColors: true });
-      addMergedLayer(tileRimGeos, rimMat, 'Board space metallic bezels', 0);
-
-      var innerMat = THREE.MeshPhongMaterial
-        ? new THREE.MeshPhongMaterial({
-            color: night ? '#dceaf2' : '#f4eee2', vertexColors: true, shininess: 102,
-            specular: new THREE.Color(night ? '#98c4d4' : '#b2a078'),
-            emissive: new THREE.Color(night ? '#dceaf2' : '#4a3e28'), emissiveIntensity: night ? 0.12 : 0.06
-          })
-        : new THREE.MeshBasicMaterial({ vertexColors: true });
-      addMergedLayer(tileInnerGeos, innerMat, 'Board space inner ring accents', 0);
+      if(R3.q >= 2 && tileInnerGeos.length){
+        addMergedLayer(tileRimGeos.concat(tileInnerGeos), rimMat, 'Board space metallic bezels', 0);
+      } else {
+        addMergedLayer(tileRimGeos, rimMat, 'Board space metallic bezels', 0);
+        var innerMat = THREE.MeshPhongMaterial
+          ? new THREE.MeshPhongMaterial({
+              color: night ? '#dceaf2' : '#f4eee2', vertexColors: true, shininess: 102,
+              specular: new THREE.Color(night ? '#98c4d4' : '#b2a078'),
+              emissive: new THREE.Color(night ? '#dceaf2' : '#4a3e28'), emissiveIntensity: night ? 0.12 : 0.06
+            })
+          : new THREE.MeshBasicMaterial({ vertexColors: true });
+        addMergedLayer(tileInnerGeos, innerMat, 'Board space inner ring accents', 0);
+      }
 
       Object.keys(tileDiscBuckets).forEach(function(k){
         var b = tileDiscBuckets[k];
@@ -32300,18 +32554,21 @@ var ReefCraftedWorld = (function(){
     // Little fish swimming in loose schools around the board.
     function fishMesh(col){
       var f = new THREE.Group();
-      var b = mesh(new THREE.SphereGeometry(.2, 12, 8), M(col)); b.scale.set(.6, .8, 1.3); f.add(b);
+      var b = mesh(new THREE.SphereGeometry(.2, 10, 7), M(col)); b.scale.set(.6, .8, 1.3); f.add(b);
       var tl = mesh(new THREE.ConeGeometry(.14, .22, 4), M(col), 0, 0, -.32); tl.rotation.x = -Math.PI / 2; tl.scale.set(.3, 1, 1); f.add(tl);
-      f.add(mesh(new THREE.SphereGeometry(.045, 6, 6), M('#14232a'), .1, .05, .16));
+      f.add(mesh(new THREE.SphereGeometry(.045, 6, 5), M('#14232a'), .1, .05, .16));
+      reef3dBakeObject(f, rig, bake); reef3dCompact(f);
       return f;
     }
     var fishMixers = [], schools = [], schoolCols = night
       ? ['#4cf4ec', '#a282ff', '#ff78b4', '#58c4ff', '#ffd666', '#66f4b8', '#e688ff', '#54e8f8']
       : ['#ff6e42', '#ffd146', '#46c6f8', '#ff5488', '#ff9e44', '#5ef0d6', '#ffd670', '#84a8ff'];
-    for(var sI = 0; !region && sI < 8; sI++){
+    var mobFish = R3.q >= 2, maxSchools = mobFish ? 3 : 8, maxGlbSchools = mobFish ? 1 : 3;
+    for(var sI = 0; !region && sI < maxSchools; sI++){
       var sch = { fish: [], ph: r() * 6, rad: 4.0 + r() * 3.8, h: 1.55 + (sI % 3) * 0.95 + r() * 0.55, spd: (.18 + r() * .12) * (sI % 2 ? -1 : 1), off: (r() - .5) * 14, hx: null, hz: null };
-      for(var fI = 0; fI < (models.fish1 && sI < 3 ? 4 : 6); fI++){
-        var fm = (sI < 3) ? reef3dModel(models, ['fish1', 'fish2', 'fish1'][sI], .36, kit.grad, schoolCols[sI]) : null, mx = null;
+      var perSchool = (models.fish1 && sI < maxGlbSchools) ? (mobFish ? 3 : 4) : (mobFish ? 4 : 6);
+      for(var fI = 0; fI < perSchool; fI++){
+        var fm = (sI < maxGlbSchools) ? reef3dModel(models, ['fish1', 'fish2', 'fish1'][sI], .36, kit.grad, schoolCols[sI]) : null, mx = null;
         if(fm){ // a real swimming fish: its own copy of the swim animation, started at a random point
           var inner = new THREE.Group(); inner.add(fm); fm = inner;
           mx = new THREE.AnimationMixer(inner.children[0].userData.root); var clip = inner.children[0].userData.gltf.animations[0];
@@ -32342,8 +32599,10 @@ var ReefCraftedWorld = (function(){
     }
     // Coins in a ring around the Treasure Reef, gems here and there, and a star over the next deck.
     var tSpace = spaces.find(function(s){ return s.kind === 'treasure'; });
-    if(tSpace && models.coin) for(var ci = 0; ci < 6; ci++){ var cn = reef3dModel(models, 'coin', .55, kit.grad); var ca = ci / 6 * Math.PI * 2; cn.position.set(tSpace.x + Math.cos(ca) * 1.9, .9 + (tSpace.y || 0), tSpace.z + Math.sin(ca) * 1.9); cn.userData.y0 = .9 + (tSpace.y || 0); reef3dBakeObject(cn, rig, bake); reef3dCompact(cn); cn.name = 'Board space coin'; cn.traverse(function(c){ c.name = 'Board space coin'; }); scene.add(cn); spinners.push(cn); }
-    if(!region && models.gemPink) for(var gi = 0; gi < spaces.length; gi += 5){
+    var nCoins = R3.q >= 2 ? 3 : 6;
+    if(tSpace && models.coin) for(var ci = 0; ci < nCoins; ci++){ var cn = reef3dModel(models, 'coin', .55, kit.grad); var ca = ci / nCoins * Math.PI * 2; cn.position.set(tSpace.x + Math.cos(ca) * 1.9, .9 + (tSpace.y || 0), tSpace.z + Math.sin(ca) * 1.9); cn.userData.y0 = .9 + (tSpace.y || 0); reef3dBakeObject(cn, rig, bake); reef3dCompact(cn); cn.name = 'Board space coin'; cn.traverse(function(c){ c.name = 'Board space coin'; }); scene.add(cn); spinners.push(cn); }
+    var gemStep = R3.q >= 2 ? 10 : 5;
+    if(!region && models.gemPink) for(var gi = 0; gi < spaces.length; gi += gemStep){
       var gs = spaces[gi], gx = gs.x + (gi % 2 ? 2.6 : -2.6), gz = gs.z + 1;
       if(!spaces.every(function(ts){ return Math.hypot(ts.x - gx, ts.z - gz) >= 2.6; })) continue;
       var gm = reef3dModel(models, gi % 10 ? 'gemBlue' : 'gemPink', .5, kit.grad);
@@ -32447,7 +32706,8 @@ var ReefCraftedWorld = (function(){
     statics.children.forEach(function(c){ if(!c.userData.noFootprint) reef3dFootprint(c, blobList); });
     if(tilePedestalStatics.children.length){
       tilePedestalStatics.children.forEach(function(c){ if(!c.userData.noFootprint) reef3dFootprint(c, blobList); });
-      var pedMerged = reef3dMerge(tilePedestalStatics, rig, bake);
+      if(R3.q >= 2) tilePedestalStatics.traverse(function(o){ if(o.userData && o.userData.reefSurface) delete o.userData.reefSurface; });
+      var pedMerged = reef3dMerge(tilePedestalStatics, rig, bake, R3.q >= 2 ? 1200 : 160);
       pedMerged.name = 'Board space pedestals';
       pedMerged.userData.reefGround = true;
       pedMerged.userData.noFootprint = true;
@@ -32456,7 +32716,7 @@ var ReefCraftedWorld = (function(){
     deckObjs.forEach(function(o){ reef3dFootprint(o, blobList); if(o !== chestModel){ reef3dBakeObject(o, rig, bake); reef3dCompact(o); } });
     var blobs = reef3dBlobs(blobList, blobMat, groundY); if(blobs) scene.add(blobs);
     if(!crafted && !night && !region) reef3dCoveDetail(dress);
-    scene.add(reef3dMerge(statics, rig, bake));
+    scene.add(reef3dMerge(statics, rig, bake, (R3.q >= 2 && !region) ? 1200 : undefined));
     var guide = B.guide(); reef3dOutline(guide, night ? '#173d5c' : '#1f3a2c', night ? .035 : .05); scene.add(guide);
     var crabFit = reefCrabExtent(guide) * .60; reefCrabFit(crab, crabFit);   // compact companion fit inside tile bevel rims
     function moverBlob(r, mat){ var g = new THREE.PlaneGeometry(r * 2, r * 2); g.rotateX(-Math.PI / 2); var b = new THREE.Mesh(g, mat || blobMat); b.renderOrder = 2; scene.add(b); return b; }
@@ -32545,9 +32805,35 @@ var ReefCraftedWorld = (function(){
     lw.root.name = 'LivingWorldAnimations';
     view.scene.add(lw.root);
     view.livingWorld = lw;
+    var staticLw = new THREE.Group();
+    staticLw.name = 'LivingWorldStatic';
+    var lwLite = !!R3Q_TOUCH;
 
+    var lwMatCache = {};
     function mkMat(col, opts){
-      return new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: .48, metalness: .08 }, opts || {}));
+      if(!opts || (!opts.side && !opts.flatShading && !opts.transparent)){
+        if(!lwMatCache[col]) lwMatCache[col] = new THREE.MeshLambertMaterial({ color: col });
+        return lwMatCache[col];
+      }
+      return new THREE.MeshLambertMaterial(Object.assign({ color: col }, opts));
+    }
+    function bakeStaticGroup(grp, name){
+      if(!grp || !grp.children.length) return null;
+      if(lwLite) grp.traverse(function(o){ if(o.userData && o.userData.reefSurface) delete o.userData.reefSurface; });
+      var merged = (view.rig && view.bake) ? reef3dMerge(grp, view.rig, view.bake, 1200) : grp;
+      merged.name = name || grp.name;
+      merged.traverse(function(o){ o.raycast = function(){}; });
+      if(merged !== grp){
+        grp.traverse(function(o){ if(o.isMesh && o.geometry) o.geometry.dispose(); });
+      }
+      lw.root.add(merged);
+      return merged;
+    }
+    function bakeAnimatedCraft(g){
+      if(!view.rig || !view.bake) return g;
+      reef3dBakeObject(g, view.rig, view.bake);
+      reef3dCompact(g);
+      return g;
     }
     function addGull(rad, height, spd, ph){
       var g = new THREE.Group();
@@ -32593,13 +32879,14 @@ var ReefCraftedWorld = (function(){
         if(view.hitables) view.hitables.push(hit);
         lw.dockBoat = g;
       }
+      bakeAnimatedCraft(g);
       lw.root.add(g); lw.boats.push(g);
       return g;
     }
 
     function addPennantString(x0, y0, z0, x1, y1, z1, cols, phBase){
       var grp = new THREE.Group();
-      var nFlags = 7;
+      var nFlags = lwLite ? 5 : 7;
       for(var fi = 0; fi < nFlags; fi++){
         var u = (fi + .5) / nFlags;
         var sag = Math.sin(u * Math.PI) * .55;
@@ -32610,17 +32897,18 @@ var ReefCraftedWorld = (function(){
         tri.userData = { baseY: py - .22, ph: phBase + fi * .55 };
         tri.raycast = function(){};
         grp.add(tri);
-        lw.flags.push(tri);
+        if(!lwLite) lw.flags.push(tri);
       }
       var cordPts = [];
       for(var ci = 0; ci <= 8; ci++){
         var u2 = ci / 8;
         cordPts.push(new THREE.Vector3(x0 + (x1 - x0) * u2, y0 + (y1 - y0) * u2 - Math.sin(u2 * Math.PI) * .55, z0 + (z1 - z0) * u2));
       }
-      var cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cordPts), 12, .022, 5, false), mkMat('#4a3c32'));
+      var cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cordPts), 10, .022, 4, false), mkMat('#4a3c32'));
       cord.raycast = function(){};
-      grp.add(cord);
-      lw.root.add(grp);
+      staticLw.add(cord);
+      if(lwLite) staticLw.add(grp);
+      else lw.root.add(grp);
     }
 
     // 1. 3D Harbor Dock Departure Craft/Beacon beside spaces[0] on every board (tap to sail to other islands!)
@@ -32646,17 +32934,20 @@ var ReefCraftedWorld = (function(){
         if(view.hitables) view.hitables.push(bHit);
         bellPost.position.set(bxC, -.12, bzC);
         bellPost.rotation.y = Math.atan2(-uz, ux);
+        bakeAnimatedCraft(bellPost);
         lw.root.add(bellPost); lw.dockBoat = bellPost;
       } else if(rid === 'cove'){
         // Underwater Bubble-Pearl Ferry Skiff hovering cleanly in open cerulean water (clear of sandbars!)
         var bxS = s0.x + ux * 3.15 - uz * 1.45, bzS = s0.z + uz * 3.15 + ux * 1.45;
         var sub = new THREE.Group();
-        var pod = new THREE.Mesh(new THREE.SphereGeometry(.64, 18, 14), mkMat('#ff865c'));
+        var pod = new THREE.Mesh(new THREE.SphereGeometry(.64, 14, 10), mkMat('#ff865c'));
         pod.scale.set(1.12, .78, 1.50); sub.add(pod);
-        var dome = new THREE.Mesh(new THREE.SphereGeometry(.52, 16, 12, 0, Math.PI * 2, 0, Math.PI * .55),
-          new THREE.MeshPhongMaterial({ color: '#9efcf4', specular: '#ffffff', shininess: 200, transparent: true, opacity: .66 }));
+        var dome = new THREE.Mesh(new THREE.SphereGeometry(.52, 14, 10, 0, Math.PI * 2, 0, Math.PI * .55),
+          lwLite
+            ? new THREE.MeshBasicMaterial({ color: '#9efcf4', transparent: true, opacity: .62 })
+            : new THREE.MeshPhongMaterial({ color: '#9efcf4', specular: '#ffffff', shininess: 200, transparent: true, opacity: .66 }));
         dome.position.y = .30; sub.add(dome);
-        var brassRing = new THREE.Mesh(new THREE.TorusGeometry(.52, .06, 8, 20), mkMat('#ffd166', { metalness: .45 }));
+        var brassRing = new THREE.Mesh(new THREE.TorusGeometry(.52, .06, 8, 18), mkMat('#ffd166'));
         brassRing.rotation.x = Math.PI * .5; brassRing.position.y = .26; sub.add(brassRing);
         var subHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: '#8efcf4', transparent: true, opacity: night ? .76 : .46, depthWrite: false, blending: THREE.AdditiveBlending }));
         subHalo.scale.setScalar(2.4); subHalo.position.set(0, .55, .95); sub.add(subHalo);
@@ -32665,6 +32956,7 @@ var ReefCraftedWorld = (function(){
         if(view.hitables) view.hitables.push(subHit);
         sub.position.set(bxS, .56, bzS); sub.rotation.y = Math.atan2(-uz, ux);
         sub.userData = { y0: .56, rotY: sub.rotation.y, ph: 1.2 };
+        bakeAnimatedCraft(sub);
         lw.root.add(sub); lw.boats.push(sub); lw.dockBoat = sub;
       } else if(rid === 'town'){
         // Harbor Town: Float the Harbor Dock Ferry cleanly INWARD in the turquoise harbor canal (left of Shelly, NEVER on the café cobblestones!)
@@ -32674,9 +32966,9 @@ var ReefCraftedWorld = (function(){
         // Echo Caves: Glowing subterranean Crystal Gondola Skiff floating cleanly in open inner cavern pool (zero rock clipping!)
         var bxE = s0.x - ux * 4.4 + uz * 2.2, bzE = s0.z - uz * 4.4 - ux * 2.2;
         var skiff = new THREE.Group();
-        var sHull = new THREE.Mesh(new THREE.SphereGeometry(.66, 14, 10, 0, Math.PI * 2, Math.PI * .45, Math.PI * .55), mkMat('#2d4e78'));
+        var sHull = new THREE.Mesh(new THREE.SphereGeometry(.66, 12, 8, 0, Math.PI * 2, Math.PI * .45, Math.PI * .55), mkMat('#2d4e78'));
         sHull.scale.set(.85, .58, 1.75); sHull.position.y = .32; skiff.add(sHull);
-        var sRim = new THREE.Mesh(new THREE.TorusGeometry(.54, .05, 8, 20), new THREE.MeshBasicMaterial({ color: '#64f4ff' }));
+        var sRim = new THREE.Mesh(new THREE.TorusGeometry(.54, .05, 8, 18), new THREE.MeshBasicMaterial({ color: '#64f4ff' }));
         sRim.rotation.x = Math.PI * .5; sRim.scale.set(1.0, 1.95, 1); sRim.position.y = .34; skiff.add(sRim);
         var prow = new THREE.Mesh(new THREE.OctahedronGeometry(.26, 0), new THREE.MeshBasicMaterial({ color: '#a890ff' }));
         prow.position.set(0, .68, 1.05); skiff.add(prow);
@@ -32687,6 +32979,7 @@ var ReefCraftedWorld = (function(){
         if(view.hitables) view.hitables.push(eHit);
         skiff.position.set(bxE, -.52, bzE); skiff.rotation.y = Math.atan2(uz, -ux);
         skiff.userData = { y0: -.52, rotY: skiff.rotation.y, ph: 2.0 };
+        bakeAnimatedCraft(skiff);
         lw.root.add(skiff); lw.boats.push(skiff); lw.dockBoat = skiff;
       } else {
         var distOut = rid === 'patterns' ? 6.6 : (rid === 'beach' ? 6.0 : 4.8);
@@ -32755,32 +33048,46 @@ var ReefCraftedWorld = (function(){
         corkTex = new THREE.CanvasTexture(cc2); corkTex.wrapS = THREE.RepeatWrapping; corkTex.wrapT = THREE.RepeatWrapping;
         corkTex.repeat.set(2, 2);
       } catch(e){}
-      var glassMat = new THREE.MeshPhongMaterial({
-        color: night ? '#3ab8c8' : '#7ef4ea',
-        map: blownGlassTex,
-        emissive: night ? '#14586a' : '#248c8e',
-        emissiveIntensity: night ? .30 : .18,
-        specular: '#ffffff', shininess: 280,
-        transparent: true, opacity: night ? .30 : .26,
-        side: THREE.DoubleSide, depthWrite: false
-      });
-      var ribMat = new THREE.MeshPhongMaterial({
-        color: night ? '#8cf8fc' : '#ccfff9',
-        emissive: night ? '#1e6e7c' : '#329e9a',
-        emissiveIntensity: .26,
-        specular: '#ffffff', shininess: 280,
-        transparent: true, opacity: night ? .56 : .52,
-        depthWrite: false
-      });
+      var bSeg = lwLite ? 24 : 40;
+      var glassMat = lwLite
+        ? new THREE.MeshBasicMaterial({
+            color: night ? '#48c8d8' : '#94faf0',
+            map: blownGlassTex,
+            transparent: true, opacity: night ? .28 : .24,
+            side: THREE.DoubleSide, depthWrite: false
+          })
+        : new THREE.MeshPhongMaterial({
+            color: night ? '#3ab8c8' : '#7ef4ea',
+            map: blownGlassTex,
+            emissive: night ? '#14586a' : '#248c8e',
+            emissiveIntensity: night ? .30 : .18,
+            specular: '#ffffff', shininess: 280,
+            transparent: true, opacity: night ? .30 : .26,
+            side: THREE.DoubleSide, depthWrite: false
+          });
+      var ribMat = lwLite
+        ? new THREE.MeshBasicMaterial({
+            color: night ? '#8cf8fc' : '#ccfff9',
+            transparent: true, opacity: night ? .52 : .48,
+            depthWrite: false
+          })
+        : new THREE.MeshPhongMaterial({
+            color: night ? '#8cf8fc' : '#ccfff9',
+            emissive: night ? '#1e6e7c' : '#329e9a',
+            emissiveIntensity: .26,
+            specular: '#ffffff', shininess: 280,
+            transparent: true, opacity: night ? .56 : .52,
+            depthWrite: false
+          });
       // Main curved horizontal hand-blown sea-glass barrel arching gracefully over the entire beach cove!
-      var barrel = new THREE.Mesh(new THREE.CylinderGeometry(bRad, bRad, bLen, 40, 4, true, -Math.PI * .16, Math.PI * 1.32), glassMat);
+      var barrel = new THREE.Mesh(new THREE.CylinderGeometry(bRad, bRad, bLen, bSeg, lwLite ? 2 : 4, true, -Math.PI * .16, Math.PI * 1.32), glassMat);
       barrel.rotation.z = Math.PI * .5;
       barrel.position.y = 1.6;
       barrel.renderOrder = 6;
       bGrp.add(barrel);
       // Thick emerald sea-glass meniscus base edges curving visibly out of the waterline on both sides!
       [-1, 1].forEach(function(sideM){
-        var baseMen = new THREE.Mesh(new THREE.CylinderGeometry(.68, .85, bLen * .96, 12), ribMat);
+        var baseMen = new THREE.Mesh(new THREE.CylinderGeometry(.68, .85, bLen * .96, lwLite ? 8 : 12), ribMat);
         baseMen.rotation.z = Math.PI * .5;
         baseMen.position.set(0, .25, sideM * (bRad - .3));
         baseMen.renderOrder = 7;
@@ -32788,7 +33095,7 @@ var ReefCraftedWorld = (function(){
       });
       // Luminous curved sea-glass arch hoops catching the sky highlight overhead
       for(var ri = -2; ri <= 2; ri++){
-        var hoop = new THREE.Mesh(new THREE.TorusGeometry(bRad - .14, ri === 2 ? .58 : .32, 8, 40, Math.PI * 1.24), ribMat);
+        var hoop = new THREE.Mesh(new THREE.TorusGeometry(bRad - .14, ri === 2 ? .58 : .32, lwLite ? 6 : 8, bSeg, Math.PI * 1.24), ribMat);
         hoop.rotation.y = Math.PI * .5;
         hoop.rotation.z = -Math.PI * .12;
         hoop.position.set(ri * (bLen * .20), 1.6, 0);
@@ -32809,63 +33116,72 @@ var ReefCraftedWorld = (function(){
       });
       // Sculpted iconic sea-glass bottle shoulder, sleek cylindrical neck, double-rolled emerald lip, braided hemp rope + wax-sealed parchment tag & warm sunlit honey-gold cork stopper!
       var neckX = bLen * .5, neckY = 8.4, neckR = bRad * .135;
-      var shoulder = new THREE.Mesh(new THREE.CylinderGeometry(neckR, bRad, 13.5, 36, 2, true), glassMat);
+      var shoulder = new THREE.Mesh(new THREE.CylinderGeometry(neckR, bRad, 13.5, lwLite ? 22 : 36, 1, true), glassMat);
       shoulder.rotation.z = -Math.PI * .5;
       shoulder.position.set(neckX + 6.4, neckY * .62, 0);
       shoulder.renderOrder = 6;
       bGrp.add(shoulder);
-      var neck = new THREE.Mesh(new THREE.CylinderGeometry(neckR * .97, neckR, 8.8, 30, 2, true), glassMat);
+      var neck = new THREE.Mesh(new THREE.CylinderGeometry(neckR * .97, neckR, 8.8, lwLite ? 20 : 30, 1, true), glassMat);
       neck.rotation.z = -Math.PI * .5;
       neck.position.set(neckX + 16.8, neckY, 0);
       neck.renderOrder = 6;
       bGrp.add(neck);
       // Double-rolled gleaming emerald-aqua bottle mouth collar lip (unmistakable glass bottle rim!)
-      var lip = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.12, .52, 12, 32), ribMat);
+      var lip = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.12, .52, lwLite ? 8 : 12, lwLite ? 20 : 32), ribMat);
       lip.rotation.y = Math.PI * .5;
       lip.position.set(neckX + 21.0, neckY, 0);
       lip.renderOrder = 8;
       bGrp.add(lip);
-      var lip2 = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.04, .32, 10, 28), ribMat);
+      var lip2 = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.04, .32, lwLite ? 8 : 10, lwLite ? 18 : 28), ribMat);
       lip2.rotation.y = Math.PI * .5;
       lip2.position.set(neckX + 19.8, neckY, 0);
       lip2.renderOrder = 8;
       bGrp.add(lip2);
       // Braided golden nautical hemp rope coiled snugly around the bottleneck + cute hanging parchment bottle tag!
+      var bOpaque = new THREE.Group();
       for(var rk = 0; rk < 4; rk++){
-        var ropeRing = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.06, .28, 8, 28), new THREE.MeshBasicMaterial({ color: rk % 2 ? '#efd090' : '#dcb46c' }));
+        var ropeRing = new THREE.Mesh(new THREE.TorusGeometry(neckR * 1.06, .28, 6, lwLite ? 18 : 28), new THREE.MeshBasicMaterial({ color: rk % 2 ? '#efd090' : '#dcb46c' }));
         ropeRing.rotation.y = Math.PI * .5;
         ropeRing.position.set(neckX + 15.6 + rk * .56, neckY, 0);
-        bGrp.add(ropeRing);
+        bOpaque.add(ropeRing);
       }
       var tagParch = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.1, .12), new THREE.MeshBasicMaterial({ color: '#fff5d8' }));
       tagParch.position.set(neckX + 16.6, neckY - neckR - 1.5, 1.1);
       tagParch.rotation.set(.15, -.35, .18);
-      bGrp.add(tagParch);
-      var waxSeal = new THREE.Mesh(new THREE.CylinderGeometry(.30, .30, .16, 12), new THREE.MeshBasicMaterial({ color: '#e2524a' }));
+      bOpaque.add(tagParch);
+      var waxSeal = new THREE.Mesh(new THREE.CylinderGeometry(.30, .30, .16, 10), new THREE.MeshBasicMaterial({ color: '#e2524a' }));
       waxSeal.rotation.x = Math.PI * .5;
       waxSeal.position.set(neckX + 16.6, neckY - neckR - 1.1, 1.18);
-      bGrp.add(waxSeal);
+      bOpaque.add(waxSeal);
+      bOpaque.position.copy(bGrp.position); bOpaque.rotation.y = 0.52;
+      staticLw.add(bOpaque);
       // Warm sunlit golden-honey tapered natural cork stopper protruding cleanly from the glass bottle mouth!
       var corkMat = new THREE.MeshBasicMaterial({
         color: night ? '#b8844c' : '#f4c88c', map: corkTex
       });
-      var cork = new THREE.Mesh(new THREE.CylinderGeometry(neckR * 1.16, neckR * .86, 6.8, 28), corkMat);
+      var cork = new THREE.Mesh(new THREE.CylinderGeometry(neckR * 1.16, neckR * .86, 6.8, lwLite ? 18 : 28), corkMat);
       cork.rotation.z = -Math.PI * .5;
       cork.position.set(neckX + 23.0, neckY, 0);
       bGrp.add(cork);
       // Chamfered warm-gold cork crown cap protruding past the rolled glass lip so the cork pops cleanly against the sky!
-      var corkCap = new THREE.Mesh(new THREE.SphereGeometry(neckR * 1.15, 22, 12, 0, Math.PI * 2, 0, Math.PI * .5), corkMat);
+      var corkCap = new THREE.Mesh(new THREE.SphereGeometry(neckR * 1.15, lwLite ? 14 : 22, lwLite ? 8 : 12, 0, Math.PI * 2, 0, Math.PI * .5), corkMat);
       corkCap.rotation.z = -Math.PI * .5;
       corkCap.scale.set(1, .36, 1);
       corkCap.position.set(neckX + 26.2, neckY, 0);
       bGrp.add(corkCap);
       // Thick rounded glass punt base at the opposite end
-      var baseDome = new THREE.Mesh(new THREE.SphereGeometry(bRad, 28, 14, 0, Math.PI * 2, 0, Math.PI * .45), glassMat);
+      var baseDome = new THREE.Mesh(new THREE.SphereGeometry(bRad, lwLite ? 18 : 28, lwLite ? 10 : 14, 0, Math.PI * 2, 0, Math.PI * .45), glassMat);
       baseDome.rotation.z = Math.PI * .5;
       baseDome.scale.set(1, .35, 1);
       baseDome.position.set(-neckX, 1.6, 0);
       bGrp.add(baseDome);
       // Frame cleanly in upper-right open sky at 3/4 diagonal so shoulder, glass lip, rope tag & bright honey cork read unmistakably!
+      if(lwLite && view.rig && view.bake){
+        var bPos0 = bGrp.position.clone(); bGrp.position.set(0, 0, 0);
+        bGrp = reef3dMerge(bGrp, view.rig, view.bake, 1200);
+        bGrp.name = 'GiantFloatingBottle';
+        bGrp.position.copy(bPos0);
+      }
       bGrp.rotation.y = 0.52;
       bGrp.userData.glassTex = blownGlassTex;
       bGrp.traverse(function(o){ o.raycast = function(){}; });
@@ -32897,24 +33213,24 @@ var ReefCraftedWorld = (function(){
         }
         [-1.38, 1.38].forEach(function(rxB){
           [-1.35, 1.35].forEach(function(rzB){
-            var bp = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, .78, 8), mkMat('#764d2c'));
+            var bp = new THREE.Mesh(new THREE.CylinderGeometry(.09, .11, .78, 6), mkMat('#764d2c'));
             bp.position.set(rxB, .35, rzB); brGrp.add(bp);
           });
-          var ropeB = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 2.75, 6), mkMat('#e2c48c'));
+          var ropeB = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 2.75, 5), mkMat('#e2c48c'));
           ropeB.rotation.x = Math.PI * .5; ropeB.position.set(rxB, .62, 0); brGrp.add(ropeB);
         });
-        brGrp.traverse(function(o){ o.raycast = function(){}; });
-        lw.root.add(brGrp);
+        staticLw.add(brGrp);
       });
 
       // Animated foamy turquoise surf waves washing onto & receding from the sandy beach map!
-      for(var wi = 0; wi < 4; wi++){
-        var wAng = wi * Math.PI * .5 + .35;
+      var nWaves = lwLite ? 2 : 4;
+      for(var wi = 0; wi < nWaves; wi++){
+        var wAng = wi * (Math.PI * 2 / nWaves) + .35;
         var wMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(24, 5.2, 10, 2),
+          new THREE.PlaneGeometry(24, 5.2, lwLite ? 6 : 10, 1),
           new THREE.MeshBasicMaterial({
             color: wi % 2 ? (night ? '#4ce4f0' : '#a8fff6') : (night ? '#2898b8' : '#56dce0'),
-            transparent: true, opacity: night ? .34 : .46, depthWrite: false, side: THREE.DoubleSide
+            transparent: true, opacity: night ? .34 : .46, depthWrite: false, side: THREE.FrontSide
           })
         );
         wMesh.rotation.x = -Math.PI * .5;
@@ -32981,7 +33297,7 @@ var ReefCraftedWorld = (function(){
         }
 
         // Animated diagonal storm rain streaks falling outside the arched rotunda windows!
-        var rainCount = 340;
+        var rainCount = lwLite ? 180 : 340;
         var rainGeo = new THREE.BoxGeometry(.065, 2.25, .065);
         var rainMat = new THREE.MeshBasicMaterial({ color: '#b4dcfa', transparent: true, opacity: .60, depthWrite: false });
         var rainIM = new THREE.InstancedMesh(rainGeo, rainMat, rainCount);
@@ -33132,7 +33448,9 @@ var ReefCraftedWorld = (function(){
           new THREE.PlaneGeometry(11.5, 2.8),
           new THREE.MeshBasicMaterial({ color: idxC % 2 ? '#582e9e' : '#187c9a', transparent: true, opacity: .82, depthWrite: false })
         );
-        chasm.rotation.x = -Math.PI * .5; chasm.position.y = .006; chasm.renderOrder = 2; pGrp.add(chasm);
+        chasm.rotation.x = -Math.PI * .5; chasm.rotation.z = -angC;
+        chasm.position.set(mxC, -.294, mzC); chasm.renderOrder = 2; chasm.raycast = function(){};
+        lw.root.add(chasm);
         // Sculpted stone bridge slab with glowing cyan crystal rail curbs crossing over the chasm
         var slab = new THREE.Mesh(new THREE.BoxGeometry(3.2, .12, 3.6), mkMat('#384e6e'));
         slab.position.y = .04; pGrp.add(slab);
@@ -33156,11 +33474,11 @@ var ReefCraftedWorld = (function(){
           spM.position.set(Math.cos(caC) * 4.55, .45 + Math.sin(caC) * 4.55, 0);
           spM.rotation.z = caC - Math.PI * .5; pGrp.add(spM);
         }
-        pGrp.traverse(function(o){ o.raycast = function(){}; });
-        lw.root.add(pGrp);
+        staticLw.add(pGrp);
       });
-      for(var ec = 0; ec < 14; ec++){
-        var eca = ec * (Math.PI * 2 / 14);
+      var ecCount = lwLite ? 8 : 14;
+      for(var ec = 0; ec < ecCount; ec++){
+        var eca = ec * (Math.PI * 2 / ecCount);
         var eHalo = new THREE.Sprite(new THREE.SpriteMaterial({
           map: haloTex, color: ec % 2 ? '#4cf2ff' : '#b882ff', transparent: true, opacity: night ? .68 : .52, depthWrite: false, blending: THREE.AdditiveBlending
         }));
@@ -33173,7 +33491,7 @@ var ReefCraftedWorld = (function(){
 
     // 8. HARBOR TOWN: Bobbing harbor boats + warm flickering night village lanterns!
     if(rid === 'town'){
-      for(var tb = 0; tb < 3; tb++){
+      for(var tb = 0; tb < (lwLite ? 1 : 3); tb++){
         var tba = tb * 2.1 + .8;
         addBoat(cx + Math.cos(tba) * (rx + 6.5), -.55, cz + Math.sin(tba) * (rz + 6.5), tba + 1.2, tb % 2 ? '#e66c58' : '#3a9cc4', '#fff5dc', false);
       }
@@ -33415,9 +33733,11 @@ var ReefCraftedWorld = (function(){
         miniGlow.position.set(capX, 15.5, capZ); outGrp.add(miniGlow);
       }
 
-      outGrp.traverse(function(o){ o.raycast = function(){}; });
-      lw.root.add(outGrp);
+      // Merge all RegionOutskirts into 1 single vertex-baked unlit draw call (slashing 34–206 draw calls per region!)
+      bakeStaticGroup(outGrp, 'RegionOutskirts-' + rid);
     }
+    // Merge all static LivingWorld structures (driftwood bridges, cave arches, pennant cords, bottle rope/tag) into 1 draw call!
+    bakeStaticGroup(staticLw, 'LivingWorldStatic-' + rid);
   }
 
   function reef3dTickLivingWorld(view, t, dt){
@@ -34564,8 +34884,9 @@ var ReefCraftedWorld = (function(){
     }
     if(view.shadowCatcher){
       var inInt = !!(view.encounter && view.encounter.interior);
-      view.shadowCatcher.visible = !inInt;
-      if(!inInt){
+      var shOn = !!(view.renderer && view.renderer.shadowMap && view.renderer.shadowMap.enabled);
+      view.shadowCatcher.visible = !inInt && shOn;
+      if(!inInt && shOn){
         var baseShY = view.region
           ? (view.region.id === 'captain' ? -.29
             : view.region.id === 'lagoon' ? -.175
@@ -34627,11 +34948,15 @@ var ReefCraftedWorld = (function(){
       if(!view.moving && !view.guide.userData.shelly){
         var sxz = 1 / Math.sqrt(q.sy);
         body.position.y = Math.sin(t * 2.2) * .08 + q.y; body.rotation.z = Math.sin(t * 1.3) * .04 + q.rz;
-        var ry = q.ry;
-        if(q.face){ var gp = view.guide.position, toCam = Math.atan2(view.cam.position.x - gp.x, view.cam.position.z - gp.z) - view.guide.rotation.y;
-          toCam = Math.atan2(Math.sin(toCam), Math.cos(toCam)); ry += toCam * q.face; }   // the shortest way round
-        if(!view.guide.userData.parts.neck) ry += q.headY * .6;   // Lumi has no neck: she turns her whole body to look
-        body.rotation.x = q.rx; body.rotation.y = ry; body.scale.set(sxz, q.sy, sxz);
+        var inIntL = !!(view.encounter && view.encounter.interior);
+        var faceK = (em && (em.name === 'bonk' || em.name === 'dive')) || inIntL ? 0 : Math.max(.82, q.face || 0);
+        var wantRy = q.ry;
+        if(faceK){ var gp = view.guide.position, toCam = Math.atan2(view.cam.position.x - gp.x, view.cam.position.z - gp.z) - view.guide.rotation.y;
+          toCam = Math.atan2(Math.sin(toCam), Math.cos(toCam)); wantRy += toCam * faceK; }   // Lumi turns warmly 3/4 toward the player just like Shelly!
+        if(!view.guide.userData.parts.neck) wantRy += q.headY * .6;   // Lumi has no neck: she turns her whole body to look
+        var yawDiffL = Math.atan2(Math.sin(wantRy - body.rotation.y), Math.cos(wantRy - body.rotation.y));
+        body.rotation.y += yawDiffL * Math.min(1, dt * 8);
+        body.rotation.x = q.rx; body.scale.set(sxz, q.sy, sxz);
         // idle life: every so often she looks around, or does a little twirl
         if(!view.emote){ if(!view.idleAt) view.idleAt = now + 6000 + Math.random() * 5000; else if(now > view.idleAt){ view.idleAt = 0; reef3dEmote(view, Math.random() < .25 ? 'twirl' : 'look'); } }
         else view.idleAt = 0;
@@ -34673,11 +34998,20 @@ var ReefCraftedWorld = (function(){
         // a wave: the front right flipper (or fin) lifts high and waves
         if(q.wave && i === 0){ var wv = f.userData.side * (1.05 + Math.sin(t * 13) * .38); f.rotation.z = f.rotation.z * (1 - q.wave) + wv * q.wave; f.rotation.y *= 1 - q.wave; }
       });
-      if(parts.tail) parts.tail.rotation.y = Math.sin(t * (mv ? 14 : 4)) * .45;
+      if(parts.tail) parts.tail.rotation.y = Math.sin(t * (mv ? 14 : 3.4)) * (mv ? .45 : .28);
+      if(parts.lure){ parts.lure.rotation.z = Math.sin(t * 2.1) * .06; parts.lure.rotation.x = Math.cos(t * 1.7) * .04; }
       if(parts.neck){ parts.neck.rotation.y = Math.sin(t * .7) * .18 * (1 - Math.min(1, Math.abs(q.headY) * 2)) + q.headY; parts.neck.rotation.x = q.headX; }
-      var blink = (t % 3.7) < .13 ? .12 : 1;
-      // eyes: blink, happy squint (^ ^) or wide with surprise
+      var blink = (t % 3.9) < .13 ? .12 : 1;
+      // eyes: blink, happy squint (^ ^) or wide with surprise + live player-camera gaze tracking on Lumi's 3D eyeballs!
       (parts.eyes || []).forEach(function(e){ var w = q.eyes > 1 ? q.eyes : 1; e.scale.set(w, blink * q.eyes, w); });
+      if(parts.eyePivots && parts.eyePivots.length && view.cam){
+        var gpL = view.guide.position;
+        var toCL = Math.atan2(view.cam.position.x - gpL.x, view.cam.position.z - gpL.z) - (view.guide.rotation.y + (view.guide.userData.body.rotation.y || 0));
+        toCL = Math.atan2(Math.sin(toCL), Math.cos(toCL));
+        var eYawL = Math.max(-.36, Math.min(.36, toCL * .55 + Math.sin(t * .9) * .04));
+        var ePitL = Math.max(-.22, Math.min(.22, Math.atan2(view.cam.position.y - (gpL.y + 1.05), Math.max(1, Math.hypot(view.cam.position.x - gpL.x, view.cam.position.z - gpL.z))) * -.55));
+        parts.eyePivots.forEach(function(bp){ if(bp){ bp.rotation.y = eYawL; bp.rotation.x = ePitL; } });
+      }
       }
       if(parts.glow) parts.glow.intensity = .82 + Math.sin(t * 2.6) * .14;
       if(view.caus) view.caus.offset.set(t * .012, t * .02);
@@ -36108,7 +36442,8 @@ var ReefCraftedWorld = (function(){
       var mat = m.material;
       var basic = !!mat.isMeshBasicMaterial;
       var trans = !!mat.transparent;
-      var op = trans ? Math.round((mat.opacity != null ? mat.opacity : 1) * 1000) : 1000;
+      var qMob = typeof R3 !== 'undefined' && R3.q >= 2;
+      var op = trans ? (qMob ? Math.round((mat.opacity != null ? mat.opacity : 1) * 5) * 200 : Math.round((mat.opacity != null ? mat.opacity : 1) * 1000)) : 1000;
       var dw = mat.depthWrite === false ? 0 : 1;
       var fog = mat.fog === false ? 0 : 1;
       var side = mat.side || 0;
@@ -36116,18 +36451,21 @@ var ReefCraftedWorld = (function(){
       var emI = (!basic && em && mat.emissiveIntensity != null) ? Math.round(mat.emissiveIntensity * 100) : 100;
       var bl = mat.blending || T.NormalBlending;
       var ro = m.renderOrder || 0;
-      var surf = (!isExtra && m.userData && m.userData.reefSurface) ? (m.userData.reefSurface.kind + ':' + (m.userData.reefSurface.scale || 2) + ':' + (m.userData.reefSurface.projection || '')) : '';
+      var allowSurf = !isExtra && ((m.userData && m.userData.reefGround) || typeof R3 === 'undefined' || R3.q < 2);
+      var surf = (allowSurf && m.userData && m.userData.reefSurface) ? (m.userData.reefSurface.kind + ':' + (m.userData.reefSurface.scale || 2) + ':' + (m.userData.reefSurface.projection || '')) : '';
       var grd = (!isExtra && m.userData && m.userData.reefGround) ? 1 : 0;
       var po = mat.polygonOffset ? (mat.polygonOffsetFactor + ',' + mat.polygonOffsetUnits) : '';
       return [basic?1:0, trans?1:0, op, dw, fog, side, em, emI, bl, ro, surf, grd, po].join('|');
     }
     function makeBucketMeta(m, isExtra){
       var mat = m.material;
-      var surf = (!isExtra && m.userData && m.userData.reefSurface) ? m.userData.reefSurface : null;
+      var allowSurf = !isExtra && ((m.userData && m.userData.reefGround) || typeof R3 === 'undefined' || R3.q < 2);
+      var surf = (allowSurf && m.userData && m.userData.reefSurface) ? m.userData.reefSurface : null;
+      var qMob = typeof R3 !== 'undefined' && R3.q >= 2;
       return {
         basic: !!mat.isMeshBasicMaterial,
         trans: !!mat.transparent,
-        op: mat.transparent ? Math.round((mat.opacity != null ? mat.opacity : 1) * 1000) : 1000,
+        op: mat.transparent ? (qMob ? Math.round((mat.opacity != null ? mat.opacity : 1) * 5) * 200 : Math.round((mat.opacity != null ? mat.opacity : 1) * 1000)) : 1000,
         dw: mat.depthWrite !== false,
         fog: mat.fog !== false,
         side: mat.side || 0,
@@ -36262,7 +36600,8 @@ var ReefCraftedWorld = (function(){
           if(!vc) continue;
           if(!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
           _cCtr.copy(m.geometry.boundingSphere.center).applyMatrix4(m.matrixWorld);
-          var cx16 = Math.floor(_cCtr.x / 16), cz16 = Math.floor(_cCtr.z / 16);
+          var cStep = (typeof R3 !== 'undefined' && R3.q >= 2) ? (id === 'town' ? 52 : (id === 'captain' || id === 'beach') ? 38 : 20) : 16;
+          var cx16 = Math.floor(_cCtr.x / cStep), cz16 = Math.floor(_cCtr.z / cStep);
           var k = cx16 + ',' + cz16 + '|' + bucketKeyForMesh(m, false);
           var b = buckets[k];
           if(!b){
@@ -44815,16 +45154,32 @@ var ReefCraftedWorld = (function(){
         if(typeof reef3dBakeObject==='function' && view.rig && view.bake) reef3dBakeObject(g,view.rig,view.bake);
         if(typeof reef3dCompact==='function') reef3dCompact(g);
         // Add glossy translucent sea-glass bottle shells (opacity: 0.62) after opaque compaction so scrolls shine cleanly inside!
-        clusterSpecs.forEach(function(bt){
-          var gm=new T.Mesh(beachBottleLathe, new T.MeshPhongMaterial({
-            color:bt.col, shininess:195, specular:'#ffffff',
-            emissive:view.night?'#0e3238':'#14464c', emissiveIntensity:0.18,
-            transparent:true, opacity:0.62, depthWrite:false, side:T.FrontSide
-          }));
-          gm.position.set(bt.x,.12,bt.z); gm.rotation.set(0,bt.yaw,bt.tilt); gm.scale.setScalar(bt.sc);
-          gm.renderOrder=3;
-          g.add(gm);
-        });
+        var mobGlass = typeof R3 !== 'undefined' && R3.q >= 2;
+        if(mobGlass && T.BufferGeometryUtils){
+          var gParts = [], m4Tmp = new T.Matrix4(), qTmp = new T.Quaternion(), eTmp = new T.Euler(), sTmp = new T.Vector3(), pTmp = new T.Vector3();
+          clusterSpecs.forEach(function(bt){
+            var cg = beachBottleLathe.index ? beachBottleLathe.toNonIndexed() : beachBottleLathe.clone();
+            pTmp.set(bt.x, .12, bt.z); eTmp.set(0, bt.yaw, bt.tilt); qTmp.setFromEuler(eTmp); sTmp.setScalar(bt.sc);
+            m4Tmp.compose(pTmp, qTmp, sTmp); cg.applyMatrix4(m4Tmp); gParts.push(cg);
+          });
+          var mergedG = T.BufferGeometryUtils.mergeBufferGeometries(gParts, false);
+          gParts.forEach(function(cg){ cg.dispose(); });
+          if(mergedG){
+            var gm1 = new T.Mesh(mergedG, beachBottleGlassMat);
+            gm1.renderOrder = 3; g.add(gm1);
+          }
+        } else {
+          clusterSpecs.forEach(function(bt){
+            var gm=new T.Mesh(beachBottleLathe, new T.MeshPhongMaterial({
+              color:bt.col, shininess:195, specular:'#ffffff',
+              emissive:view.night?'#0e3238':'#14464c', emissiveIntensity:0.18,
+              transparent:true, opacity:0.62, depthWrite:false, side:T.FrontSide
+            }));
+            gm.position.set(bt.x,.12,bt.z); gm.rotation.set(0,bt.yaw,bt.tilt); gm.scale.setScalar(bt.sc);
+            gm.renderOrder=3;
+            g.add(gm);
+          });
+        }
         g.traverse(function(c){ c.userData.space=s.i; });
         g.userData.space=s.i;
         return g;
@@ -50077,10 +50432,16 @@ var ReefCraftedWorld = (function(){
         compactGroupInPlace(cabinExtras, true);
         extras.add(cabinExtras);
       }
-      // Compact glossy metallic gold coins/chalices, faceted gems, draped pearls & crystal-clear vitrine glass (4 draw calls total!)
-      compactPhongGroup(cabinGoldGroup, cabinGoldMat, 'captain-treasure-gold');
-      compactPhongGroup(cabinGemGroup, cabinGemMat, 'captain-treasure-gems');
-      compactPhongGroup(cabinPearlGroup, cabinPearlMat, 'captain-treasure-pearls');
+      // Compact glossy metallic gold coins/chalices, faceted gems, draped pearls & crystal-clear vitrine glass!
+      if(typeof R3 !== 'undefined' && R3.q >= 2){
+        var mobTreas = new T.Group();
+        mobTreas.add(cabinGoldGroup, cabinGemGroup, cabinPearlGroup);
+        compactPhongGroup(mobTreas, cabinGoldMat, 'captain-treasure-gold');
+      } else {
+        compactPhongGroup(cabinGoldGroup, cabinGoldMat, 'captain-treasure-gold');
+        compactPhongGroup(cabinGemGroup, cabinGemMat, 'captain-treasure-gems');
+        compactPhongGroup(cabinPearlGroup, cabinPearlMat, 'captain-treasure-pearls');
+      }
       compactPhongGroup(cabinVitrineGlassGrp, cabinVitrineMat, 'captain-vitrine-glass');
       extras.children.forEach(function(ch){
         if(ch && ch.name === 'captain-vitrine-glass'){ ch.renderOrder = 3; ch.receiveShadow = false; }
@@ -50088,7 +50449,12 @@ var ReefCraftedWorld = (function(){
       // Compact & attach the enclosed Great Cabin vaulted coffered oak ceiling directly to view.scene
       // (tagged userData.hideOnZoom = true so gameplay is 100% enclosed indoors while overhead Map zoom opens cleanly!)
       if(cabinCeilingGrp.children.length){
-        compactGroupInPlace(cabinCeilingGrp, true, null);
+        if(typeof R3 !== 'undefined' && R3.q >= 2 && view.rig && view.bake){
+          cabinCeilingGrp = reef3dMerge(cabinCeilingGrp, view.rig, view.bake, 1200);
+          cabinCeilingGrp.name = 'captain-great-cabin-ceiling';
+        } else {
+          compactGroupInPlace(cabinCeilingGrp, true, null);
+        }
         cabinCeilingGrp.traverse(function(o){ if(o.isMesh){ o.castShadow = false; o.receiveShadow = false; } });
         cabinCeilingGrp.userData.hideOnZoom = true;
         view.scene.add(cabinCeilingGrp);
@@ -50613,11 +50979,15 @@ var ReefCraftedWorld = (function(){
     // and total scene meshes across all 7 regions (Day + Night) remain cleanly well below 12,000!
     compactRootSpatialChunks();
     // Chunked baked meshes use the same fast path and fog as the original board scenery.
-    var merged = reef3dMerge(root,view.rig,view.bake);
+    var mobChunk = (typeof R3 !== 'undefined' && R3.q >= 2) ? (id === 'town' ? 52 : (id === 'captain' || id === 'beach') ? 38 : undefined) : undefined;
+    var merged = reef3dMerge(root,view.rig,view.bake,mobChunk);
     // The bake clones its inputs. Release only geometries created here; kit and
     // imported model geometry belongs to their own caches. Fallback keeps root.
     if(merged!==root && !root.parent) owned.forEach(function(g){ g.dispose(); });
-    if(extras.children.length) merged.add(extras);
+    if(extras.children.length){
+      if(id==='caves' || id==='beach' || id==='captain' || id==='town' || id==='lagoon') compactGroupInPlace(extras, true, null);
+      merged.add(extras);
+    }
     merged.name = root.name; view.scene.add(merged);
     view.regionScenery = merged;
   };
@@ -51030,6 +51400,7 @@ var ReefCraftedWorld = (function(){
     gltf.scene.traverse(function(o){
       if(!o.isMesh) return;
       o.castShadow=false;o.receiveShadow=true;
+      o.frustumCulled=false;   // Animated SkinnedMeshes (like Echo) can shift past bind-pose bounds; never cull them mid-frame!
       if(!o.userData.residentRaycastGuarded && o.raycast){
         var baseRaycast=o.raycast;
         o.raycast=function(raycaster,intersects){
@@ -51088,16 +51459,16 @@ var ReefCraftedWorld = (function(){
                   '#if defined( RE_IndirectSpecular )\nradiance*=(1.05+0.25*residentFresnel);\n#endif\n'
                 : 'float residentSunSide=smoothstep(-0.35,0.68,geometry.normal.x*0.52+geometry.normal.y*0.85);\n'+
                   'float residentOceanUp=smoothstep(0.18,-0.72,geometry.normal.y);\n'+
-                  // Directive #364: Strict cornea-only mirror reflections (roughness < 0.16) & matte-velvet body cap (<= 0.03) so bodies never look plastic/robotic!
-                  'float residentCorneaMask=(1.0-smoothstep(0.10,0.16,material.specularRoughness))*(1.0-smoothstep(0.06,0.16,metalnessFactor));\n'+
+                  // Directive #364 + Dimensional Cornea Upgrade: wet glossy corneal sparkle & sharp specular catchlights on eyes (fixes flat/matte eyes like Echo!) while keeping velvet body matte!
+                  'float residentCorneaMask=(1.0-smoothstep(0.10,0.24,material.specularRoughness))*(1.0-smoothstep(0.06,0.18,metalnessFactor));\n'+
                   'float residentMetalMask=smoothstep(0.32,0.68,metalnessFactor);\n'+
                   'float residentBodyMask=(1.0-residentCorneaMask)*(1.0-residentMetalMask);\n'+
                   'float residentSatinMask=(1.0-smoothstep(0.32,0.56,material.specularRoughness));\n'+
                   '#if defined( RE_IndirectDiffuse )\n'+
-                  'iblIrradiance*=clamp(residentCorneaMask*0.15+residentMetalMask*0.12+residentBodyMask*(0.065+0.045*residentSunSide+0.025*residentOceanUp),0.0,1.0);\n'+
+                  'iblIrradiance*=clamp(residentCorneaMask*0.18+residentMetalMask*0.12+residentBodyMask*(0.065+0.045*residentSunSide+0.025*residentOceanUp),0.0,1.0);\n'+
                   '#endif\n'+
                   '#if defined( RE_IndirectSpecular )\n'+
-                  'radiance*=clamp(residentCorneaMask*(1.08+0.22*residentFresnel)+residentMetalMask*0.58+residentBodyMask*residentFresnel*residentSatinMask*0.025,0.0,1.35);\n'+
+                  'radiance*=clamp(residentCorneaMask*(1.45+0.55*residentFresnel)+residentMetalMask*0.58+residentBodyMask*residentFresnel*residentSatinMask*0.025,0.0,1.85);\n'+
                   '#endif\n')+
               '#endif');
             if(!dedicatedEye){
@@ -51106,6 +51477,11 @@ var ReefCraftedWorld = (function(){
                 'vec3 residentRimTint=mix(residentRimSea,residentRimSun,residentSunSide);\n'+
                 'vec3 residentVelvetBase=mix(vec3(1.0),material.diffuseColor,0.62);\n'+
                 'reflectedLight.indirectDiffuse+=residentVelvetBase*residentRimTint*residentFresnel*residentBodyMask*(0.025+0.075*residentSunSide+0.035*residentOceanUp);\n'+
+                // Crisp dual wet-cornea catchlight glints so eyes look deep, dimensional & alive from every angle!
+                'vec3 corHalf1=normalize(geometry.viewDir+normalize(vec3(0.42,0.62,0.66)));\n'+
+                'vec3 corHalf2=normalize(geometry.viewDir+normalize(vec3(-0.36,-0.28,0.88)));\n'+
+                'float corGlint=pow(clamp(dot(geometry.normal,corHalf1),0.0,1.0),96.0)*0.82+pow(clamp(dot(geometry.normal,corHalf2),0.0,1.0),64.0)*0.26;\n'+
+                'reflectedLight.directSpecular+=vec3(1.0,0.99,0.96)*corGlint*residentCorneaMask;\n'+
                 '#endif');
             }
           }
@@ -51202,9 +51578,60 @@ var ReefCraftedWorld = (function(){
     });
     return head || neck || mantle || null;
   }
-  // Directive #364 (Mutual Eye Contact): Smooth world-space head gaze tracking toward Shelly's head during
-  // every encounter & whenever Shelly approaches within 9.5u on the board (invariant to local bone axes!).
-  function regionResidentApplyGaze(view,state,player,dt,inEncounter){
+  function regionResidentFindRigBones(root){
+    var out={ head:null, neck:null, eyes:[], finsL:[], finsR:[], tails:[], antennae:[], arms:[] };
+    if(!root || typeof root.traverse!=='function') return out;
+    root.traverse(function(o){
+      var nm=o && o.name;
+      if(!nm) return;
+      if(!out.head && /^Head$/i.test(nm)) out.head=o;
+      else if(!out.neck && /^Neck$/i.test(nm)) out.neck=o;
+      else if(/^Eye[\._]?[LR]$/i.test(nm)) out.eyes.push(o);
+      else if(/^(Fin|Pectoral|FlipperF|Claw|Arm|WingIn)[\._]?L$/i.test(nm)) out.finsL.push(o);
+      else if(/^(Fin|Pectoral|FlipperF|Claw|Arm|WingIn)[\._]?R$/i.test(nm)) out.finsR.push(o);
+      else if(/^Tail(\s*base|\s*curl)?$/i.test(nm)) out.tails.push(o);
+      else if(/^Antenna[\._]?[LR]$/i.test(nm)) out.antennae.push(o);
+      else if(/^(Oral|Arm0[1-8]|Tentacle)/i.test(nm)) out.arms.push(o);
+    });
+    return out;
+  }
+  // Apply an axis-invariant world-space delta quaternion to any bone with non-accumulating base-pose tracking.
+  function regionResidentApplyBoneDelta(bone,slot,sc,qWorldDelta){
+    if(!bone || !bone.parent || !bone.quaternion || typeof bone.parent.getWorldQuaternion!=='function') return;
+    if(slot.lastOutQ && slot.baseQ && Math.abs(bone.quaternion.dot(slot.lastOutQ))>0.999998){
+      bone.quaternion.copy(slot.baseQ);
+    } else {
+      if(!slot.baseQ) slot.baseQ=new window.THREE.Quaternion();
+      slot.baseQ.copy(bone.quaternion);
+    }
+    bone.parent.getWorldQuaternion(sc.parentQ);
+    sc.parentInvQ.copy(sc.parentQ).conjugate();
+    sc.qLocalDelta.multiplyQuaternions(sc.parentInvQ,qWorldDelta).multiply(sc.parentQ);
+    bone.quaternion.premultiply(sc.qLocalDelta);
+    if(!slot.lastOutQ) slot.lastOutQ=new window.THREE.Quaternion();
+    slot.lastOutQ.copy(bone.quaternion);
+  }
+  // Apply a clean non-accumulating local Euler additive delta (for fins, tails, claws, antennae & blinks).
+  function regionResidentApplyLocalAnim(bone,slot,rx,ry,rz){
+    if(!bone || !bone.quaternion) return;
+    var T=window.THREE;
+    if(slot.lastOutQ && slot.baseQ && Math.abs(bone.quaternion.dot(slot.lastOutQ))>0.999998){
+      bone.quaternion.copy(slot.baseQ);
+    } else {
+      if(!slot.baseQ) slot.baseQ=new T.Quaternion();
+      slot.baseQ.copy(bone.quaternion);
+    }
+    if(!slot.tmpQ) slot.tmpQ=new T.Quaternion();
+    if(!slot.tmpE) slot.tmpE=new T.Euler(0,0,0,'YXZ');
+    slot.tmpE.set(rx,ry,rz,'YXZ');
+    slot.tmpQ.setFromEuler(slot.tmpE);
+    bone.quaternion.multiply(slot.tmpQ);
+    if(!slot.lastOutQ) slot.lastOutQ=new T.Quaternion();
+    slot.lastOutQ.copy(bone.quaternion);
+  }
+  // Directive #364 + Living Eye Contact: Smooth world-space Head AND Eyeball (Eye.L / Eye.R) tracking toward
+  // the player's camera & Shelly, plus natural eye saccades and periodic blinks!
+  function regionResidentApplyGaze(view,state,player,dt,inEncounter,now){
     var T=window.THREE;
     if(!T || !T.Vector3 || !T.Quaternion || !player || !player.root) return;
     if(typeof player.root.getWorldQuaternion!=='function') return;
@@ -51212,14 +51639,20 @@ var ReefCraftedWorld = (function(){
     if(!actor) return;
     if(!player._gazeResolved){
       player._gazeBone=regionResidentFindGazeBone(player.root);
+      player._rigBones=regionResidentFindRigBones(player.root);
+      player._eyeSlots=player._rigBones.eyes.map(function(){ return {}; });
+      player._limbSlots={};
       player._gazeResolved=true;
       player._gazeYaw=0;
       player._gazePitch=0;
+      player._eyeYaw=0;
+      player._eyePitch=0;
       player._gazeBaseQ=null;
       player._gazeLastOutQ=null;
     }
     var bone=player._gazeBone;
-    if(!bone || !bone.parent || !bone.quaternion || typeof bone.parent.getWorldQuaternion!=='function') return;
+    var eyeBones=player._rigBones ? player._rigBones.eyes : [];
+    if(!bone && !eyeBones.length) return;
     if(!regionResidentGazeScratch){
       regionResidentGazeScratch={
         up:new T.Vector3(0,1,0),
@@ -51234,62 +51667,50 @@ var ReefCraftedWorld = (function(){
         parentInvQ:new T.Quaternion(),
         qYaw:new T.Quaternion(),
         qPitch:new T.Quaternion(),
+        qRoll:new T.Quaternion(),
         qWorldDelta:new T.Quaternion(),
         qLocalDelta:new T.Quaternion()
       };
     }
     var sc=regionResidentGazeScratch;
-    // FPS Fix #378: Skip odd frames on non-encounter board residents (re-apply cached gaze delta if bone was reset by mixer, near-zero CPU cost!).
-    if(!inEncounter && view && typeof view.frameN==='number' && (view.frameN & 1)===1){
-      if(player._gazeLastDeltaQ && (Math.abs(player._gazeYaw)>=0.001 || Math.abs(player._gazePitch)>=0.001)){
-        if(!player._gazeLastOutQ || Math.abs(bone.quaternion.dot(player._gazeLastOutQ))<=0.999998){
-          if(!player._gazeBaseQ) player._gazeBaseQ=new T.Quaternion();
-          player._gazeBaseQ.copy(bone.quaternion);
-          bone.quaternion.premultiply(player._gazeLastDeltaQ);
-          if(!player._gazeLastOutQ) player._gazeLastOutQ=new T.Quaternion();
-          player._gazeLastOutQ.copy(bone.quaternion);
-        }
+    var tSec=(now||performance.now())*.001;
+    var phase=(actor.position.x*.73+actor.position.z*.51)%6.28;
+    var calmNow=typeof reefCalm==='function' && reefCalm();
+    // Non-accumulating base-pose restore on Head bone
+    if(bone && bone.quaternion){
+      if(player._gazeLastOutQ && player._gazeBaseQ && Math.abs(bone.quaternion.dot(player._gazeLastOutQ))>0.999998){
+        bone.quaternion.copy(player._gazeBaseQ);
+      } else {
+        if(!player._gazeBaseQ) player._gazeBaseQ=new T.Quaternion();
+        player._gazeBaseQ.copy(bone.quaternion);
       }
-      return;
-    }
-    // Non-accumulating base-pose tracking so static bones, dt===0, & reefCalm() never spin!
-    if(player._gazeLastOutQ && player._gazeBaseQ && Math.abs(bone.quaternion.dot(player._gazeLastOutQ))>0.999998){
-      bone.quaternion.copy(player._gazeBaseQ);
-    } else {
-      if(!player._gazeBaseQ) player._gazeBaseQ=new T.Quaternion();
-      player._gazeBaseQ.copy(bone.quaternion);
     }
 
     var fwdBias=(state && state.entry && typeof state.entry.localFwdYaw==='number') ? state.entry.localFwdYaw : 0;
     var fwdX=fwdBias ? Math.sin(fwdBias) : 0, fwdZ=fwdBias ? Math.cos(fwdBias) : 1;
-    function syncActorWorld(){
-      var ax=actor.position.x, ay=actor.position.y, az=actor.position.z;
-      var ary=actor.rotation ? actor.rotation.y : 0;
-      var rry=player.root.rotation ? player.root.rotation.y : 0;
-      if(inEncounter || !player._gazeMatReady ||
-         player._gazeAx!==ax || player._gazeAy!==ay || player._gazeAz!==az ||
-         player._gazeAry!==ary || player._gazeRry!==rry){
-        actor.updateMatrixWorld(true);
-        player._gazeMatReady=true;
-        player._gazeAx=ax; player._gazeAy=ay; player._gazeAz=az;
-        player._gazeAry=ary; player._gazeRry=rry;
-      }
-    }
+    actor.updateMatrixWorld(true);
 
+    // Choose natural gaze target: during encounters OR when camera is looking straight at the resident,
+    // make warm eye contact directly with the player's camera; when Shelly hops nearby, glance smoothly between Shelly & player!
     var guide=view && view.guide;
     var hasGuide=!!(guide && guide.position && guide.visible!==false);
-    var useCamFallback=!!(inEncounter && !hasGuide && view && view.cam && view.cam.position);
-    var targetYaw=0, targetPitch=0, wantGaze=false;
-    if(hasGuide || useCamFallback){
-      if(hasGuide){
-        sc.tgtPos.set(guide.position.x,guide.position.y+0.55,guide.position.z);
-      } else {
+    var hasCam=!!(view && view.cam && view.cam.position);
+    var targetYaw=0, targetPitch=0, eyeTargetYaw=0, eyeTargetPitch=0, wantGaze=false;
+    var lookBone=bone || eyeBones[0];
+    if((hasGuide || hasCam) && lookBone){
+      var dxS=hasGuide ? guide.position.x-actor.position.x : 99;
+      var dzS=hasGuide ? guide.position.z-actor.position.z : 99;
+      var dShelly=Math.hypot(dxS,dzS);
+      // Glance cadence: in encounter -> player camera; on board when Shelly is close (<9u) -> alternate smoothly between Shelly & player camera!
+      var lookAtPlayer=inEncounter || !hasGuide || (hasCam && (dShelly>8.5 || Math.sin(tSec*.48+phase)>-.15));
+      if(lookAtPlayer && hasCam){
         sc.tgtPos.copy(view.cam.position);
+      } else if(hasGuide){
+        sc.tgtPos.set(guide.position.x,guide.position.y+0.62,guide.position.z);
       }
       var dxG=sc.tgtPos.x-actor.position.x, dzG=sc.tgtPos.z-actor.position.z;
-      if(inEncounter || (dxG*dxG+dzG*dzG)<13.5*13.5){
-        syncActorWorld();
-        sc.headPos.setFromMatrixPosition(bone.matrixWorld);
+      if(inEncounter || (dxG*dxG+dzG*dzG)<26*26){
+        sc.headPos.setFromMatrixPosition(lookBone.matrixWorld);
         player.root.getWorldQuaternion(sc.rootQ);
         sc.fwd.set(fwdX,0,fwdZ).applyQuaternion(sc.rootQ);
         sc.fwd.y=0;
@@ -51302,54 +51723,79 @@ var ReefCraftedWorld = (function(){
             var curAz=Math.atan2(sc.fwd.x,sc.fwd.z);
             var tgtAz=Math.atan2(sc.toTgt.x,sc.toTgt.z);
             var rawYaw=Math.atan2(Math.sin(tgtAz-curAz),Math.cos(tgtAz-curAz));
-            if(inEncounter || Math.abs(rawYaw)<2.15){
-              targetYaw=Math.max(-0.68,Math.min(0.68,rawYaw));
+            if(inEncounter || Math.abs(rawYaw)<2.35){
+              // Subtle living micro-saccade so eyes feel genuinely observant rather than locked like a turret
+              var sacYaw=calmNow ? 0 : (Math.sin(tSec*.9+phase)*0.035 + Math.sin(tSec*2.1+phase*2)*0.015);
+              var sacPit=calmNow ? 0 : (Math.cos(tSec*.7+phase)*0.022);
+              // Head takes ~55% of turn, eyeballs lead & finish the remaining gaze directly onto the player!
+              targetYaw=Math.max(-0.56,Math.min(0.56,rawYaw*0.62));
               var rawPitch=Math.atan2(sc.toTgt.y,Math.max(0.25,hDist));
-              targetPitch=Math.max(-0.28,Math.min(0.22,rawPitch));
+              targetPitch=Math.max(-0.24,Math.min(0.22,rawPitch*0.65));
+              eyeTargetYaw=Math.max(-0.44,Math.min(0.44,(rawYaw-targetYaw)*0.85+sacYaw));
+              eyeTargetPitch=Math.max(-0.28,Math.min(0.26,(rawPitch-targetPitch)*0.85+sacPit));
               wantGaze=true;
             }
           }
         }
       }
     }
-    var stepDt=(!inEncounter && view && typeof view.frameN==='number') ? (dt*2) : dt;
     var firstSnap=!!(wantGaze && !player._gazeSettled);
-    var instant=firstSnap || !!((inEncounter || wantGaze) && (dt<=0 || (typeof reefCalm==='function' && reefCalm())));
-    var ease=instant ? 1 : (stepDt>0 ? (1-Math.exp(-stepDt*7.5)) : 0);
-    if(ease>0){
-      player._gazeYaw+=(targetYaw-player._gazeYaw)*ease;
-      player._gazePitch+=(targetPitch-player._gazePitch)*ease;
+    var instant=firstSnap || !!((inEncounter || wantGaze) && (dt<=0 || calmNow));
+    var headEase=instant ? 1 : (dt>0 ? (1-Math.exp(-dt*6.0)) : 0);
+    var eyeEase=instant ? 1 : (dt>0 ? (1-Math.exp(-dt*14.0)) : 0); // Eyes snap faster than heads — just like real living creatures!
+    if(headEase>0){
+      player._gazeYaw+=(targetYaw-player._gazeYaw)*headEase;
+      player._gazePitch+=(targetPitch-player._gazePitch)*headEase;
+      player._eyeYaw+=(eyeTargetYaw-player._eyeYaw)*eyeEase;
+      player._eyePitch+=(eyeTargetPitch-player._eyePitch)*eyeEase;
       if(wantGaze) player._gazeSettled=true;
     }
-    if(Math.abs(player._gazeYaw)<0.001 && Math.abs(player._gazePitch)<0.001){
-      if(!wantGaze){ player._gazeYaw=0; player._gazePitch=0; }
-      player._gazeLastDeltaQ=null;
-      if(!player._gazeLastOutQ) player._gazeLastOutQ=new T.Quaternion();
-      player._gazeLastOutQ.copy(bone.quaternion);
-      return;
-    }
     if(!wantGaze){
-      syncActorWorld();
       player.root.getWorldQuaternion(sc.rootQ);
       sc.fwd.set(fwdX,0,fwdZ).applyQuaternion(sc.rootQ);
       sc.fwd.y=0;
       if(sc.fwd.lengthSq()>1e-6) sc.fwd.normalize(); else sc.fwd.set(0,0,1);
     }
-    // World-space quaternion conjugation: Q_local_new = Q_parent^-1 * Q_worldDelta * Q_parent * Q_local_base
-    bone.parent.getWorldQuaternion(sc.parentQ);
-    sc.parentInvQ.copy(sc.parentQ).conjugate();
-    sc.qYaw.setFromAxisAngle(sc.up,player._gazeYaw);
-    sc.fwdYawed.copy(sc.fwd).applyQuaternion(sc.qYaw);
-    sc.right.crossVectors(sc.fwdYawed,sc.up);
-    if(sc.right.lengthSq()>1e-6) sc.right.normalize(); else sc.right.set(-1,0,0);
-    sc.qPitch.setFromAxisAngle(sc.right,player._gazePitch);
-    sc.qWorldDelta.multiplyQuaternions(sc.qPitch,sc.qYaw);
-    sc.qLocalDelta.multiplyQuaternions(sc.parentInvQ,sc.qWorldDelta).multiply(sc.parentQ);
-    if(!player._gazeLastDeltaQ) player._gazeLastDeltaQ=new T.Quaternion();
-    player._gazeLastDeltaQ.copy(sc.qLocalDelta);
-    bone.quaternion.premultiply(sc.qLocalDelta);
-    if(!player._gazeLastOutQ) player._gazeLastOutQ=new T.Quaternion();
-    player._gazeLastOutQ.copy(bone.quaternion);
+    // 1. Apply smooth Head gaze + curious head-tilt roll
+    if(bone && bone.parent && bone.quaternion && typeof bone.parent.getWorldQuaternion==='function'){
+      var curiousTilt=calmNow ? 0 : Math.sin(tSec*.85+phase)*(inEncounter ? .055 : .085);
+      bone.parent.getWorldQuaternion(sc.parentQ);
+      sc.parentInvQ.copy(sc.parentQ).conjugate();
+      sc.qYaw.setFromAxisAngle(sc.up,player._gazeYaw);
+      sc.fwdYawed.copy(sc.fwd).applyQuaternion(sc.qYaw);
+      sc.right.crossVectors(sc.fwdYawed,sc.up);
+      if(sc.right.lengthSq()>1e-6) sc.right.normalize(); else sc.right.set(-1,0,0);
+      sc.qPitch.setFromAxisAngle(sc.right,player._gazePitch);
+      sc.qRoll.setFromAxisAngle(sc.fwdYawed,curiousTilt);
+      sc.qWorldDelta.multiplyQuaternions(sc.qRoll,sc.qPitch).multiply(sc.qYaw);
+      sc.qLocalDelta.multiplyQuaternions(sc.parentInvQ,sc.qWorldDelta).multiply(sc.parentQ);
+      bone.quaternion.premultiply(sc.qLocalDelta);
+      if(!player._gazeLastOutQ) player._gazeLastOutQ=new T.Quaternion();
+      player._gazeLastOutQ.copy(bone.quaternion);
+    }
+    // 2. Apply active 3D Eyeball tracking + natural periodic blinking on Eye.L / Eye.R!
+    if(eyeBones.length){
+      actor.updateMatrixWorld(true);
+      var blinkPeriod=4.1+(Math.abs(phase)*0.65);
+      var blinkPhase=(tSec+phase*1.3)%blinkPeriod;
+      var blinkAmt=(!calmNow && blinkPhase<.14) ? Math.sin((blinkPhase/.14)*Math.PI) : 0;
+      sc.qYaw.setFromAxisAngle(sc.up,player._eyeYaw);
+      sc.fwdYawed.copy(sc.fwd).applyQuaternion(sc.qYaw);
+      sc.right.crossVectors(sc.fwdYawed,sc.up);
+      if(sc.right.lengthSq()>1e-6) sc.right.normalize(); else sc.right.set(-1,0,0);
+      sc.qPitch.setFromAxisAngle(sc.right,player._eyePitch - blinkAmt*.45);
+      sc.qWorldDelta.multiplyQuaternions(sc.qPitch,sc.qYaw);
+      for(var ei=0;ei<eyeBones.length;ei++){
+        var eb=eyeBones[ei];
+        regionResidentApplyBoneDelta(eb,player._eyeSlots[ei],sc,sc.qWorldDelta);
+        // Gentle eyelid-squint compression during the 140ms blink
+        if(eb.scale){
+          if(!player._eyeSlots[ei].baseScale) player._eyeSlots[ei].baseScale=eb.scale.clone();
+          var bSc=player._eyeSlots[ei].baseScale;
+          eb.scale.set(bSc.x*(1+blinkAmt*.08), bSc.y*(1-blinkAmt*.62), bSc.z*(1-blinkAmt*.18));
+        }
+      }
+    }
   }
   function regionResidentAttach(view,state){
     if(!regionResidentAlive(view,state) || !state.pending || view.parked ||
@@ -51509,17 +51955,19 @@ var ReefCraftedWorld = (function(){
       state.lastTime=0;
       return;
     }
-    var seen=inEncounter;
+    var d2=dx*dx+dz*dz;
+    var seen=inEncounter || d2<26*26;   // Always keep nearby residents rock-solid (prevents Echo flickering/disappearing!)
     if(!seen && actor.visible && view.cam){
       var point=state.point.copy(actor.position); point.y+=actor.userData.regionBounds.centerY; point.project(view.cam);
-      seen=point.z>-1 && point.z<1 && Math.abs(point.x)<1.2 && Math.abs(point.y)<1.2;
+      var ndcLim=state.detailed ? 1.9 : 1.5;
+      seen=point.z>-1.2 && point.z<1.1 && Math.abs(point.x)<ndcLim && Math.abs(point.y)<ndcLim;
     }
     // Keep the authored mesh for a nearby visible resident or its encounter;
     // the lightweight procedural version carries far-away board views.
     var encRegion=inEncounter && view.encounter ? view.encounter.region : null;
     regionResidentApplyBoardYaw(state,inEncounter,(inEncounter && !close) ? view.encounter.interior : null,encRegion);
-    var limit=state.detailed ? 54 : 48;
-    var detailed=seen && (inEncounter || dx*dx+dz*dz<limit*limit);
+    var limit=state.detailed ? 58 : 50;
+    var detailed=seen && (inEncounter || d2<limit*limit);
     if(detailed!==state.detailed){
       state.detailed=detailed;
       if(state.root) state.root.visible=detailed && !close;
@@ -51539,40 +51987,73 @@ var ReefCraftedWorld = (function(){
       player.lastTime=now;
       player.mixer.update(dt);
     }
-    regionResidentApplyGaze(view,state,player,dt,inEncounter);
-    // Living Animal Procedural Life Layer: gives every GLB resident expressive breathing, buoyant swimming,
-    // jellyfish bell pulsing, weight-shift sway & playful occasional hops so ZERO animals ever stand frozen like statues!
+    regionResidentApplyGaze(view,state,player,dt,inEncounter,now);
+    // Expressive Articulated Skeletal Choreography: real fin/flipper waves, tail S-curve swimming,
+    // curious claw/antenna gestures & subtle breathing/stance shift — NO repetitive pogo-stick bouncing!
     if(player.root && !calmNow){
       var tLife=now*.001, spName=(actor.userData && actor.userData.species) || '', eId=(state.entry && state.entry.id) || '';
       var phase=(actor.position.x*.7 + actor.position.z*.5) % 6.28;
       if(player._baseScale==null) player._baseScale=player.root.scale.y || 1;
-      var bs=player._baseScale, amp=inEncounter ? .38 : 1.0;
+      var bs=player._baseScale, amp=inEncounter ? .52 : 1.0;
+      var nearWave=(!inEncounter && d2<8.5*8.5) ? 1.0 : (inEncounter ? 0.65 : 0.0);
+      var rig=player._rigBones, slots=player._limbSlots || (player._limbSlots={});
+      if(rig){
+        // Graceful flipper / pectoral / fin swimming & friendly wave when Shelly is close!
+        var wavePulse=nearWave>0 ? Math.max(0, Math.sin(tLife*1.1+phase))*nearWave : 0;
+        for(var fl=0;fl<rig.finsL.length;fl++){
+          var slL=slots['fL'+fl] || (slots['fL'+fl]={});
+          var fSwim=Math.sin(tLife*2.1+phase+fl*.4)*.14*amp;
+          var fWave=wavePulse*Math.sin(tLife*6.2+phase)*.28;
+          regionResidentApplyLocalAnim(rig.finsL[fl],slL,fSwim*.55,-fSwim*.4,fSwim+fWave);
+        }
+        for(var fr=0;fr<rig.finsR.length;fr++){
+          var slR=slots['fR'+fr] || (slots['fR'+fr]={});
+          var rSwim=Math.sin(tLife*2.1+phase+Math.PI*.35+fr*.4)*.14*amp;
+          regionResidentApplyLocalAnim(rig.finsR[fr],slR,rSwim*.55,rSwim*.4,-rSwim);
+        }
+        // Fluid swimming tail sweep (echo, bok, pip, mira, seahorse, whale, ray, otter)
+        for(var ti=0;ti<rig.tails.length;ti++){
+          var slT=slots['t'+ti] || (slots['t'+ti]={});
+          var tSwish=Math.sin(tLife*2.4+phase-ti*.6)*.20*amp;
+          var tPitch=Math.cos(tLife*1.7+phase)*.07*amp;
+          regionResidentApplyLocalAnim(rig.tails[ti],slT,tPitch,tSwish,0);
+        }
+        // Expressive curious antennae twitches (Jisu)
+        for(var ai=0;ai<rig.antennae.length;ai++){
+          var slA=slots['a'+ai] || (slots['a'+ai]={});
+          var aTw=Math.sin(tLife*3.2+phase+ai*1.8)*.16 + Math.sin(tLife*7.5+ai)*Math.max(0,Math.sin(tLife*.9+phase))*.12;
+          regionResidentApplyLocalAnim(rig.antennae[ai],slA,aTw*.6,0,aTw*(ai?1:-1));
+        }
+        // Rippling tentacles & jellyfish oral arms (Shop Octopus, Taxi Squid, Keeper Hana)
+        for(var ar=0;ar<rig.arms.length;ar++){
+          var slAr=slots['ar'+ar] || (slots['ar'+ar]={});
+          var rWave=Math.sin(tLife*2.3+phase+ar*.75)*.16*amp;
+          regionResidentApplyLocalAnim(rig.arms[ar],slAr,rWave,0,Math.cos(tLife*1.8+phase+ar*.6)*.10*amp);
+        }
+      }
       if(spName==='jellyfish' || eId==='keeper-hana'){
-        // Graceful rhythmic jellyfish bell pulsing + buoyant hover
-        var pulse=Math.sin(tLife*2.1+phase);
-        player.root.scale.set(bs*(1-.055*pulse*amp), bs*(1+.068*pulse*amp), bs*(1-.055*pulse*amp));
+        // Graceful rhythmic jellyfish bell pulsing + serene buoyant hover
+        var pulse=Math.sin(tLife*1.9+phase);
+        player.root.scale.set(bs*(1-.048*pulse*amp), bs*(1+.058*pulse*amp), bs*(1-.048*pulse*amp));
         if(player.fitAnchor && typeof player.fitAnchor.baseY==='number'){
           var baseY=(player.fitAnchor.baseY+(state.appliedYOff||0));
-          player.root.position.y=baseY+Math.sin(tLife*1.5+phase)*.11*amp;
+          player.root.position.y=baseY+Math.sin(tLife*1.3+phase)*.075*amp;
         }
       } else if(spName==='beluga' || spName==='sea turtle' || spName==='royal gramma' || spName==='whale' || spName==='ray' || eId==='echo' || eId==='mira' || eId==='pip'){
-        // Living aquatic swimmers: soft breathing + gentle banking roll + buoyant water bob
-        var sw=Math.sin(tLife*2.2+phase), bob=Math.sin(tLife*1.75+phase);
-        player.root.scale.set(bs*(1-.018*sw*amp), bs*(1+.026*sw*amp), bs*(1-.012*sw*amp));
+        // Living aquatic swimmers: subtle figure-8 hover glide + natural banking roll + gentle breathing (no vertical pogo bounce!)
+        var sw=Math.sin(tLife*1.8+phase), glide=Math.sin(tLife*1.15+phase);
+        player.root.scale.set(bs*(1-.012*sw*amp), bs*(1+.018*sw*amp), bs*(1-.008*sw*amp));
         if(!inEncounter && player.fitAnchor && typeof player.fitAnchor.baseY==='number'){
-          player.root.position.y=player.fitAnchor.baseY+(state.appliedYOff||0)+bob*.065;
-          player.root.rotation.z=(state.appliedRoll||0)+Math.sin(tLife*1.45+phase)*.055;
+          player.root.position.y=player.fitAnchor.baseY+(state.appliedYOff||0)+glide*.038;
+          player.root.rotation.z=(state.appliedRoll||0)+Math.sin(tLife*1.1+phase)*.065;
         }
       } else {
-        // Living land/deck animals (Captain Bay, Jisu, Bok, Harbor Town cast): soft breathing squash-stretch,
-        // cheerful side-to-side weight shift & playful occasional friendly hop!
-        var br=Math.sin(tLife*2.6+phase), sway=Math.sin(tLife*1.35+phase);
-        var hopCyc=(tLife+phase*1.7)%5.4;
-        var hop=(!inEncounter && hopCyc<.42) ? Math.sin((hopCyc/.42)*Math.PI)*.095 : 0;
-        player.root.scale.set(bs*(1-.022*br*amp-.035*hop), bs*(1+.030*br*amp+.055*hop), bs*(1-.022*br*amp-.035*hop));
+        // Living land/deck animals: expressive stance weight-shift + gentle breathing (NO random bouncing!)
+        var br=Math.sin(tLife*2.2+phase), sway=Math.sin(tLife*1.05+phase);
+        player.root.scale.set(bs*(1-.014*br*amp), bs*(1+.020*br*amp), bs*(1-.014*br*amp));
         if(!inEncounter && player.fitAnchor && typeof player.fitAnchor.baseY==='number'){
-          player.root.position.y=player.fitAnchor.baseY+(state.appliedYOff||0)+hop;
-          player.root.rotation.z=(state.appliedRoll||0)+sway*.042;
+          player.root.position.y=player.fitAnchor.baseY+(state.appliedYOff||0);
+          player.root.rotation.z=(state.appliedRoll||0)+sway*.038;
         }
       }
     }
@@ -51758,13 +52239,13 @@ var ReefCraftedWorld = (function(){
   /* Regional characters sit beside existing spaces. They never award progress or
      replace the board's visit callbacks; their buttons open the real activities. */
   var REGION_PEOPLE = {
-    town: { stall:'Harbor stall', hello:'Welcome to Harbor Town! Find a conversation along the piers.', about:'Tap a numbered conversation space to visit a townsperson and practice talking.', activity:'Try a conversation', colors:['#cf7958','#f5dba8','#75513f'], icon:'talk' },
-    lagoon: { stall:'Reed stall', hello:'Welcome to Story Lagoon! Every stop has a short story to explore.', about:'Follow the numbered story spaces. Open one to read and practice its conversation.', activity:'Read a story', colors:['#65b7a1','#f4e5ae','#6a7254'], icon:'story' },
-    caves: { stall:'Crystal counter', hello:'Welcome to Echo Caves! Listen closely as the sounds bounce around.', about:'The numbered spaces lead to sound pairs, shadowing, and sound rules. Try listening before you echo.', activity:'Practice a sound', colors:['#718ca5','#b7edf1','#45546b'], icon:'sound' },
-    patterns: { stall:'Pier boutique', hello:'Welcome to Pattern Pier! Build a sentence one piece at a time.', about:'Each numbered space is a sentence pattern. Visit one to practice using it.', activity:'Build a sentence', colors:['#e85a5a','#f5dab8','#2ec4b6'], icon:'sentence' },
-    beach: { stall:'Driftwood stall', hello:'Welcome to Bottle Beach! There are letters waiting along the shore.', about:'Open a numbered bottle space to read Jisu’s letter and write your reply.', activity:'Open a letter', colors:['#bc8b62','#f8ddb0','#6e8f9b'], icon:'bottle' },
-    light: { stall:'Lantern kiosk', hello:'Welcome to the Lighthouse! Look for useful signs on your way.', about:'The numbered spaces lead to signs and everyday manners. Explore one to see what it means.', activity:'Read a sign', colors:['#aab5a0','#f7df96','#536a70'], icon:'lighthouse' },
-    captain: { stall:'Naval stores', hello:'Welcome aboard! Check your course, plan, and progress here.', about:'The numbered spaces open today’s plan, your course, and what you can do.', activity:'See the plan', colors:['#708da0','#f0d99c','#384f62'], icon:'anchor' }
+    town: { stall:'Harbor stall', hello:'Welcome to Harbor Town! Find a conversation along the piers.', about:'Tap any conversation space along the piers to visit a townsperson and practice talking.', activity:'Try a conversation', colors:['#cf7958','#f5dba8','#75513f'], icon:'talk' },
+    lagoon: { stall:'Reed stall', hello:'Welcome to Story Lagoon! Every stop has a short story to explore.', about:'Follow the story spaces around the lagoon. Open one to read and practice its conversation.', activity:'Read a story', colors:['#65b7a1','#f4e5ae','#6a7254'], icon:'story' },
+    caves: { stall:'Crystal counter', hello:'Welcome to Echo Caves! Listen closely as the sounds bounce around.', about:'These crystal spaces lead to sound pairs, shadowing, and sound rules. Try listening before you echo.', activity:'Practice a sound', colors:['#718ca5','#b7edf1','#45546b'], icon:'sound' },
+    patterns: { stall:'Pier boutique', hello:'Welcome to Pattern Pier! Build a sentence one piece at a time.', about:'Each pattern space along the pier teaches a sentence frame. Visit one to practice using it.', activity:'Build a sentence', colors:['#e85a5a','#f5dab8','#2ec4b6'], icon:'sentence' },
+    beach: { stall:'Driftwood stall', hello:'Welcome to Bottle Beach! There are letters waiting along the shore.', about:'Open any bottle space along the shore to read Jisu’s letter and write your reply.', activity:'Open a letter', colors:['#bc8b62','#f8ddb0','#6e8f9b'], icon:'bottle' },
+    light: { stall:'Lantern kiosk', hello:'Welcome to the Lighthouse! Look for useful signs on your way.', about:'The lantern spaces lead to real signs and everyday manners. Explore one to see what it means.', activity:'Read a sign', colors:['#aab5a0','#f7df96','#536a70'], icon:'lighthouse' },
+    captain: { stall:'Naval stores', hello:'Welcome aboard! Check your course, plan, and progress here.', about:'The deck spaces open today’s plan, your course, and what you can do.', activity:'See the plan', colors:['#708da0','#f0d99c','#384f62'], icon:'anchor' }
   };
   var REGION_TOWN_PEOPLE = {
     cafe:{ species:'seahorse', body:'#e7a46b', belly:'#f7d4a1', accent:'#a9595d', dark:'#80505c' },
@@ -54195,7 +54676,7 @@ var ReefCraftedWorld = (function(){
       scyl(.065,.09,.22,'#d47d5a',.02,1.10,.16,10,'stone');
     }
     var stallPos=stall.position.clone(); root.remove(stall); stall.position.set(0,0,0);
-    stall=reef3dMerge(stall,view.rig,view.bake); stall.position.copy(stallPos);
+    stall=reef3dMerge(stall,view.rig,view.bake,64); stall.position.copy(stallPos);
     if(lhShopLand && (lhShopLand.ux || lhShopLand.uz)) stall.rotation.y=Math.atan2(-lhShopLand.ux,-lhShopLand.uz);
     root.add(stall);
     view._shopPos = { x: stall.position.x, z: stall.position.z };
@@ -54230,6 +54711,9 @@ var ReefCraftedWorld = (function(){
     var beak=smooth(actor,.043,'#935c42',0,1.0,.735); beak.scale.set(1,.48,.35);
     smooth(actor,.12,'#df9355',0,1.1,.5);
     var arm=smooth(actor,.21,'#df9355',side*.66,1.36,.18); arm.scale.set(.48,.9,.55);
+    // Bake & merge Bok's 33 procedural fallback primitives into 1-2 draw calls until his GLB attaches!
+    var actorPos=actor.position.clone(); root.remove(actor); actor.position.set(0,0,0);
+    actor=reef3dMerge(actor,view.rig,view.bake,64); actor.position.copy(actorPos); root.add(actor);
     // The visible body and cap carry the action.
     actor.traverse(function(o){ if(o.isMesh) o.userData.regionPerson='shop'; });
     stall.traverse(function(o){ if(o.isMesh) o.userData.regionPerson='shop'; });
@@ -54644,6 +55128,10 @@ var ReefCraftedWorld = (function(){
       tubRip.rotation.x=Math.PI/2; tubRip.position.y=0.53; tub.add(tubRip);
       var tubSh=new tbT.Mesh(new tbT.CircleGeometry(1.08,20),new tbT.MeshBasicMaterial({color:'#160d06',transparent:true,opacity:0.56,depthWrite:false}));
       tubSh.rotation.x=-Math.PI/2; tubSh.position.y=0.006; tub.add(tubSh);
+      if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+        var tbPos=tub.position.clone(); tub.position.set(0,0,0);
+        tub=reef3dMerge(tub,view.rig,view.bake,1200); tub.position.copy(tbPos);
+      }
       tub.userData.isContactShadow=true; tub.userData.isFixedBasin=true;
       actor.userData.contactShadow=tub; regionPeopleSyncShadow(actor); extraShadows.push(tub); root.add(tub);
       return tub;
@@ -54682,6 +55170,10 @@ var ReefCraftedWorld = (function(){
         cbPool.rotation.x=-Math.PI/2; cbPool.position.y=0.072; caveBokBasin.add(cbPool);
         var cbRing=new cvT.Mesh(new cvT.TorusGeometry(0.68,0.026,6,20),new cvT.MeshBasicMaterial({color:'#a8fdff',transparent:true,opacity:0.86}));
         cbRing.rotation.x=Math.PI/2; cbRing.position.y=0.076; caveBokBasin.add(cbRing);
+        if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+          var cbPos=caveBokBasin.position.clone(); caveBokBasin.position.set(0,0,0);
+          caveBokBasin=reef3dMerge(caveBokBasin,view.rig,view.bake,1200); caveBokBasin.position.copy(cbPos);
+        }
         caveBokBasin.userData.isContactShadow=true; caveBokBasin.userData.isFixedBasin=true;
         actor.userData.contactShadow=caveBokBasin; regionPeopleSyncShadow(actor); extraShadows.push(caveBokBasin); root.add(caveBokBasin);
       }
@@ -54716,7 +55208,7 @@ var ReefCraftedWorld = (function(){
           skinRoot=new T.Group();
           npc.children.slice().forEach(function(o){ if(o.userData.octopusSkin) skinRoot.add(o); });
         }
-        npc=reef3dMerge(npc,view.rig,view.bake);
+        npc=reef3dMerge(npc,view.rig,view.bake,64);
         var skinState=null;
         if(skinRoot){ var bakedSkin=regionOctopusMerge(skinRoot,view.rig,view.bake); npc.add(bakedSkin); skinState=regionOctopusSkin(bakedSkin,style.body,view.regionGround); }
         npc.userData.species=style.species;
@@ -54773,6 +55265,10 @@ var ReefCraftedWorld = (function(){
               var phRip=new phT.Mesh(new phT.TorusGeometry(pr,0.022,6,22),new phT.MeshBasicMaterial({color:'#b8fbff',transparent:true,opacity:0.86}));
               phRip.rotation.x=Math.PI/2; phRip.position.y=0.078; phBasin.add(phRip);
             });
+            if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+              var phPos=phBasin.position.clone(); phBasin.position.set(0,0,0);
+              phBasin=reef3dMerge(phBasin,view.rig,view.bake,1200); phBasin.position.copy(phPos);
+            }
             phBasin.userData.isContactShadow=true;
             phBasin.userData.isFixedBasin=true;
             npc.userData.contactShadow=phBasin;
@@ -54798,6 +55294,10 @@ var ReefCraftedWorld = (function(){
             cfPool.rotation.x=-Math.PI/2; cfPool.position.y=0.168; cfBasin.add(cfPool);
             var cfRip=new cfT.Mesh(new cfT.TorusGeometry(0.42,0.020,6,20),new cfT.MeshBasicMaterial({color:'#bdfbff',transparent:true,opacity:0.86}));
             cfRip.rotation.x=Math.PI/2; cfRip.position.y=0.174; cfBasin.add(cfRip);
+            if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+              var cfPos=cfBasin.position.clone(); cfBasin.position.set(0,0,0);
+              cfBasin=reef3dMerge(cfBasin,view.rig,view.bake,1200); cfBasin.position.copy(cfPos);
+            }
             cfBasin.userData.isContactShadow=true;
             cfBasin.userData.isFixedBasin=true;
             npc.userData.contactShadow=cfBasin;
@@ -54817,7 +55317,7 @@ var ReefCraftedWorld = (function(){
       var y=deck.y||0;
       marker=new T.Group();
       makeMarine(marker,regionPersonMeta(view.region).style,'host');
-      marker=reef3dMerge(marker,view.rig,view.bake);
+      marker=reef3dMerge(marker,view.rig,view.bake,64);
       if(id==='beach'){
         var motion=new T.Group(); marker.children.slice().forEach(function(o){ motion.add(o); }); marker.add(motion); marker.userData.deliveryMotion=motion;
       }
@@ -62305,6 +62805,7 @@ var JamboreeVisuals = (function(){
   // (Sun-glitter InstancedMesh + Shoreline foam rings + Caustic shimmer planes)
   // --------------------------------------------------------------------------
   function buildOceanLayer(THREE, st, view){
+    if(typeof R3 !== 'undefined' && R3.q >= 2) return;
     var center = getSceneCenter(view);
     var group = new THREE.Group();
     group.name = 'jv-ocean';
@@ -62527,29 +63028,32 @@ var JamboreeVisuals = (function(){
     var beamTex = makeBeamTex(THREE, st);
     var glowTex = makeSoftGlowTex(THREE, st);
 
-    // 1. Soft additive diagonal sunbeams (6 meshes)
+    var isMobJv = typeof R3 !== 'undefined' && R3.q >= 2;
+    // 1. Soft additive diagonal sunbeams (6 meshes on desktop; hidden on mobile GPU to save fill-rate & draw calls)
     var rayGroup = new THREE.Group();
     rayGroup.name = 'jv-godrays';
-    var rayGeo = trackRes(st, new THREE.PlaneGeometry(3.2, 18));
-    var rayMat = trackRes(st, new THREE.MeshBasicMaterial({
-      map: beamTex, color: 0xfff4cc, transparent: true, opacity: 0.15,
-      depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false
-    }));
-    var rayOffsets = [
-      [-8, -6], [6, -10], [-14, 4], [12, 6], [0, -16], [16, -2]
-    ];
-    for(var r = 0; r < rayOffsets.length; r++){
-      var rm = makeNoRaycast(new THREE.Mesh(rayGeo, rayMat));
-      var rx = center.x + rayOffsets[r][0], rz = center.z + rayOffsets[r][1];
-      rm.position.set(rx, groundHeight(view, rx, rz) + 7.5, rz);
-      rm.rotation.z = -0.26;
-      rm.rotation.y = r * 0.55;
-      rayGroup.add(rm);
+    if(!isMobJv){
+      var rayGeo = trackRes(st, new THREE.PlaneGeometry(3.2, 18));
+      var rayMat = trackRes(st, new THREE.MeshBasicMaterial({
+        map: beamTex, color: 0xfff4cc, transparent: true, opacity: 0.15,
+        depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false
+      }));
+      var rayOffsets = [
+        [-8, -6], [6, -10], [-14, 4], [12, 6], [0, -16], [16, -2]
+      ];
+      for(var r = 0; r < rayOffsets.length; r++){
+        var rm = makeNoRaycast(new THREE.Mesh(rayGeo, rayMat));
+        var rx = center.x + rayOffsets[r][0], rz = center.z + rayOffsets[r][1];
+        rm.position.set(rx, groundHeight(view, rx, rz) + 7.5, rz);
+        rm.rotation.z = -0.26;
+        rm.rotation.y = r * 0.55;
+        rayGroup.add(rm);
+      }
     }
     st.root.add(rayGroup);
 
-    // 2. Drifting petals / dust motes (InstancedMesh, 48 particles < 60)
-    var MOTE_N = 48;
+    // 2. Drifting petals / dust motes (InstancedMesh, 48 desktop / 24 mobile)
+    var MOTE_N = isMobJv ? 24 : 48;
     var moteGeo = trackRes(st, new THREE.PlaneGeometry(0.11, 0.11));
     var moteMat = trackRes(st, new THREE.MeshBasicMaterial({
       map: glowTex, color: 0xfff6dd, transparent: true, opacity: 0.36,
@@ -62557,6 +63061,7 @@ var JamboreeVisuals = (function(){
     }));
     var motes = makeNoRaycast(new THREE.InstancedMesh(moteGeo, moteMat, MOTE_N));
     motes.frustumCulled = false;
+    if(isMobJv && view && view.region) motes.visible = false;
     var moteData = [];
     for(var m = 0; m < MOTE_N; m++){
       moteData.push({
@@ -62575,7 +63080,7 @@ var JamboreeVisuals = (function(){
     var gullMat = trackRes(st, new THREE.MeshBasicMaterial({
       color: 0xfafcff, side: THREE.DoubleSide, fog: true
     }));
-    for(var g = 0; g < 4; g++){
+    for(var g = 0; g < (isMobJv ? 0 : 4); g++){
       var gg = new THREE.Group();
       var lw = makeNoRaycast(new THREE.Mesh(gullGeo, gullMat));
       var rw = makeNoRaycast(new THREE.Mesh(gullGeo, gullMat));
@@ -63109,7 +63614,7 @@ var JamboreeVisuals = (function(){
     // 6. Reactive darting fish school near Shelly
     if(st.fish){
       var rid = view.region && view.region.id;
-      var dryRegion = (rid === 'town' || rid === 'captain' || rid === 'caves' || rid === 'light');
+      var dryRegion = (rid === 'town' || rid === 'captain' || rid === 'caves' || rid === 'light' || (rid === 'beach' && typeof R3 !== 'undefined' && R3.q >= 2));
       st.fish.mesh.visible = !dryRegion;
       if(!dryRegion && doInst){
         var moving = !!view.moving;
@@ -64461,7 +64966,24 @@ var JamboreeRegions = (function(){
   }
 
   function ownGeo(st, g){ if(st && g) st.geos.push(g); return g; }
-  function ownMat(st, m){ if(st && m) st.mats.push(m); return m; }
+  function ownMat(st, m){
+    var THREE = T();
+    if(m && m.isMeshStandardMaterial && typeof R3 !== 'undefined' && R3.q >= 2 && THREE && THREE.MeshLambertMaterial){
+      var opts = {
+        color: m.color ? m.color.getHex() : 0xffffff,
+        transparent: !!m.transparent,
+        opacity: m.opacity != null ? m.opacity : 1,
+        side: m.side,
+        depthWrite: m.depthWrite
+      };
+      if(m.map) opts.map = m.map;
+      if(m.emissive){ opts.emissive = m.emissive.getHex(); opts.emissiveIntensity = m.emissiveIntensity != null ? m.emissiveIntensity : 1; }
+      m.dispose();
+      m = new THREE.MeshLambertMaterial(opts);
+    }
+    if(st && m) st.mats.push(m);
+    return m;
+  }
   function ownTex(st, t){ if(st && t) st.texs.push(t); return t; }
   function addTimer(st, id){ if(st && id) st.timers.push(id); return id; }
   function groundYAt(view, x, z){
@@ -64626,6 +65148,9 @@ var JamboreeRegions = (function(){
       slot.add(keep);
       museumGrp.add(slot);
     }
+    if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+      museumGrp = reef3dMerge(museumGrp, view.rig, view.bake, 160);
+    }
     st.group.add(museumGrp);
     st.trophiesGroup = museumGrp;
 
@@ -64639,11 +65164,17 @@ var JamboreeRegions = (function(){
     var frameMat = ownMat(st, new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.75 }));
     var frame = new THREE.Mesh(ownGeo(st, new THREE.BoxGeometry(1.75, 1.18, 0.08)), frameMat);
     frame.position.y = 1.05;
-    boardGrp.add(frame);
-
     var legGeo = ownGeo(st, new THREE.CylinderGeometry(0.04, 0.04, 0.9, 8));
-    var legL = new THREE.Mesh(legGeo, frameMat); legL.position.set(-0.65, 0.45, 0); boardGrp.add(legL);
-    var legR = new THREE.Mesh(legGeo, frameMat); legR.position.set(0.65, 0.45, 0); boardGrp.add(legR);
+    var legL = new THREE.Mesh(legGeo, frameMat); legL.position.set(-0.65, 0.45, 0);
+    var legR = new THREE.Mesh(legGeo, frameMat); legR.position.set(0.65, 0.45, 0);
+    if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+      var fGrp = new THREE.Group(); fGrp.add(frame, legL, legR);
+      boardGrp.add(reef3dMerge(fGrp, view.rig, view.bake, 1200));
+    } else {
+      boardGrp.add(frame);
+      boardGrp.add(legL);
+      boardGrp.add(legR);
+    }
 
     var cv = document.createElement('canvas');
     cv.width = 512; cv.height = 320;
@@ -64680,6 +65211,9 @@ var JamboreeRegions = (function(){
     horn.position.set(-0.08, 0.52, -0.05);
     horn.rotation.z = -0.65;
     gramGrp.add(horn);
+    if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+      gramGrp = reef3dMerge(gramGrp, view.rig, view.bake, 160);
+    }
     st.group.add(gramGrp);
   }
 
@@ -64990,6 +65524,9 @@ var JamboreeRegions = (function(){
       var sm = new THREE.Mesh(stoneGeo, stoneMat);
       sm.position.set(-2.4 + i * 1.2, -0.28, -3.2 + (i % 2) * 0.35);
       sbGrp.add(sm);
+    }
+    if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+      sbGrp = reef3dMerge(sbGrp, view.rig, view.bake, 64);
     }
     sbGrp.visible = false;
     st.group.add(sbGrp);
@@ -65680,6 +66217,11 @@ var JamboreeRegions = (function(){
       var awning = new THREE.Mesh(ownGeo(st, new THREE.BoxGeometry(0.98, 0.14, 0.68)), awningMat);
       awning.position.y = 1.14;
       cart.add(awning);
+      if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+        var cPos = cart.position.clone(); cart.position.set(0, 0, 0);
+        cart = reef3dMerge(cart, view.rig, view.bake, 1200);
+        cart.position.copy(cPos);
+      }
 
       st.group.add(cart);
       st.nightCarts.push({ grp: cart, awningMat: awningMat });
@@ -66100,22 +66642,22 @@ window.JamboreeRegions = JamboreeRegions;
     var st = document.createElement('style');
     st.id = JP_STYLE_ID;
     st.textContent =
-      '.jp-modal{position:absolute;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:rgba(9,24,42,.56);backdrop-filter:blur(4px);padding:10px;}' +
-      '.jp-card{width:min(520px,96vw);max-height:92vh;overflow:hidden;border-radius:18px;background:linear-gradient(160deg,#fffdf6,#eef8fb);color:#173247;box-shadow:0 18px 42px rgba(7,20,34,.35);border:2px solid rgba(255,214,102,.7);padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-family:inherit;}' +
+      '.jp-modal{position:fixed;inset:0;z-index:9050;display:flex;align-items:center;justify-content:center;background:rgba(9,24,42,.56);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px));}' +
+      '.jp-card{width:min(520px,100%);max-height:calc(100dvh - 24px);overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;border-radius:18px;background:linear-gradient(160deg,#fffdf6,#eef8fb);color:#173247;box-shadow:0 18px 42px rgba(7,20,34,.35);border:2px solid rgba(255,214,102,.7);padding:12px 14px;display:flex;flex-direction:column;gap:8px;font-family:inherit;}' +
       '.jp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}' +
       '.jp-head h3{margin:0;font-size:16px;line-height:1.2;}' +
-      '.jp-pill{background:#fff3c4;border:1px solid #f0c44d;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;}' +
+      '.jp-pill{background:#fff3c4;border:1px solid #f0c44d;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;flex:none;}' +
       '.jp-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}' +
       '.jp-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}' +
-      '@media(max-width:460px){.jp-grid3{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}.jp-card{padding:10px;gap:6px;}}' +
       '.jp-tile{background:#fff;border:1.5px solid #cfe6ef;border-radius:12px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;}' +
-      '.jp-tile b{font-size:12px;line-height:1.2;}.jp-tile small{font-size:10px;color:#4f6d82;line-height:1.15;}' +
+      '.jp-tile b{font-size:12px;line-height:1.2;}.jp-tile small{font-size:10px;color:#4f6d82;line-height:1.18;}' +
       '.jp-emoji{font-size:22px;line-height:1;}' +
-      '.jp-btn{border:none;border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;background:#e1f2f7;color:#143b54;}' +
+      '.jp-btn{border:none;border-radius:10px;padding:7px 11px;min-height:34px;font-size:12px;font-weight:700;cursor:pointer;background:#e1f2f7;color:#143b54;}' +
       '.jp-btn.main{background:#ff9f43;color:#fff;}' +
       '.jp-btn.good{background:#2ec4b6;color:#fff;}' +
       '.jp-btn:disabled{opacity:.45;cursor:not-allowed;}' +
       '.jp-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}' +
+      '@media(max-width:520px){.jp-grid3{grid-template-columns:1fr;gap:7px;}.jp-card{padding:11px 12px;gap:7px;}.jp-tile{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;text-align:left;padding:8px 10px;gap:6px 10px;}.jp-tile .jp-emoji{font-size:24px;grid-row:span 2;justify-self:center;}.jp-tile .jp-info{display:flex;flex-direction:column;gap:2px;min-width:0;}.jp-tile b{font-size:13px;}.jp-tile small{font-size:11px;}.jp-tile .jp-row{grid-column:3;grid-row:span 2;width:auto !important;flex-direction:column;align-items:stretch;gap:4px;}}' +
       '.jp-bar{height:8px;width:100%;background:#d8edf3;border-radius:999px;overflow:hidden;}' +
       '.jp-bar>i{display:block;height:100%;background:linear-gradient(90deg,#2ec4b6,#ffb703);transition:width .1s linear;}' +
       '.jp-kiko-hint{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);z-index:38;max-width:min(320px,88vw);background:#fffef8;color:#163348;border:2px solid #ffd166;border-radius:16px;padding:7px 12px;font-size:13px;font-weight:600;box-shadow:0 8px 20px rgba(8,25,40,.22);display:flex;align-items:center;gap:7px;cursor:pointer;}' +
@@ -66200,6 +66742,11 @@ window.JamboreeRegions = JamboreeRegions;
   function jpMat(color, opts){
     var THREE = window.THREE;
     if(!THREE) return null;
+    if(typeof R3 !== 'undefined' && R3.q >= 2){
+      var o = Object.assign({ color: color }, opts || {});
+      delete o.roughness; delete o.metalness;
+      return new THREE.MeshLambertMaterial(o);
+    }
     return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.45, metalness: 0.1 }, opts || {}));
   }
 
@@ -66222,6 +66769,8 @@ window.JamboreeRegions = JamboreeRegions;
     if(!view || !view.wrap) return null;
     jpInjectStyles();
     jpCloseModal(view);
+    document.querySelectorAll('.r3-panel, .r3-map').forEach(function(n){ n.remove(); });
+    document.querySelectorAll('.r3-menu.open').forEach(function(n){ n.remove(); });
     var ctx = jpEnsureCtx(view);
     var el = document.createElement('div');
     el.className = 'jp-modal';
@@ -66299,13 +66848,24 @@ window.JamboreeRegions = JamboreeRegions;
     g3.add(jpMesh(new THREE.CylinderGeometry(0.035, 0.045, 0.12, 10), jpMat('#ffd166'), -0.14, 0.08, 0));
     g3.position.set(basePos.x + 0.42, basePos.y, basePos.z);
 
-    [g1, g2, g3].forEach(function(g, idx){
-      g.userData.baseY = basePos.y;
-      g.userData.phase = idx * 1.4;
-      ctx.root.add(g);
-      ctx.counterProps.push(g);
-      jpTrack(ctx, g);
-    });
+    if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+      var allG = new THREE.Group();
+      allG.add(g1, g2, g3);
+      var mergedProps = reef3dMerge(allG, view.rig, view.bake, 1200);
+      mergedProps.userData.baseY = 0;
+      mergedProps.userData.phase = 0;
+      ctx.root.add(mergedProps);
+      ctx.counterProps.push(mergedProps);
+      jpTrack(ctx, mergedProps);
+    } else {
+      [g1, g2, g3].forEach(function(g, idx){
+        g.userData.baseY = basePos.y;
+        g.userData.phase = idx * 1.4;
+        ctx.root.add(g);
+        ctx.counterProps.push(g);
+        jpTrack(ctx, g);
+      });
+    }
   }
 
   function jpOpenBokShop(view){
@@ -66317,9 +66877,9 @@ window.JamboreeRegions = JamboreeRegions;
         var own = jp.items[it.id] || 0;
         return '<div class="jp-tile">' +
           '<span class="jp-emoji" aria-hidden="true">' + it.emoji + '</span>' +
-          '<b>' + jpEsc(it.name) + '</b>' +
+          '<div class="jp-info"><b>' + jpEsc(it.name) + '</b>' +
           '<small>' + jpEsc(it.ko) + ' · ' + jpEsc(it.desc) + '</small>' +
-          '<small>Owned: <b>' + own + '</b></small>' +
+          '<small>Owned: <b>' + own + '</b></small></div>' +
           '<div class="jp-row" style="width:100%;justify-content:center">' +
             '<button type="button" class="jp-btn main" data-jp-buy="' + it.id + '"' + (shells < it.cost ? ' disabled' : '') + '>🐚 ' + it.cost + '</button>' +
             '<button type="button" class="jp-btn good" data-jp-use="' + it.id + '"' + (own < 1 ? ' disabled' : '') + '>Use</button>' +
@@ -67726,6 +68286,7 @@ window.JamboreeRegions = JamboreeRegions;
   // A modal panel over the board (shop, Chance Time, pearl, minigames). Returns the panel's body element.
   function reef3dPanel(view, cls, html){
     var old = view.wrap.querySelector('.r3-panel'); if(old) old.remove();
+    document.querySelectorAll('.jp-modal, .r3-map').forEach(function(n){ n.remove(); });
     var el = document.createElement('div'); el.className = 'r3-panel ' + (cls || ''); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.innerHTML = '<div class="r3-panel-card">' + html + '</div>';
     el.addEventListener('click', function(e){ e.stopPropagation(); });
@@ -68007,7 +68568,7 @@ window.JamboreeRegions = JamboreeRegions;
     var g = games.find(function(x){ return x.id === id; }) || games[Math.floor(Math.random() * games.length)];
     var el = reef3dPanel(view, 'r3-mini', '<div class="r3-mini-intro"><p class="r3-mini-tag">' + (practice ? 'Minigame corner' : 'Minigame time!') + '</p>' +
       '<div class="r3-panel-e" aria-hidden="true">' + reefGameIcon(g, 'r3-gameic') + '</div><h3>' + esc(g.name) + '</h3><p>' + esc(g.how) + '</p>' +
-      '<div class="r3-panel-row"><button type="button" class="r3-btn main" data-go>Play!</button>' + (practice ? '' : '<button type="button" class="r3-btn" data-skip>Skip</button>') + '</div></div>');
+      '<div class="r3-panel-row"><button type="button" class="r3-btn main" data-go>Play!</button><button type="button" class="r3-btn" data-skip>' + (practice ? 'Back' : 'Skip') + '</button></div></div>');
     try { Sound.sessionStart(); } catch(e){}
     reefMusicUpdate();   // the game song comes in
     var shut = function(){ el.remove(); reefMusicUpdate(); };
@@ -68416,9 +68977,11 @@ window.JamboreeRegions = JamboreeRegions;
   }
   // Treasure map: fast-travel within this island, or sail from the Harbor Dock to other islands.
   function reef3dMap(view, fromZoom, initialTab){
+    document.querySelectorAll('.r3-map, .jp-modal').forEach(function(n){ n.remove(); });
     var sp = view.spaces, minX = -8, maxX = 8, minZ = 0, maxZ = 2;
     sp.forEach(function(s){ minX = Math.min(minX, s.x - 2); maxX = Math.max(maxX, s.x + 2); minZ = Math.min(minZ, s.z - 2); maxZ = Math.max(maxZ, s.z + 2); });
-    var W = 300, H = sp.loop ? Math.max(340, Math.min(540, (maxZ - minZ) / (maxX - minX) * 300)) : Math.max(420, (maxZ - minZ) * 13);
+    var shortH = typeof innerHeight === 'number' && innerHeight < 520 ? Math.max(190, innerHeight - 155) : 540;
+    var W = 300, H = sp.loop ? Math.max(Math.min(340, shortH), Math.min(shortH, (maxZ - minZ) / (maxX - minX) * 300)) : Math.max(Math.min(420, shortH), Math.min(shortH, (maxZ - minZ) * 13));
     function px(s){ return ((s.x - minX) / (maxX - minX)) * (W - 60) + 30; }
     function py(s){ return ((maxZ - s.z) / (maxZ - minZ)) * (H - 60) + 30; }
     var d = reef3dPathLines(sp).map(function(ln){ return 'M' + ln.map(function(s){ return px(s).toFixed(1) + ' ' + py(s).toFixed(1); }).join('L'); }).join(' ');
@@ -68431,8 +68994,11 @@ window.JamboreeRegions = JamboreeRegions;
       var x = px(s), y = py(s);
       var isDock = s.i === 0;
       var name = isDock ? 'Harbor Dock (Sail)' : s.kind === 'deck' ? s.item.d.name : s.kind === 'treasure' ? (view.region ? 'Treasure cache' : 'Aquarium') : (view.region ? 'Bonus bottle' : 'Story Bottle');
-      var em = isDock ? '⚓' : s.kind === 'deck' ? s.item.d.emoji : s.kind === 'treasure' ? '🐠' : '🍾';
-      return '<button type="button" class="r3-map-spot'+(isDock ? ' ready' : s.kind === 'deck' ? ' ' + s.item.state : '')+'" data-r3-select="'+s.i+'" data-map-x="'+(x / W)+'" data-map-y="'+(y / H)+'" style="left:'+(x / W * 100).toFixed(1)+'%;top:'+y.toFixed(0)+'px" aria-label="Select '+esc(name)+'" aria-pressed="false">' +
+      var em = isDock ? ccIcon('anchor')
+        : s.kind === 'deck' ? (s.item.d.icon && typeof ccIcon === 'function' && CC_ICONS[s.item.d.icon] ? ccIcon(s.item.d.icon) : s.item.d.emoji)
+        : s.kind === 'treasure' ? (typeof ccIcon === 'function' ? ccIcon(view.region ? 'sparkle' : 'fish') : '🐠')
+        : (typeof ccIcon === 'function' ? ccIcon('bottle') : '🍾');
+      return '<button type="button" class="r3-map-spot'+(isDock ? ' ready' : s.kind === 'deck' ? ' ' + s.item.state : '')+'" data-r3-select="'+s.i+'" data-map-x="'+(x / W)+'" data-map-y="'+(y / H)+'" style="left:'+(x / W * 100).toFixed(1)+'%;top:'+(y / H * 100).toFixed(1)+'%" aria-label="Select '+esc(name)+'" aria-pressed="false">' +
         '<span class="r3-map-em" aria-hidden="true">'+em+'</span></button>';
     }).join('');
     var me = sp[view.at];
@@ -68456,7 +69022,7 @@ window.JamboreeRegions = JamboreeRegions;
         '<path d="'+d+'" fill="none" stroke="rgba(130,248,244,.34)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>' +
         '<path d="'+d+'" fill="none" stroke="#ebd198" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>' +
         '<path d="'+d+'" fill="none" stroke="#9e6d36" stroke-width="2.4" stroke-dasharray="4 7" stroke-linecap="round"/>' + dots + '</svg>' + spots +
-        '<span class="r3-map-me" style="left:'+(px(me) / W * 100).toFixed(1)+'%;top:'+py(me).toFixed(0)+'px" aria-hidden="true">'+reefGuideMini(view.night)+'</span>' +
+        '<span class="r3-map-me" style="left:'+(px(me) / W * 100).toFixed(1)+'%;top:'+(py(me) / H * 100).toFixed(1)+'%" aria-hidden="true">'+reefGuideMini(view.night)+'</span>' +
       '</div></div>' + (sea ? reefSeaHTML(view) : '') + '</div>';
     var cleanupMap = function(){};
     function close(){
@@ -68483,7 +69049,8 @@ window.JamboreeRegions = JamboreeRegions;
       if(isDock && view.at === 0 && sea){
         ov.querySelector('.r3-map-info').innerHTML = '<b>⚓ Harbor Dock</b><button type="button" class="r3-btn main" data-sea-tab="sea">Sail to another island →</button>';
       } else {
-        ov.querySelector('.r3-map-info').innerHTML = '<b>'+esc(name)+'</b><button type="button" class="r3-btn main" data-r3-go="'+i+'">'+(isDock ? 'Go to ⚓ Dock' : 'Swim to '+esc(name))+'</button>';
+        var goLabel = isDock ? 'Go to ⚓ Dock' : (typeof reefNaturalGo === 'function' ? reefNaturalGo(name, view.region && view.region.id) : 'Visit ' + name);
+        ov.querySelector('.r3-map-info').innerHTML = '<b>'+esc(name)+'</b><button type="button" class="r3-btn main" data-r3-go="'+i+'">'+esc(goLabel)+'</button>';
       }
       var goBtn = ov.querySelector('[data-r3-go], [data-sea-tab="sea"]');
       if(goBtn) goBtn.focus();
@@ -68524,8 +69091,8 @@ window.JamboreeRegions = JamboreeRegions;
     var out = view.outskirts;
     if(!view.zoomNow || view.zoomNow < .002){
       view.zoomNow = 0;
-      if(view.flyIn && (view.region || view.spaces.loop)) out = reef3dOutskirts(view);
-      if(out) out.visible = !!view.flyIn;
+      if(view.flyIn && (typeof R3 === 'undefined' || R3.q < 2) && (view.region || view.spaces.loop)) out = reef3dOutskirts(view);
+      if(out) out.visible = !!view.flyIn && (typeof R3 === 'undefined' || R3.q < 2);
       return false;
     }
     out = reef3dOutskirts(view); if(out) out.visible = view.zoomNow > .2;   // once the camera has risen a little, so nothing pops in beside her
@@ -68945,14 +69512,13 @@ window.JamboreeRegions = JamboreeRegions;
        r.open ? '<button type="button" class="r3-btn main" data-sea-go="' + r.id + '">' + ccIcon(r.icon || 'story') + ' Open ' + esc(r.openAs || r.name) + '</button>' :
        '<span class="r3-sea-soon">' + ccIcon('sparkle') + ' Opening soon</span>');
     if(focusAction){ var action = box.querySelector('button'); if(action) action.focus(); }
-    try { Speech.speak(r.say); } catch(e){}
   }
   // Leaves the board for an open region: the map closes and the water covers the change, as when diving into a deck
   function reefSeaGo(ov, id){
     var r = REEF_REGIONS.find(function(x){ return x.id === id; }), fn = id === 'cove' ? goHomeNow : r && { openLagoon: openLagoon, openTown: openTown, openCaves: openCaves, openPatterns: openPatterns, openBeach: openBeach, openLight: openLight, openCaptain: openCaptain }[r.go];
     if(!fn) return;
     try { Speech.stop(); } catch(e){}
-    ov.remove();
+    document.querySelectorAll('.r3-map').forEach(function(n){ n.remove(); });
     try { Sound.bloop(520); } catch(e){}
     regionTravel(id, fn);
   }
@@ -70342,10 +70908,22 @@ window.JamboreeRegions = JamboreeRegions;
           var was = view;
           if(view) reef3dDispose(view);
           view = R3.view = reef3dBuild(rw, zones, models); view.key = key;
-          if(reef3dShellyAttach(view, R3.shellyModel)){
+          var heroGltf = view.night ? R3.lumiModel : R3.shellyModel;
+          if(reef3dShellyAttach(view, heroGltf)){
             view.crabFit = reefCrabExtent(view.guide) * .7;
             reefCrabFit(view.crab, view.crabFit);
             view.crabGap = reefCrabExtent(view.guide) / 2 + view.crabFit / 2 + .2;
+          } else if(view.night && typeof reef3dLumiLoad === 'function'){
+            reef3dLumiLoad().then(function(lGltf){
+              if(!lGltf || R3.view !== view || !view.night) return;
+              R3.lumiModel = lGltf;
+              if(reef3dShellyAttach(view, lGltf)){
+                view.crabFit = reefCrabExtent(view.guide) * .7;
+                reefCrabFit(view.crab, view.crabFit);
+                view.crabGap = reefCrabExtent(view.guide) / 2 + view.crabFit / 2 + .2;
+                reef3dHat(view);
+              }
+            });
           }
           if(region && typeof window.regionBoardDecorate === 'function') window.regionBoardDecorate(view, region);
           if(region) regionPeopleBuild(view);
@@ -70408,8 +70986,14 @@ window.JamboreeRegions = JamboreeRegions;
   }
 
   function reef3dBoardAssets(){
-    return Promise.all([reef3dModels(), reef3dShellyLoad(), window.ReefTileArt.loadSurface()]).then(function(assets){
-      R3.shellyModel = assets[1]; R3.shellyReady = true;
+    var heroLoad = reefNight() && typeof reef3dLumiLoad === 'function' ? reef3dLumiLoad() : reef3dShellyLoad();
+    return Promise.all([reef3dModels(), heroLoad, window.ReefTileArt.loadSurface()]).then(function(assets){
+      if(assets[1] && assets[1].userData && assets[1].userData.reefHeroKind === 'lumi') R3.lumiModel = assets[1];
+      else R3.shellyModel = assets[1];
+      R3.shellyReady = true;
+      // Pre-warm the opposite day/night hero quietly in the background so switching Day <-> Night is instant!
+      if(reefNight()){ reef3dShellyLoad().then(function(g){ if(g) R3.shellyModel = g; }); }
+      else if(typeof reef3dLumiLoad === 'function'){ reef3dLumiLoad().then(function(g){ if(g) R3.lumiModel = g; }); }
       return assets[0];
     });
   }
@@ -70466,10 +71050,14 @@ window.JamboreeRegions = JamboreeRegions;
     reef3dLoad().then(function(){
       return Promise.all([
         reef3dModels(),
-        !reefNight() && typeof reef3dShellyLoad === 'function' ? reef3dShellyLoad() : Promise.resolve(null)
+        reefNight() ? (typeof reef3dLumiLoad === 'function' ? reef3dLumiLoad() : Promise.resolve(null))
+          : (typeof reef3dShellyLoad === 'function' ? reef3dShellyLoad() : Promise.resolve(null))
       ]);
     }).then(function(res){
-      if(res[1]) R3.shellyModel = res[1];
+      if(res[1]){
+        if(res[1].userData && res[1].userData.reefHeroKind === 'lumi') R3.lumiModel = res[1];
+        else R3.shellyModel = res[1];
+      }
       attach(res[0]);
     }, function(){ document.body.classList.remove('r3-lobby'); });
   }
@@ -71033,13 +71621,18 @@ window.JamboreeRegions = JamboreeRegions;
     var t0 = performance.now();
     var view = { wrap: wrap, renderer: renderer, scene: scene, cam: cam, night: night, guide: guide, caus: caus, rays: rays, fish: fish, mixers: mixers, crab: crab, crabHome: crabHome, leaving: null, spareCrab: null,
       food: [], target: new THREE.Vector3(0, 4, -1), vel: new THREE.Vector3(), t0: t0, lastT: t0, wanderAt: t0 + 2600, kit: kit, bake: bake, floorY: -.15, baked: true, blobG: blobG, blobC: blobC, groundY: groundY, portrait: null, moving: false, disposed: false };
-    // Mount the real hero Shelly GLB in day mode so the intro turtle matches the board cast.
-    if(!night && typeof reef3dShellyAttach === 'function'){
-      if(typeof R3 !== 'undefined' && R3 && R3.shellyModel) reef3dShellyAttach(view, R3.shellyModel);
-      else if(typeof reef3dShellyLoad === 'function'){
-        reef3dShellyLoad().then(function(gltf){
-          if(gltf && !view.disposed && !view.night){
-            if(typeof R3 !== 'undefined' && R3) R3.shellyModel = gltf;
+    // Mount the real crafted hero GLB (Shelly by day, Lumi by night) so the lobby guide matches the board cast 1:1.
+    if(typeof reef3dShellyAttach === 'function'){
+      var cachedHero = night ? (typeof R3 !== 'undefined' && R3 && R3.lumiModel) : (typeof R3 !== 'undefined' && R3 && R3.shellyModel);
+      var heroLoader = night ? (typeof reef3dLumiLoad === 'function' && reef3dLumiLoad) : (typeof reef3dShellyLoad === 'function' && reef3dShellyLoad);
+      if(cachedHero) reef3dShellyAttach(view, cachedHero);
+      else if(heroLoader){
+        heroLoader().then(function(gltf){
+          if(gltf && !view.disposed && view.night === night){
+            if(typeof R3 !== 'undefined' && R3){
+              if(night) R3.lumiModel = gltf;
+              else R3.shellyModel = gltf;
+            }
             reef3dShellyAttach(view, gltf);
           }
         });
@@ -72095,6 +72688,10 @@ window.JamboreeRegions = JamboreeRegions;
 
 .ask-btn.ask-inline{position:static;flex:none;width:44px;height:44px;min-width:44px;padding:5px;left:auto;bottom:auto;z-index:auto;box-shadow:none;justify-content:center;margin-left:auto}
 .ask-inline > span:last-child{display:none}
+body:not(.r3-full):not(.r3-lobby):not(.rpg-lesson) #app{ padding-bottom:max(78px, calc(66px + env(safe-area-inset-bottom, 0px))); }
+@media (max-width:480px){
+  .ask-btn:not(.ask-inline){ left:max(10px, env(safe-area-inset-left,0px)); bottom:max(10px, env(safe-area-inset-bottom,0px)); padding:6px !important; }
+}
 /* end of src/css/ask.css */
 </style>
 <style id="reef">
@@ -73248,11 +73845,12 @@ body.reef-calm .r3-prize-card, body.reef-calm .r3-prize-e, body.reef-calm .r3-pr
 .r3-map-close{ border:none; cursor:pointer; width:42px; height:42px; border-radius:50%; font-size:1.1rem; font-weight:800; background:#fff8e6; color:#4a3115; box-shadow:0 3px 0 #b08d5a; }
 .r3-map-hint{ margin:2px 0 10px; font-weight:800; opacity:.8; }
 .r3-map-board{ position:relative; }
-.r3-map-board svg{ position:absolute; inset:0; width:100%; height:100%; }
+.r3-map-board > svg{ position:absolute; inset:0; width:100%; height:100%; }
 .r3-map-board .r3-map-leaders{ pointer-events:none; }
 .r3-map-leaders line{ stroke:#a8814f; stroke-width:1.5; stroke-linecap:round; opacity:.7; }
 .r3-map-spot{ position:absolute; z-index:1; transform:translate(-50%, -50%); width:44px; height:44px; display:grid; place-items:center; border:none; background:none; cursor:pointer; padding:0; font:inherit; color:inherit; }
-.r3-map-em{ width:38px; height:38px; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.2rem; background:#fff8e6; box-shadow:0 0 0 2px #a8814f, 0 3px 0 #a8814f; }
+.r3-map-em{ width:38px; height:38px; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.2rem; color:#1d6d76; background:#fff8e6; box-shadow:0 0 0 2px #a8814f, 0 3px 0 #a8814f; }
+.r3-map-em .cc-ic{ width:21px; height:21px; display:block; }
 .r3-map-spot.ready .r3-map-em{ box-shadow:0 0 0 3px #b5452f, 0 3px 0 #8a3322; }
 .r3-map-spot.done .r3-map-em{ box-shadow:0 0 0 3px #3f7a57, 0 3px 0 #2c5a40; }
 .r3-map-spot.picked .r3-map-em{ outline:3px solid #e8a33d; outline-offset:3px; }
@@ -73656,20 +74254,39 @@ body.r3-full section.rb-root .rb-overlay{ top:max(12px, env(safe-area-inset-top,
 body.r3-full section.rb-root .rb-actions{ position:fixed; top:max(12px, env(safe-area-inset-top, 0px)); right:max(14px, env(safe-area-inset-right, 0px));
   z-index:46; display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; gap:6px; pointer-events:auto; }
 body.r3-full section.rb-root .rb-actions button{ display:inline-flex; align-items:center; justify-content:center; gap:5px; min-height:40px; height:40px; box-sizing:border-box;
-  padding:6px 12px; border-radius:999px; font:800 .94rem/1 'Baloo 2',sans-serif; }
+  padding:6px 13px; border-radius:999px; border:2px solid #e2c07a; background:linear-gradient(180deg, #fffaf0, #f6e6c2); color:#3c2712;
+  font:800 .94rem/1 'Baloo 2',sans-serif; box-shadow:0 3px 0 #b88d4c, 0 8px 18px rgba(18,46,56,.20); backdrop-filter:none; -webkit-backdrop-filter:none; cursor:pointer; transition:transform .1s ease; }
+body.r3-full section.rb-root .rb-actions button:active{ transform:translateY(2px); box-shadow:0 1px 0 #b88d4c; }
+body.r3-full section.rb-root .rb-actions button .cc-ic{ width:1.2rem; height:1.2rem; flex:none; color:#1d7b85; }
 body.r3-full section.rb-root .rb-actions .r3-menubtn{ width:40px; min-width:40px; padding:0; }
+body.r3-full section.rb-root .rb-actions .r3-menubtn .cc-ic{ color:#3c2712; }
+:root[data-theme="dark"] body.r3-full section.rb-root .rb-actions button,
+body.r3-full section.rb-root.night .rb-actions button{ background:linear-gradient(180deg, #1b4358, #112d3e); border-color:#4fc2cc; color:#dff7f4; box-shadow:0 3px 0 #081a26, 0 8px 20px rgba(0,0,0,.40); }
+:root[data-theme="dark"] body.r3-full section.rb-root .rb-actions button .cc-ic,
+body.r3-full section.rb-root.night .rb-actions button .cc-ic{ color:#8ff8f8; }
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) body.r3-full section.rb-root .rb-actions button{ background:linear-gradient(180deg, #1b4358, #112d3e); border-color:#4fc2cc; color:#dff7f4; box-shadow:0 3px 0 #081a26, 0 8px 20px rgba(0,0,0,.40); }
+  :root:not([data-theme="light"]) body.r3-full section.rb-root .rb-actions button .cc-ic{ color:#8ff8f8; }
+}
 body.r3-full section.rb-root .rb-guide[open]{ position:fixed; z-index:60; top:calc(max(12px, env(safe-area-inset-top, 0px)) + 48px); right:max(14px, env(safe-area-inset-right, 0px));
   width:min(460px, calc(100vw - 24px)); max-width:calc(100vw - 24px); max-height:calc(100dvh - 76px); }
-body.r3-full section.rb-root:has(.r3-panel) .rb-actions{ visibility:hidden; }
+body.r3-full section.rb-root:has(.r3-panel) .rb-actions,
+body.r3-full:has(.r3-panel, .jp-modal, .r3-map) .cv3-hero,
+body.r3-full:has(.r3-panel, .jp-modal, .r3-map) .rb-actions,
+body.r3-full:has(.r3-panel, .jp-modal, .r3-map) .r3-hud{ visibility:hidden; pointer-events:none; }
 body.r3-full .r3-dice-ui{ bottom:max(22px, env(safe-area-inset-bottom, 0px)); }
 @media (max-width:600px){
-  .r3-hud{ gap:7px; padding:5px 10px; min-height:38px; max-width:calc(100vw - 156px); }
-  .r3-hud > span{ font-size:.88rem; gap:3px; }
-  .r3-hud > span.r3-hud-place{ padding-right:13px; }
-  .r3-hud-place b{ max-width:92px; }
-  .r3-hud-place .cc-ic{ width:1rem; height:1rem; }
+  body.r3-full .cv3-hero{ padding-left:max(10px, env(safe-area-inset-left, 0px)); padding-right:max(10px, env(safe-area-inset-right, 0px)); }
+  body.r3-full section.rb-root .rb-actions{ right:max(10px, env(safe-area-inset-right, 0px)); gap:5px; }
+  body.r3-full .cv3-hero .topbar > :last-child{ gap:5px !important; }
+  .r3-hud{ left:max(10px, env(safe-area-inset-left, 0px)); gap:5px; padding:4px 9px; min-height:38px; height:38px; max-width:calc(100vw - 152px); }
+  .r3-hud > span{ font-size:.82rem; gap:3px; flex-shrink:0; }
+  .r3-hud > span.r3-hud-place{ flex:1 1 auto; min-width:0; padding-right:8px; }
+  .r3-hud-place b{ max-width:none; }
+  .r3-hud-place .cc-ic{ width:.95rem; height:.95rem; }
   body.r3-full .cv3-hero .r3-topbtn, body.r3-full .cv3-hero .r3-menubtn,
-  body.r3-full section.rb-root .rb-actions button{ width:38px; min-width:38px; height:38px; min-height:38px; padding:0; }
+  body.r3-full section.rb-root .rb-actions button,
+  body.r3-full section.rb-root .rb-actions .r3-menubtn{ width:38px; min-width:38px; height:38px; min-height:38px; padding:0; }
   body.r3-full .cv3-hero .r3-topbtn span,
   body.r3-full section.rb-root .rb-actions button span{ display:none; }
 }
@@ -73756,7 +74373,19 @@ body.r3-full .r3-dice-ui{ bottom:max(22px, env(safe-area-inset-bottom, 0px)); }
 .r3-menu.night .r3-menu-row.r3-menu-sub .cc-ic{ color:#82e8ec; }
 @media (prefers-reduced-motion: reduce){ .r3-menu{ transition:none; } }
 @media (max-width:420px){ .r3-menu{ width:min(336px, calc(100vw - 16px)); padding:12px; } .r3-menu-row.r3-menu-tile{ min-height:70px; padding:8px 4px; font-size:.78rem; } }
-@media (max-height:500px){ .r3-menu{ width:min(500px, calc(100vw - 24px)); } .r3-menu-grid{ grid-template-columns:repeat(4, minmax(0, 1fr)); } .r3-menu-row.r3-menu-tile{ min-height:58px; font-size:.74rem; } }
+@media (max-height:500px){
+  .r3-menu{ width:min(520px, calc(100vw - 20px)); max-height:calc(100dvh - 58px); padding:9px 10px; gap:6px; border-radius:22px; }
+  .r3-menu-banner{ padding:4px 8px; gap:8px; border-radius:14px; }
+  .r3-menu-ava{ width:30px; height:30px; } .r3-menu-ava .cc-guide-mini{ width:22px; }
+  .r3-menu-who b{ font-size:.94rem; } .r3-menu-who small{ font-size:.68rem; }
+  .r3-menu-quick{ gap:5px; } .r3-menu-row.r3-menu-pill{ min-height:42px; padding:4px; gap:2px; font-size:.70rem; flex-direction:row; }
+  .r3-menu-grid{ grid-template-columns:repeat(4, minmax(0, 1fr)); gap:6px; }
+  .r3-menu-row.r3-menu-tile{ min-height:50px; padding:6px 4px; gap:3px; border-radius:14px; font-size:.72rem; }
+  .r3-menu-row.r3-menu-tile .r3-menu-ic{ width:26px; height:26px; border-radius:9px; }
+  .r3-menu-row.r3-menu-tile .cc-ic{ width:1.05rem; height:1.05rem; }
+  .r3-menu-row.r3-menu-tile.wide{ min-height:36px; padding:5px 12px; font-size:.82rem; }
+  .r3-menu-foot{ padding-top:2px; gap:6px; } .r3-menu-row.r3-menu-sub{ min-height:34px; padding:5px 10px; font-size:.78rem; }
+}
 /* drawn icons that stand in for emoji in UI text (see ui-icons.js) */
 .cc-ui-ic{ display:inline-flex; vertical-align:-.22em; line-height:0; }
 .cc-ui-ic .cc-ic{ width:1.2em; height:1.2em; vertical-align:0; }
@@ -73854,6 +74483,30 @@ body.r3-full .r3-dice-ui{ bottom:max(22px, env(safe-area-inset-bottom, 0px)); }
   .r3-map-close{ width:38px; height:38px; }
   .r3-map-hint{ margin:0 0 6px; font-size:.86rem; }
 }
+/* Landscape phones & short screens: keep both Sea Chart (all 8 tags clear!) and Local Island Map unclipped */
+@media (max-height:520px){
+  .r3-map{ padding:8px; }
+  .r3-map-card{ max-height:calc(100dvh - 16px); padding:8px 12px 10px; border-radius:18px; }
+  .r3-map-head b{ font-size:1.12rem; }
+  .r3-map-close{ width:34px; height:34px; font-size:.95rem; }
+  .r3-map-tabs{ margin:2px 0 6px; padding:3px; }
+  .r3-map-tab{ min-height:30px; font-size:.84rem; }
+  .r3-map-info{ margin:0 0 6px; padding:6px 10px; font-size:.84rem; }
+  .r3-map-info .r3-btn{ min-height:34px; padding:5px 12px; font-size:.84rem; }
+  .r3-map.sea-on .r3-map-card{ width:min(740px, 100%); }
+  .r3-map.sea-on .r3-sea{ display:grid; grid-template-columns:minmax(220px, 1fr) minmax(0, 1.05fr); grid-template-rows:1fr; gap:6px 12px; align-items:center; }
+  .r3-map.sea-on .r3-map-hint{ display:none; }
+  .r3-map.sea-on .r3-sea-chart{ grid-column:1; grid-row:1; width:min(100%, calc((100dvh - 102px) * 320 / 410)); min-width:196px; max-height:calc(100dvh - 102px); border-radius:14px; }
+  .r3-map.sea-on .r3-sea-side{ grid-column:2; grid-row:1; margin-top:0; gap:6px; overflow-y:auto; max-height:calc(100dvh - 102px); }
+  .r3-sea-isle{ width:54px; height:42px; }
+  .r3-sea-tag{ padding:1px 5px; margin-bottom:-5px; border-radius:7px; font-size:.54rem; line-height:1.15; border-width:1px; }
+  .r3-sea-me{ width:22px; }
+  .r3-map.sea-on .r3-sea-info{ padding:8px 10px; }
+  .r3-map.sea-on .r3-sea-info b{ font-size:.96rem; }
+  .r3-map.sea-on .r3-sea-info p{ margin:3px 0 6px; font-size:.80rem; line-height:1.25; }
+  .r3-map.sea-on .r3-sea-info .r3-btn{ min-height:34px; padding:5px 12px; font-size:.84rem; }
+  .r3-map-board{ max-width:min(100%, calc(100dvh - 140px)); max-height:calc(100dvh - 140px); margin:0 auto; }
+}
 body.reef-calm .r3-map.sea-on .r3-sea, body.reef-calm .r3-sea-me{ animation:none; }
 
 /* ---------- Mario Party-Style Cinematic Letterbox Bars & Region Intro Title Banner ---------- */
@@ -73871,7 +74524,7 @@ body.reef-calm .r3-map.sea-on .r3-sea, body.reef-calm .r3-sea-me{ animation:none
 .r3-cine.out .r3-cine-bar.bot{ transform:translateY(105%); opacity:0; }
 .r3-cine-banner{ position:absolute; left:50%; bottom:calc(clamp(38px, 8.8vh, 72px) + env(safe-area-inset-bottom, 0px));
   transform:translate(-50%, 24px) scale(.92); opacity:0;
-  display:flex; align-items:center; gap:14px; padding:11px 22px 12px 14px; max-width:min(460px, calc(100% - 32px));
+  display:flex; align-items:center; gap:14px; padding:11px 20px 12px 14px; width:max-content; max-width:min(460px, calc(100% - 24px)); box-sizing:border-box;
   border-radius:22px;
   background:linear-gradient(180deg, #fffdf4 0%, #f6e7c4 100%);
   border:2.5px solid #c9923d;
@@ -73892,17 +74545,37 @@ body.reef-calm .r3-map.sea-on .r3-sea, body.reef-calm .r3-sea-me{ animation:none
   background:linear-gradient(180deg, #42d4df 0%, #1d7a9c 100%); color:#052232;
   border-color:#b2fcf8; box-shadow:0 3px 0 #0a3c54, 0 0 14px rgba(102, 244, 246, .42); }
 .r3-cine-copy{ display:flex; flex-direction:column; min-width:0; line-height:1.12; }
-.r3-cine-eyebrow{ font:800 .68rem/1 'Nunito Sans',system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; color:#a26720; }
+.r3-cine-eyebrow{ font:800 .68rem/1 'Nunito Sans',system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; color:#a26720; white-space:nowrap; }
 .r3-cine.night .r3-cine-eyebrow{ color:#84f2f4; }
-.r3-cine-title{ font:900 clamp(1.3rem, 3.6vw, 1.82rem)/1.08 'Baloo 2',system-ui,sans-serif; letter-spacing:-.01em; margin-top:2px; }
+.r3-cine-title{ font:900 clamp(1.24rem, 3.6vw, 1.82rem)/1.08 'Baloo 2',system-ui,sans-serif; letter-spacing:-.01em; margin-top:2px; white-space:nowrap; }
 .r3-cine-sub{ font:700 .8rem/1.22 'Nunito Sans',system-ui,sans-serif; color:#73502b; margin-top:2px; }
 .r3-cine.night .r3-cine-sub{ color:#bfe8f2; }
-.r3-cine-spark{ font-size:1.2rem; color:#e59d28; opacity:.9; margin-left:4px; animation:r3CineSpark 1.6s ease-in-out infinite; }
+.r3-cine-spark{ font-size:1.2rem; color:#e59d28; opacity:.9; margin-left:4px; flex:none; animation:r3CineSpark 1.6s ease-in-out infinite; }
 .r3-cine.night .r3-cine-spark{ color:#88fcf8; }
+@media (max-width:480px){
+  .r3-cine-banner{ gap:10px; padding:9px 14px 10px 10px; border-radius:18px; max-width:calc(100% - 20px); }
+  .r3-cine-medallion{ width:40px; height:40px; border-radius:13px; }
+  .r3-cine-medallion .cc-ic{ width:22px; height:22px; }
+  .r3-cine-eyebrow{ font-size:.62rem; letter-spacing:.15em; }
+  .r3-cine-title{ font-size:1.2rem; }
+  .r3-cine-sub{ font-size:.74rem; }
+  .r3-cine-spark{ font-size:1rem; margin-left:0; }
+}
+@media (max-height:500px){
+  .r3-cine-bar{ height:clamp(18px, 5.2vh, 28px); }
+  .r3-cine-banner{ bottom:calc(clamp(24px, 7vh, 36px) + env(safe-area-inset-bottom, 0px)); gap:10px; padding:7px 14px 8px 10px; border-radius:16px; }
+  .r3-cine-medallion{ width:36px; height:36px; border-radius:11px; }
+  .r3-cine-medallion .cc-ic{ width:20px; height:20px; }
+  .r3-cine-title{ font-size:1.18rem; }
+  .r3-cine-sub{ font-size:.72rem; }
+}
 @keyframes r3CineSpark{ 0%,100%{ transform:scale(.9) rotate(0deg); opacity:.7; } 50%{ transform:scale(1.22) rotate(24deg); opacity:1; } }
-/* Tuck HUD pills cleanly out of the way while the Mario-Party intro banner & letterbox bars play */
-body.r3-cine-active .r3-hud, body.r3-cine-active .r3-topbtn, body.r3-cine-active .r3-menubtn, body.r3-cine-active .rb-overlay, body.r3-cine-active .rb-guide{ opacity:0 !important; transform:translateY(-10px); pointer-events:none !important; transition:opacity .26s ease, transform .26s ease; }
-.r3-hud, .r3-topbtn, .r3-menubtn, .rb-overlay{ transition:opacity .38s ease, transform .38s ease; }
+/* Tuck HUD pills cleanly out of the way while the Mario-Party intro banner & letterbox bars play.
+   Never animate transform on .rb-overlay (contains position:fixed .rb-actions), only opacity + transform on .rb-actions itself! */
+body.r3-cine-active .r3-hud, body.r3-cine-active .r3-topbtn, body.r3-cine-active .r3-menubtn, body.r3-cine-active .rb-actions, body.r3-cine-active .rb-guide{ opacity:0 !important; transform:translateY(-10px); pointer-events:none !important; transition:opacity .26s ease, transform .26s ease; }
+body.r3-cine-active .rb-overlay{ opacity:0 !important; pointer-events:none !important; transition:opacity .26s ease; }
+.r3-hud, .r3-topbtn, .r3-menubtn, .rb-actions{ transition:opacity .38s ease, transform .38s ease; }
+.rb-overlay{ transition:opacity .38s ease; }
 body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; transition:none !important; }
 /* end of src/css/reef-3d.css */
 /* from src/css/region-boards.css */

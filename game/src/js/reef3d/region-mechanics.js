@@ -174,7 +174,24 @@ var JamboreeRegions = (function(){
   }
 
   function ownGeo(st, g){ if(st && g) st.geos.push(g); return g; }
-  function ownMat(st, m){ if(st && m) st.mats.push(m); return m; }
+  function ownMat(st, m){
+    var THREE = T();
+    if(m && m.isMeshStandardMaterial && typeof R3 !== 'undefined' && R3.q >= 2 && THREE && THREE.MeshLambertMaterial){
+      var opts = {
+        color: m.color ? m.color.getHex() : 0xffffff,
+        transparent: !!m.transparent,
+        opacity: m.opacity != null ? m.opacity : 1,
+        side: m.side,
+        depthWrite: m.depthWrite
+      };
+      if(m.map) opts.map = m.map;
+      if(m.emissive){ opts.emissive = m.emissive.getHex(); opts.emissiveIntensity = m.emissiveIntensity != null ? m.emissiveIntensity : 1; }
+      m.dispose();
+      m = new THREE.MeshLambertMaterial(opts);
+    }
+    if(st && m) st.mats.push(m);
+    return m;
+  }
   function ownTex(st, t){ if(st && t) st.texs.push(t); return t; }
   function addTimer(st, id){ if(st && id) st.timers.push(id); return id; }
   function groundYAt(view, x, z){
@@ -339,6 +356,9 @@ var JamboreeRegions = (function(){
       slot.add(keep);
       museumGrp.add(slot);
     }
+    if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+      museumGrp = reef3dMerge(museumGrp, view.rig, view.bake, 160);
+    }
     st.group.add(museumGrp);
     st.trophiesGroup = museumGrp;
 
@@ -352,11 +372,17 @@ var JamboreeRegions = (function(){
     var frameMat = ownMat(st, new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.75 }));
     var frame = new THREE.Mesh(ownGeo(st, new THREE.BoxGeometry(1.75, 1.18, 0.08)), frameMat);
     frame.position.y = 1.05;
-    boardGrp.add(frame);
-
     var legGeo = ownGeo(st, new THREE.CylinderGeometry(0.04, 0.04, 0.9, 8));
-    var legL = new THREE.Mesh(legGeo, frameMat); legL.position.set(-0.65, 0.45, 0); boardGrp.add(legL);
-    var legR = new THREE.Mesh(legGeo, frameMat); legR.position.set(0.65, 0.45, 0); boardGrp.add(legR);
+    var legL = new THREE.Mesh(legGeo, frameMat); legL.position.set(-0.65, 0.45, 0);
+    var legR = new THREE.Mesh(legGeo, frameMat); legR.position.set(0.65, 0.45, 0);
+    if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+      var fGrp = new THREE.Group(); fGrp.add(frame, legL, legR);
+      boardGrp.add(reef3dMerge(fGrp, view.rig, view.bake, 1200));
+    } else {
+      boardGrp.add(frame);
+      boardGrp.add(legL);
+      boardGrp.add(legR);
+    }
 
     var cv = document.createElement('canvas');
     cv.width = 512; cv.height = 320;
@@ -393,6 +419,9 @@ var JamboreeRegions = (function(){
     horn.position.set(-0.08, 0.52, -0.05);
     horn.rotation.z = -0.65;
     gramGrp.add(horn);
+    if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+      gramGrp = reef3dMerge(gramGrp, view.rig, view.bake, 160);
+    }
     st.group.add(gramGrp);
   }
 
@@ -703,6 +732,9 @@ var JamboreeRegions = (function(){
       var sm = new THREE.Mesh(stoneGeo, stoneMat);
       sm.position.set(-2.4 + i * 1.2, -0.28, -3.2 + (i % 2) * 0.35);
       sbGrp.add(sm);
+    }
+    if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+      sbGrp = reef3dMerge(sbGrp, view.rig, view.bake, 64);
     }
     sbGrp.visible = false;
     st.group.add(sbGrp);
@@ -1393,6 +1425,11 @@ var JamboreeRegions = (function(){
       var awning = new THREE.Mesh(ownGeo(st, new THREE.BoxGeometry(0.98, 0.14, 0.68)), awningMat);
       awning.position.y = 1.14;
       cart.add(awning);
+      if(typeof R3 !== 'undefined' && R3.q >= 2 && typeof reef3dMerge === 'function' && view.rig && view.bake){
+        var cPos = cart.position.clone(); cart.position.set(0, 0, 0);
+        cart = reef3dMerge(cart, view.rig, view.bake, 1200);
+        cart.position.copy(cPos);
+      }
 
       st.group.add(cart);
       st.nightCarts.push({ grp: cart, awningMat: awningMat });

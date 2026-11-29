@@ -191,6 +191,7 @@ var JamboreeVisuals = (function(){
   // (Sun-glitter InstancedMesh + Shoreline foam rings + Caustic shimmer planes)
   // --------------------------------------------------------------------------
   function buildOceanLayer(THREE, st, view){
+    if(typeof R3 !== 'undefined' && R3.q >= 2) return;
     var center = getSceneCenter(view);
     var group = new THREE.Group();
     group.name = 'jv-ocean';
@@ -413,29 +414,32 @@ var JamboreeVisuals = (function(){
     var beamTex = makeBeamTex(THREE, st);
     var glowTex = makeSoftGlowTex(THREE, st);
 
-    // 1. Soft additive diagonal sunbeams (6 meshes)
+    var isMobJv = typeof R3 !== 'undefined' && R3.q >= 2;
+    // 1. Soft additive diagonal sunbeams (6 meshes on desktop; hidden on mobile GPU to save fill-rate & draw calls)
     var rayGroup = new THREE.Group();
     rayGroup.name = 'jv-godrays';
-    var rayGeo = trackRes(st, new THREE.PlaneGeometry(3.2, 18));
-    var rayMat = trackRes(st, new THREE.MeshBasicMaterial({
-      map: beamTex, color: 0xfff4cc, transparent: true, opacity: 0.15,
-      depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false
-    }));
-    var rayOffsets = [
-      [-8, -6], [6, -10], [-14, 4], [12, 6], [0, -16], [16, -2]
-    ];
-    for(var r = 0; r < rayOffsets.length; r++){
-      var rm = makeNoRaycast(new THREE.Mesh(rayGeo, rayMat));
-      var rx = center.x + rayOffsets[r][0], rz = center.z + rayOffsets[r][1];
-      rm.position.set(rx, groundHeight(view, rx, rz) + 7.5, rz);
-      rm.rotation.z = -0.26;
-      rm.rotation.y = r * 0.55;
-      rayGroup.add(rm);
+    if(!isMobJv){
+      var rayGeo = trackRes(st, new THREE.PlaneGeometry(3.2, 18));
+      var rayMat = trackRes(st, new THREE.MeshBasicMaterial({
+        map: beamTex, color: 0xfff4cc, transparent: true, opacity: 0.15,
+        depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false
+      }));
+      var rayOffsets = [
+        [-8, -6], [6, -10], [-14, 4], [12, 6], [0, -16], [16, -2]
+      ];
+      for(var r = 0; r < rayOffsets.length; r++){
+        var rm = makeNoRaycast(new THREE.Mesh(rayGeo, rayMat));
+        var rx = center.x + rayOffsets[r][0], rz = center.z + rayOffsets[r][1];
+        rm.position.set(rx, groundHeight(view, rx, rz) + 7.5, rz);
+        rm.rotation.z = -0.26;
+        rm.rotation.y = r * 0.55;
+        rayGroup.add(rm);
+      }
     }
     st.root.add(rayGroup);
 
-    // 2. Drifting petals / dust motes (InstancedMesh, 48 particles < 60)
-    var MOTE_N = 48;
+    // 2. Drifting petals / dust motes (InstancedMesh, 48 desktop / 24 mobile)
+    var MOTE_N = isMobJv ? 24 : 48;
     var moteGeo = trackRes(st, new THREE.PlaneGeometry(0.11, 0.11));
     var moteMat = trackRes(st, new THREE.MeshBasicMaterial({
       map: glowTex, color: 0xfff6dd, transparent: true, opacity: 0.36,
@@ -443,6 +447,7 @@ var JamboreeVisuals = (function(){
     }));
     var motes = makeNoRaycast(new THREE.InstancedMesh(moteGeo, moteMat, MOTE_N));
     motes.frustumCulled = false;
+    if(isMobJv && view && view.region) motes.visible = false;
     var moteData = [];
     for(var m = 0; m < MOTE_N; m++){
       moteData.push({
@@ -461,7 +466,7 @@ var JamboreeVisuals = (function(){
     var gullMat = trackRes(st, new THREE.MeshBasicMaterial({
       color: 0xfafcff, side: THREE.DoubleSide, fog: true
     }));
-    for(var g = 0; g < 4; g++){
+    for(var g = 0; g < (isMobJv ? 0 : 4); g++){
       var gg = new THREE.Group();
       var lw = makeNoRaycast(new THREE.Mesh(gullGeo, gullMat));
       var rw = makeNoRaycast(new THREE.Mesh(gullGeo, gullMat));
@@ -995,7 +1000,7 @@ var JamboreeVisuals = (function(){
     // 6. Reactive darting fish school near Shelly
     if(st.fish){
       var rid = view.region && view.region.id;
-      var dryRegion = (rid === 'town' || rid === 'captain' || rid === 'caves' || rid === 'light');
+      var dryRegion = (rid === 'town' || rid === 'captain' || rid === 'caves' || rid === 'light' || (rid === 'beach' && typeof R3 !== 'undefined' && R3.q >= 2));
       st.fish.mesh.visible = !dryRegion;
       if(!dryRegion && doInst){
         var moving = !!view.moving;

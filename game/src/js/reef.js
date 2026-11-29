@@ -716,7 +716,8 @@
       document.body.appendChild(d);
       var gone = function(){ if(!d.parentNode) return; d.classList.add('out'); setTimeout(function(){ d.remove(); }, 900); };
       setTimeout(function(){
-        try { Speech.speakThen('Say it with me!', function(){ setTimeout(function(){ if(reefSayWord() === word) Speech.speak(word); }, 250); setTimeout(gone, 2600); }); } catch(e){ gone(); }
+        try { if(reefSayWord() === word) Speech.speak(word); } catch(e){}
+        setTimeout(gone, 2400);
       }, 700);
       setTimeout(gone, 9000);   // never stays on screen
     }, 1800);   // after the card has been read once
@@ -738,7 +739,6 @@
       clearTimeout(reefPraiseCheck.t);
       reefPopBubbles();
       reefWinSound(false);
-      reefPraiseCheck.t = setTimeout(function(){ try { if(app.querySelector('.choice-feedback.ok')) Speech.speak(line); } catch(e){} }, 1100);
     }
     if(ok && S.reefPraise){ var bub = app.querySelector('.reef-buddy-say'); if(bub) bub.textContent = S.reefPraise + ' 🎉'; }
     if(!ok) S.reefPraise = null;
@@ -1095,7 +1095,6 @@
       if(!reefNudgeEncounterOpen() && !reefNudge.spoken[stateKey]){
         if(Object.keys(reefNudge.spoken).length > 80) reefNudge.spoken = {};
         reefNudge.spoken[stateKey] = true;
-        try { Speech.speak(REEF_NUDGES[i][1]); } catch(e){}
       }
       return;
     }
