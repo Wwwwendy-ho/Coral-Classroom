@@ -984,3 +984,38 @@ body.r3-cine-active .rb-overlay{ opacity:0 !important; pointer-events:none !impo
 .r3-hud, .r3-topbtn, .r3-menubtn, .rb-actions{ transition:opacity .38s ease, transform .38s ease; }
 .rb-overlay{ transition:opacity .38s ease; }
 body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; transition:none !important; }
+
+/* ---- Milestone 2: WorldWords Universal Tap-Any-Word Lookup & WorldSigns ---- */
+.ww-tok{ display:inline-block; background:rgba(28,140,147,.10); border:1px dashed rgba(28,140,147,.38); border-radius:8px; padding:1px 6px; margin:1px 1px; font:inherit; font-weight:800; color:inherit; cursor:pointer; pointer-events:auto; transition:background .15s ease; }
+.ww-tok:hover, .ww-tok:focus-visible{ background:rgba(28,140,147,.22); outline:none; }
+.ww-pop{ position:fixed; left:50%; bottom:max(16px, env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); z-index:9999; display:flex; align-items:center; gap:8px; max-width:min(94vw, 440px); padding:8px 12px; border-radius:16px; background:#fffcf4; color:#2b1f12; border:2px solid #2ca9b0; box-shadow:0 10px 28px rgba(10,32,48,.30); }
+.ww-pop-say{ flex:none; width:34px; height:34px; border-radius:99px; border:1.5px solid rgba(28,140,147,.35); background:#e6f7f8; cursor:pointer; font-size:15px; }
+.ww-pop-body{ flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.2; }
+.ww-pop-body b{ font:800 1.02rem 'Baloo 2',sans-serif; color:#115d59; }
+.ww-pop-body span{ font-size:.82rem; font-weight:700; color:#4f3c26; }
+.ww-pop-body small{ font-size:.72rem; color:#8a6a44; font-weight:700; }
+.ww-pop-save{ flex:none; min-height:32px; padding:4px 10px; border-radius:99px; border:none; background:#1c8c93; color:#fff; font-weight:800; font-size:.78rem; cursor:pointer; white-space:nowrap; }
+.ww-pop-save:disabled{ background:#2f8f6b; opacity:.92; cursor:default; }
+.ww-pop-x{ flex:none; width:28px; height:28px; border:none; background:transparent; color:#7a6042; font-size:18px; font-weight:800; cursor:pointer; }
+.ws-card-wrap{ position:fixed; inset:0; z-index:9500; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(8,24,42,.45); }
+.ws-card{ width:min(92vw, 390px); padding:16px; border-radius:20px; background:#fffcf4; color:#2b1f12; border:2px solid #e0c488; box-shadow:0 16px 40px rgba(8,24,42,.35); }
+.ws-card-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.ws-stage{ padding:3px 10px; border-radius:99px; font-size:.74rem; font-weight:800; background:#efe5cb; color:#6b4b1e; }
+.ws-stage.s1{ background:#e2f6f4; color:#115d59; }
+.ws-stage.s2{ background:#ffeaa7; color:#744800; }
+.ws-close{ width:30px; height:30px; border:none; border-radius:99px; background:#efe5cb; color:#4f3212; font-size:18px; font-weight:800; cursor:pointer; }
+.ws-title{ display:flex; align-items:baseline; gap:8px; margin-bottom:8px; }
+.ws-title b{ font:800 1.38rem 'Baloo 2',sans-serif; color:#135d63; }
+.ws-title span{ font-size:.92rem; font-weight:800; color:#7a6042; }
+.ws-phrase{ font-size:1.05rem; line-height:1.5; margin-bottom:6px; }
+.ws-en{ margin:0 0 8px; font-size:.86rem; font-weight:700; color:#6b5539; }
+.ws-actions{ display:flex; gap:8px; margin-top:8px; }
+.jp-bok-say{ display:flex; flex-direction:column; gap:5px; padding:8px 10px; border-radius:14px; background:rgba(28,140,147,.09); border:1.5px solid rgba(28,140,147,.25); margin-bottom:4px; }
+.jp-bok-say > div{ display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+.jp-bok-line{ font-weight:800; font-size:.96rem; color:#12344d; }
+.jp-bok-tools{ display:flex; gap:5px; flex:none; }
+.jp-bok-en{ font-size:.78rem; font-weight:700; color:#41637a; }
+.jp-banner-ko{ margin-bottom:2px; font-size:.95rem; }
+.jp-banner-en{ font-size:.78rem; opacity:.92; }
+.r3-prize-ko{ margin:4px 0; font-size:.95rem; font-weight:800; pointer-events:auto; }
+.r3-prize-say{ border:none; background:rgba(28,140,147,.16); border-radius:99px; padding:2px 7px; cursor:pointer; font-size:13px; }

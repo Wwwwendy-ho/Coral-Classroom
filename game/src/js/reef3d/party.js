@@ -633,6 +633,12 @@
 
 
   var REEF3D_SURPRISES = ['fish', 'shell', 'bubbles', 'fact'];
+  var REEF3D_SURPRISE_KO = {
+    shell:   { ko: '반짝이는 진주를 찾았어요!', gloss: '반짝이는=sparkling;진주를=pearl=진주;찾았어요=found=찾아요' },
+    bubbles: { ko: '예쁜 거품이 올라와요!',     gloss: '예쁜=pretty=예뻐요;거품이=bubbles=거품;올라와요=float up' },
+    fish:    { ko: '바다 친구가 놀러 왔어요!', gloss: '바다=sea=바다;친구가=friend=친구;놀러=to hang out=놀아요;왔어요=came=와요' },
+    fact:    { ko: '새로운 바다 비밀이에요!',   gloss: '새로운=new;바다=sea=바다;비밀이에요=is a secret=비밀' }
+  };
   function reef3dSurprise(view, s, ticket){
     if(!reef3dQTicketActive(ticket) || ticket.awarded) return;
     ticket.awarded = true;
@@ -643,21 +649,36 @@
     var head = kind === 'shell' ? 'A pearl!' : kind === 'bubbles' ? 'Magic bubbles!' : kind === 'fish' ? 'A ' + f.name.toLowerCase() + '!' : 'A sea secret!';
     var sub = kind === 'fact' ? f.fact : kind === 'fish' ? 'A new friend swam by.' : kind === 'shell' ? 'The shell opened just for you.' : 'Pop, pop, pop!';
     if(bubble) bubble.hidden = true;
-    reef3dPrize(view, e, head, sub);
+    reef3dPrize(view, e, head, sub, REEF3D_SURPRISE_KO[kind]);
     if(!reefCalm() && kind !== 'fact') reef3dSwimBy(view, s, f, kind);
   }
   // The ? block's prize: shown in the middle of the screen with a "ta-da" (not read aloud). Tap to close.
-  function reef3dPrize(view, e, head, sub){
+  function reef3dPrize(view, e, head, sub, koLine){
     var old = view.wrap.querySelector('.r3-prize'); if(old) old.remove();
     var el = document.createElement('div');
     el.className = 'r3-prize'; el.setAttribute('role', 'status');
     var rays = ''; for(var i = 0; i < 10; i++) rays += '<i style="--a:' + (i * 36) + 'deg"></i>';
+    var koHTML = '';
+    if(koLine && koLine.ko){
+      var rendered = window.WorldWords && typeof window.WorldWords.render === 'function' ? window.WorldWords.render(koLine.ko, koLine.gloss) : esc(koLine.ko);
+      koHTML = '<div class="r3-prize-ko">' + rendered + ' <button type="button" class="r3-prize-say" data-prize-say aria-label="Hear Korean">🔊</button></div>';
+    }
     el.innerHTML = '<div class="r3-prize-rays" aria-hidden="true">' + rays + '</div><div class="r3-prize-card">' +
-      '<div class="r3-prize-e" aria-hidden="true">' + e + '</div><b>' + esc(head) + '</b><span>' + esc(sub) + '</span></div>';
+      '<div class="r3-prize-e" aria-hidden="true">' + e + '</div><b>' + esc(head) + '</b>' + koHTML + '<span>' + esc(sub) + '</span></div>';
     view.wrap.appendChild(el);
     try { Sound.sessionStart(); } catch(err){}
     function close(){ clearTimeout(view.prizeTimer); el.classList.add('out'); setTimeout(function(){ el.remove(); }, reefCalm() ? 0 : 260); }
-    el.addEventListener('pointerdown', function(ev){ ev.stopPropagation(); close(); });
+    el.addEventListener('pointerdown', function(ev){
+      if(ev.target.closest('.ww-tok, [data-prize-say]')){ ev.stopPropagation(); return; }
+      ev.stopPropagation(); close();
+    });
+    var sayBtn = el.querySelector('[data-prize-say]');
+    if(sayBtn && koLine && koLine.ko){
+      sayBtn.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        try { if((!Sound.isEnabled || Sound.isEnabled()) && typeof Speech !== 'undefined' && Speech.speak) Speech.speak(koLine.ko); } catch(_e){}
+      });
+    }
     clearTimeout(view.prizeTimer);
     view.prizeTimer = setTimeout(close, 3800);
   }
@@ -1081,6 +1102,10 @@
       if(dockHit){
         if(view.at === 0) return reef3dMap(view, false, 'sea');
         return reef3dGoTo(view, 0);
+      }
+      var signHit = allHits.find(function(h){ return h.object.userData && h.object.userData.worldSignId; });
+      if(signHit && window.WorldSigns && typeof window.WorldSigns.openSignCard === 'function'){
+        return window.WorldSigns.openSignCard(view, signHit.object.userData.worldSignId);
       }
       var tileHit = allHits.find(function(h){ return h.object.userData.isTileFace && h.object.userData.space != null && h.object.userData.space !== view.at; });
       var sameDockHit = view.at === 0 && allHits.find(function(h){ return h.object.userData.isTileFace && h.object.userData.space === 0; });

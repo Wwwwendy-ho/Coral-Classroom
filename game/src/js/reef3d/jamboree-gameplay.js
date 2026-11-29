@@ -286,7 +286,7 @@
     return el;
   }
 
-  function jpShowBanner(view, text, ms){
+  function jpShowBanner(view, text, ms, koOpts){
     if(!view || !view.wrap) return;
     jpInjectStyles();
     var ctx = jpEnsureCtx(view);
@@ -294,7 +294,12 @@
     clearTimeout(ctx.bannerTimer);
     var b = document.createElement('div');
     b.className = 'jp-banner';
-    b.textContent = text;
+    if(koOpts && koOpts.ko && window.WorldWords && typeof window.WorldWords.render === 'function'){
+      b.innerHTML = '<div class="jp-banner-ko">' + window.WorldWords.render(koOpts.ko, koOpts.gloss || '') + '</div>' +
+        '<div class="jp-banner-en">' + jpEsc(text) + '</div>';
+    } else {
+      b.textContent = text;
+    }
     view.wrap.appendChild(b);
     ctx.bannerEl = b;
     ctx.bannerTimer = setTimeout(function(){
@@ -369,14 +374,19 @@
   function jpOpenBokShop(view){
     if(!view) return;
     var jp = jpState();
+    var ww = window.WorldWords && typeof window.WorldWords.render === 'function' ? window.WorldWords.render : null;
+    var greetKo = '어서 오세요! 오늘은 뭐가 필요하세요?';
+    var greetGloss = '어서=welcome=어서 오세요;오세요=come in=어서 오세요;오늘은=today=오늘;뭐가=what=뭐;필요하세요=do you need=필요해요';
+    var greetEn = 'Welcome! What do you need today?';
     function renderCards(){
       var shells = jpGetShellCount();
       return JP_ITEMS.map(function(it){
         var own = jp.items[it.id] || 0;
+        var koHTML = ww ? ww(it.ko, it.ko + '=' + it.name) : jpEsc(it.ko);
         return '<div class="jp-tile">' +
           '<span class="jp-emoji" aria-hidden="true">' + it.emoji + '</span>' +
           '<div class="jp-info"><b>' + jpEsc(it.name) + '</b>' +
-          '<small>' + jpEsc(it.ko) + ' · ' + jpEsc(it.desc) + '</small>' +
+          '<small class="jp-item-ko">' + koHTML + ' · ' + jpEsc(it.desc) + '</small>' +
           '<small>Owned: <b>' + own + '</b></small></div>' +
           '<div class="jp-row" style="width:100%;justify-content:center">' +
             '<button type="button" class="jp-btn main" data-jp-buy="' + it.id + '"' + (shells < it.cost ? ' disabled' : '') + '>🐚 ' + it.cost + '</button>' +
@@ -386,13 +396,31 @@
     }
     var modal = jpShowModal(view,
       '<div class="jp-head"><h3>🦀 Bok\'s Jamboree Counter</h3><span class="jp-pill" data-jp-shells>🐚 ' + jpGetShellCount() + '</span></div>' +
+      '<div class="jp-bok-say" data-bok-say>' +
+        '<div class="jp-bok-line">' + (ww ? ww(greetKo, greetGloss) : jpEsc(greetKo)) + '</div>' +
+        '<div class="jp-bok-tools"><button type="button" class="jp-btn" data-bok-hear aria-label="Hear Bok">🔊</button>' +
+        '<button type="button" class="jp-btn" data-bok-en>English</button></div>' +
+        '<small class="jp-bok-en" data-bok-en-txt hidden>' + jpEsc(greetEn) + '</small>' +
+      '</div>' +
       '<div class="jp-grid3" data-jp-grid>' + renderCards() + '</div>' +
-      '<div class="jp-row"><small>Strategy items boost your next roll or whisk you ahead!</small>' +
+      '<div class="jp-row"><small>Tap any Korean word to hear & save it!</small>' +
       '<button type="button" class="jp-btn" data-jp-close>Close</button></div>'
     );
     if(!modal) return;
     jpSound(function(){ Sound.bloop(660, 0, 0.05); });
     modal.addEventListener('click', function(e){
+      if(e.target.closest('[data-bok-hear]')){
+        if(!jpMuted() && typeof Speech !== 'undefined' && Speech && typeof Speech.speak === 'function'){
+          try { Speech.speak(greetKo); } catch(_e){}
+        }
+        return;
+      }
+      var enBtn = e.target.closest('[data-bok-en]');
+      if(enBtn){
+        var enEl = modal.querySelector('[data-bok-en-txt]');
+        if(enEl){ enEl.hidden = !enEl.hidden; enBtn.textContent = enEl.hidden ? 'English' : 'Hide'; }
+        return;
+      }
       var buy = e.target.closest('[data-jp-buy]');
       var use = e.target.closest('[data-jp-use]');
       if(buy){
@@ -402,6 +430,16 @@
         jp.items[it.id] = (jp.items[it.id] || 0) + 1;
         jpSave();
         jpSound(function(){ Sound.sessionStart(); });
+        if(typeof Learner !== 'undefined' && typeof Learner.record === 'function'){
+          try { Learner.record(it.ko, 'read', 'good', { mode: 'bok-shop' }); } catch(_e){}
+        }
+        var lineEl = modal.querySelector('.jp-bok-line');
+        if(lineEl){
+          var thx = '감사합니다! 잘 쓰세요!';
+          lineEl.innerHTML = ww ? ww(thx, '감사합니다=thank you=감사합니다;잘=well;쓰세요=please use it') : jpEsc(thx);
+        }
+        var enTxt = modal.querySelector('[data-bok-en-txt]');
+        if(enTxt) enTxt.textContent = 'Thank you! Use it well!';
         modal.querySelector('[data-jp-shells]').textContent = '🐚 ' + jpGetShellCount();
         modal.querySelector('[data-jp-grid]').innerHTML = renderCards();
       } else if(use){
@@ -432,7 +470,7 @@
     if(itemId === 'currentWhistle'){
       jpTriggerBubbleShortcut(view);
     } else {
-      jpShowBanner(view, it.emoji + ' ' + it.name + ' ready for your next roll!');
+      jpShowBanner(view, it.emoji + ' ' + it.name + ' ready for your next roll!', 2600, { ko: '주사위 준비됐어요!', gloss: '주사위=dice;준비됐어요=is ready' });
     }
     return true;
   }
@@ -858,7 +896,7 @@
     }
 
     jpSound(function(){ Sound.bloop(980, 0, 0.12); });
-    jpShowBanner(view, '🫧 Sunken Bubble-Current Shortcut! +4 spaces');
+    jpShowBanner(view, '🫧 Sunken Bubble-Current Shortcut! +4 spaces', 2600, { ko: '바다 해류 지름길이에요!', gloss: '바다=sea=바다;해류=current;지름길이에요=is a shortcut' });
 
     if(jpCalm()){
       view.at = target;

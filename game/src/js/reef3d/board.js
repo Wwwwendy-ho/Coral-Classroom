@@ -2856,6 +2856,7 @@
     reef3dStylePearl(view);
     reef3dQApply(view);
     reef3dBuildLivingWorld(view);
+    if(window.WorldSigns && typeof window.WorldSigns.attach === 'function') window.WorldSigns.attach(view);
     if(!region) reef3dCoveBarSync();
     reef3dLoadPerf.boardBuilds++;
     reef3dLoadPerf.boardBuildMs += performance.now() - buildStarted;
@@ -2979,8 +2980,13 @@
       var cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cordPts), 10, .022, 4, false), mkMat('#4a3c32'));
       cord.raycast = function(){};
       staticLw.add(cord);
-      if(lwLite) staticLw.add(grp);
-      else lw.root.add(grp);
+      if(lwLite){
+        var mFlags = (view.rig && view.bake) ? reef3dMerge(grp, view.rig, view.bake, 1200) : grp;
+        mFlags.userData = { baseY: 0, ph: phBase };
+        lw.root.add(mFlags); lw.flags.push(mFlags);
+      } else {
+        lw.root.add(grp);
+      }
     }
 
     // 1. 3D Harbor Dock Departure Craft/Beacon beside spaces[0] on every board (tap to sail to other islands!)
@@ -3562,14 +3568,13 @@
         var tba = tb * 2.1 + .8;
         addBoat(cx + Math.cos(tba) * (rx + 6.5), -.55, cz + Math.sin(tba) * (rz + 6.5), tba + 1.2, tb % 2 ? '#e66c58' : '#3a9cc4', '#fff5dc', false);
       }
-      if(night){
-        for(var tl = 0; tl < 8; tl++){
-          var tla = tl * (Math.PI * 2 / 8);
-          var tHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: '#ffbf64', transparent: true, opacity: .64, depthWrite: false, blending: THREE.AdditiveBlending }));
-          tHalo.position.set(cx + Math.cos(tla) * (rx + 2.2), 3.4, cz + Math.sin(tla) * (rz + 2.2));
-          tHalo.scale.setScalar(3.8); tHalo.userData = { baseOp: .60, ph: tl * 1.2 };
-          lw.root.add(tHalo); lw.lanterns.push(tHalo);
-        }
+      for(var tl = 0; tl < (lwLite ? 4 : 8); tl++){
+        var tla = tl * (Math.PI * 2 / (lwLite ? 4 : 8));
+        var tOp = night ? .64 : .26;
+        var tHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: night ? '#ffbf64' : '#ffe39e', transparent: true, opacity: tOp, depthWrite: false, blending: THREE.AdditiveBlending }));
+        tHalo.position.set(cx + Math.cos(tla) * (rx + 2.2), 3.4, cz + Math.sin(tla) * (rz + 2.2));
+        tHalo.scale.setScalar(night ? 3.8 : 3.2); tHalo.userData = { baseOp: night ? .60 : .24, ph: tl * 1.2 };
+        lw.root.add(tHalo); lw.lanterns.push(tHalo);
       }
     }
 
@@ -5459,7 +5464,7 @@
     if(view.raf) return;
     var firstTick = true;
     function tick(now){
-      if(!document.body.contains(view.wrap)){ view.raf = null; if(view._sizeObs){ try{ view._sizeObs.disconnect(); }catch(e){} view._sizeObs = null; } if(view._onWinResize){ window.removeEventListener('resize', view._onWinResize); view._onWinResize = null; } view._sizeObsInit = false; view._wrapW = 0; view._wrapH = 0; view._sizeDirty = true; if(window.JamboreeBridge && JamboreeBridge.onDispose) JamboreeBridge.onDispose(view); if(view._tileEnvRT && view._tileEnvRT.dispose){ view._tileEnvRT.dispose(); view._tileEnvRT = null; } reef3dAmbience(view, false); if(!document.querySelector('.r3')) document.body.classList.remove('r3-full'); return; }
+      if(!document.body.contains(view.wrap)){ view.raf = null; if(view._sizeObs){ try{ view._sizeObs.disconnect(); }catch(e){} view._sizeObs = null; } if(view._onWinResize){ window.removeEventListener('resize', view._onWinResize); view._onWinResize = null; } view._sizeObsInit = false; view._wrapW = 0; view._wrapH = 0; view._sizeDirty = true; if(window.WorldSigns && typeof window.WorldSigns.dispose === 'function') window.WorldSigns.dispose(view); if(window.JamboreeBridge && JamboreeBridge.onDispose) JamboreeBridge.onDispose(view); if(view._tileEnvRT && view._tileEnvRT.dispose){ view._tileEnvRT.dispose(); view._tileEnvRT = null; } reef3dAmbience(view, false); if(!document.querySelector('.r3')) document.body.classList.remove('r3-full'); return; }
       if(firstTick){ firstTick = false; view.lastT = now; view.drawNext = now; }
       view.tick = (view.tick || 0) + 1;
       if(window.__reefTx && !window.__reefTxLive){ if(view.qs) view.qs.hold = now + 800; view.drawNext = null; }
