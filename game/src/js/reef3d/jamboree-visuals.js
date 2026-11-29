@@ -885,26 +885,26 @@ var JamboreeVisuals = (function(){
         st.tmpColor.setHex(wt.fogCol);
         view.scene.background.lerp(st.tmpColor, lerpK);
       }
-      if(st.rays){
+      if(st.rays && st.rays.mat){
         st.tmpColor.setHex(wt.rayCol);
         st.rays.mat.color.lerp(st.tmpColor, lerpK);
         st.rays.mat.opacity += (wt.rayOp - st.rays.mat.opacity) * lerpK;
       }
-      if(st.ocean){
+      if(st.ocean && st.ocean.glintMat){
         st.tmpColor.setHex(wt.glintCol);
         st.ocean.glintMat.color.lerp(st.tmpColor, lerpK);
       }
-      if(st.skyRibbon){
+      if(st.skyRibbon && st.skyRibbon.mat){
         st.tmpColor.setHex(wt.skyGlow);
         st.skyRibbon.mat.color.lerp(st.tmpColor, lerpK);
         st.skyRibbon.mat.opacity += (wt.auroraOp - st.skyRibbon.mat.opacity) * lerpK;
-        if(!calm) st.skyRibbon.mesh.rotation.y = t * 0.03;
+        if(!calm && st.skyRibbon.mesh) st.skyRibbon.mesh.rotation.y = t * 0.03;
       }
-      if(st.constellations){
+      if(st.constellations && st.constellations.starMat){
         var sop = wt.starOp * (calm ? 1.0 : (0.85 + 0.15 * Math.sin(t * 1.4)));
         st.constellations.starMat.opacity += (sop - st.constellations.starMat.opacity) * lerpK;
-        st.constellations.lineMat.opacity += (sop * 0.55 - st.constellations.lineMat.opacity) * lerpK;
-        for(var gi = 0; gi < st.constellations.glyphMats.length; gi++){
+        if(st.constellations.lineMat) st.constellations.lineMat.opacity += (sop * 0.55 - st.constellations.lineMat.opacity) * lerpK;
+        for(var gi = 0; gi < (st.constellations.glyphMats || []).length; gi++){
           st.constellations.glyphMats[gi].opacity += (sop * 0.85 - st.constellations.glyphMats[gi].opacity) * lerpK;
         }
       }

@@ -1112,3 +1112,26 @@ body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; t
   .r3-menu-tile{ padding:7px 4px; min-height:58px; font-size:.70rem; }
   .r3-menu-tile .r3-menu-ic svg{ width:18px; height:18px; }
 }
+
+/* ---- Checkpoint D: Pattern Studio & Reef Mastery Atlas ---- */
+.pa-modal{ position:fixed; inset:0; z-index:9440; display:flex; align-items:center; justify-content:center; padding:10px; background:rgba(8,24,42,.52); }
+.pa-card{ width:min(94vw, 600px); max-height:calc(100vh - 20px); display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:20px; background:#fffcf4; color:#2b1f12; border:2px solid #d9c08c; box-shadow:0 16px 40px rgba(8,24,42,.36); overflow:hidden; }
+.pa-card button, .pa-card label{ color:#2b1f12; }
+.pa-card .rf-tab.on, .pa-card .rf-btn.main, .pa-card .rf-btn.good{ color:#ffffff !important; }
+.pa-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.pa-tabs4{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
+.pa-stats{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+.pa-stat{ display:flex; flex-direction:column; align-items:center; padding:6px 4px; border-radius:11px; background:#f4f9fa; border:1.5px solid #bfe3e6; }
+.pa-stat b{ font:800 1.02rem 'Baloo 2',sans-serif; color:#135d63; line-height:1.1; }
+.pa-stat small{ font-size:.66rem; font-weight:800; color:#6b5539; }
+.pa-atlas-grid{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.pa-island{ display:flex; flex-direction:column; gap:2px; padding:7px 8px; border-radius:11px; background:#fff; border:1.5px solid #e6dac0; font-size:.76rem; }
+.pa-island small{ font-size:.68rem; color:#115d59; font-weight:700; }
+.pa-backup-row{ display:flex; gap:7px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+@media (max-width:640px){
+  .pa-card{ width:min(96vw, 410px); padding:10px 11px; gap:6px; }
+  .pa-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .pa-atlas-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+  .pa-stats{ grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
+  .pa-tabs4 .rf-tab{ font-size:.68rem; padding:5px 2px; }
+}

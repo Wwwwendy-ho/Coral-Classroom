@@ -10873,6 +10873,7 @@ body.reef-calm .jmb-kiko-hint {
       '<div class="nav-row">' +
         '<button class="back-btn" data-act="exit-stats">⟵ Reef</button>' +
         '<span class="nav-title">📊 '+(managing ? 'Progress Overview' : 'Your Progress')+'</span>' +
+        (window.ReefAtlas ? '<button type="button" class="btn btn-primary" data-open-atlas style="margin-left:auto">🗺️ Reef Mastery Atlas &amp; Backup</button>' : '') +
       '</div>' +
       '<div class="stats-page">' +
         '<div class="stats-section">'+tilesHTML+'</div>' +
@@ -10885,6 +10886,8 @@ body.reef-calm .jmb-kiko-hint {
       '<div class="chart-tip" id="chartTip"></div>';
 
     app.querySelector('[data-act="exit-stats"]').addEventListener('click', goHome);
+    var atlasBtn = app.querySelector('[data-open-atlas]');
+    if(atlasBtn) atlasBtn.addEventListener('click', function(){ if(window.ReefAtlas && ReefAtlas.open) ReefAtlas.open(); });
     app.querySelectorAll('.mastery-row').forEach(function(b){
       b.addEventListener('click', function(){
         S.statsDeckId = b.dataset.deck;
@@ -16279,7 +16282,10 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     });
     return out;
   }
-  function lagoonStory(id){ return LAGOON_STORIES.find(function(s){ return s.id === id; }) || null; }
+  function lagoonAllStories(){
+    return LAGOON_STORIES.concat(Array.isArray(window.GRADED_READERS) ? window.GRADED_READERS : []);
+  }
+  function lagoonStory(id){ return lagoonAllStories().find(function(s){ return s.id === id; }) || null; }
   function lagoonDoneKey(){ return 'cc-lagoon-done-' + (S.profile && S.profile.id || 'guest'); }
   function lagoonDone(){ try { var d = safeJsonParse(localStorage.getItem(lagoonDoneKey()), null); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; } catch(e){ return {}; } }
   function lagoonMarkDone(id, right){
@@ -16326,7 +16332,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
   function lagoonMiss(share){ return share < LAGOON_AIM[0] ? (LAGOON_AIM[0] - share) * 2 : share > LAGOON_AIM[1] ? share - LAGOON_AIM[1] : 0; }
   function lagoonRanked(deck){
     var done = lagoonDone();
-    return LAGOON_STORIES.map(function(s, i){
+    return lagoonAllStories().map(function(s, i){
       var c = lagoonCoverage(s, deck);
       return { s: s, i: i, c: c, done: !!done[s.id], miss: lagoonMiss(c.share) };
     }).sort(function(a, b){ return (a.done - b.done) || (a.miss - b.miss) || (a.i - b.i); });   // stories already read go last
@@ -16348,27 +16354,39 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
   }
   function renderLagoon(){
     if((true) && regionBoardRender('lagoon')) return;
-    var L = S.lagoon || (S.lagoon = {}), list = lagoonRanked(L.deck);
+    var L = S.lagoon || (S.lagoon = {}), lf = L.levelFilter || 'all';
+    var list = lagoonRanked(L.deck).filter(function(x){
+      if(lf === 'all') return true;
+      if(lf === 'trip') return !x.s.level;
+      return x.s.level === lf;
+    });
     var best = list.find(function(x){ return !x.done; });
     var rows = list.map(function(x){
       var pct = Math.round(x.c.share * 100), fit = !x.miss && !x.done;
+      var lvBadge = x.s.level ? (' [' + esc(x.s.level) + ']') : '';
       return '<li><button type="button" class="lg-story' + (x.done ? ' done' : '') + (x === best ? ' best' : '') + '" data-lg-open="' + x.s.id + '">' +
         '<span class="lg-ic" aria-hidden="true">' + ccIcon(LAGOON_ICON[x.s.id] || 'story') + '</span>' +
-        '<span class="lg-st"><b>' + esc(x.s.en) + '</b><span lang="ko">' + esc(x.s.ko) + '</span>' +
+        '<span class="lg-st"><b>' + esc(x.s.en) + lvBadge + '</b><span lang="ko">' + esc(x.s.ko) + '</span>' +
           '<span class="lg-meter" role="img" aria-label="You know ' + x.c.known + ' of its ' + x.c.total + ' words"><i style="width:' + pct + '%"></i></span>' +
           '<small>' + (L.deck ? 'Words you know: ' + pct + '%' : 'Counting your words…') + '</small></span>' +
         '<span class="lg-tag">' + (x.done ? ccIcon('check') + ' Read' : x === best ? 'Try this' : fit ? 'Good fit' : '') + '</span>' +
       '</button></li>';
     }).join('');
+    var lvTabs = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+      [['all', 'All'], ['trip', 'Trip'], ['A1', 'A1'], ['A1+', 'A1+'], ['A2', 'A2']].map(function(t){
+        return '<button type="button" class="lg-mini' + (lf === t[0] ? ' on' : '') + '" data-lg-lv="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') +
+      (window.ContentImporter ? '<button type="button" class="lg-mini" data-open-importer>+ Import Korean Text</button>' : '') +
+    '</div>';
     app.innerHTML = '<div class="nav-row"><button class="back-btn" data-act="lg-home">⟵ Reef</button><span class="nav-title">' + ccIcon('story') + ' Story Lagoon</span></div>' +
       '<div class="lg-page">' +
-        '<div class="lg-intro"><h2>Listen first, then read</h2><p>Short conversations for your trip. The best fit for you is at the top: most of its words you know already, and a few are new.</p>' +
-        (window.ContentImporter ? '<p style="margin-top:8px"><button type="button" class="lg-mini" data-open-importer>+ Import Korean Text</button></p>' : '') + '</div>' +
+        '<div class="lg-intro"><h2>Listen first, then read</h2><p>Short conversations and tiered graded readers. The best fit for you is at the top.</p>' + lvTabs + '</div>' +
         '<ul class="lg-list">' + rows + '</ul>' +
       '</div>';
     app.querySelector('[data-act="lg-home"]').addEventListener('click', function(){ goHome(); });
     var impBtn = app.querySelector('[data-open-importer]');
     if(impBtn) impBtn.addEventListener('click', function(){ if(window.ContentImporter && ContentImporter.open) ContentImporter.open(); });
+    app.querySelectorAll('[data-lg-lv]').forEach(function(b){ b.addEventListener('click', function(){ L.levelFilter = b.dataset.lgLv; renderLagoon(); }); });
     app.querySelectorAll('[data-lg-open]').forEach(function(b){ b.addEventListener('click', function(){ lagoonOpenStory(b.dataset.lgOpen); }); });
   }
 
@@ -16967,6 +16985,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
      has finished is kept per profile in localStorage (cc-town-done-<profile id>); losing it only loses the ticks. */
   function townFolk(id){ return TOWN_FOLK.find(function(f){ return f.id === id; }) || null; }
   function townActiveNodes(f, T){
+    if(T && T.tier === 3 && window.TOWN_TIER3 && f && window.TOWN_TIER3[f.id]) return window.TOWN_TIER3[f.id];
     if(T && T.tier === 2 && f && f.tier2) return f.tier2;
     return { start: f.start, nodes: f.nodes };
   }
@@ -17128,7 +17147,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     var lf = false; try { lf = !!safeJsonParse(localStorage.getItem('cc-listen-first'), false); } catch(e){}
     T.id = id; T.tier = tier; T.node = act.start; T.log = []; T.tried = {}; T.turns = {}; T.showEn = {}; T.word = null; T.typed = ''; T.typeMsg = '';
     T.warmup = wu; T.warmupDone = !wu.length; T.warmupChecked = {};
-    T.inputMode = tier === 2 ? 'build' : 'choices';
+    T.inputMode = tier >= 2 ? 'build' : 'choices';
     T.chunks = {}; T.pickedChunks = {};
     T.listenFirst = lf; T.revealed = {};
     T.choiceEn = false; T.phase = 'talk'; T.speaking = false; T.waiting = false; T.debrief = null; T.pat = {};
@@ -17319,9 +17338,11 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     var wsNow = window.WorldState && typeof window.WorldState.get === 'function' ? window.WorldState.get() : null;
     var banmalInfo = (window.SpeechLevels && typeof window.SpeechLevels.canUseBanmal === 'function') ? window.SpeechLevels.canUseBanmal(regMap2[f.id] || f.id, wsNow) : null;
     var banmalOk = !!(banmalInfo && banmalInfo.allowed);
+    var hasT3 = !!(window.TOWN_TIER3 && window.TOWN_TIER3[f.id]);
     var tierBar = '<div class="tw-tier-bar" role="group" aria-label="Conversation controls">' +
-      (f.tier2 ? ('<button type="button" class="lg-mini' + (T.tier !== 2 ? ' on' : '') + '" data-tw-tier="1" aria-pressed="' + (T.tier !== 2) + '">Visit 1</button>' +
-        '<button type="button" class="lg-mini' + (T.tier === 2 ? ' on' : '') + '" data-tw-tier="2" aria-pressed="' + (T.tier === 2) + '">Visit 2 · Regular</button>') : '') +
+      ((f.tier2 || hasT3) ? ('<button type="button" class="lg-mini' + (T.tier === 1 ? ' on' : '') + '" data-tw-tier="1" aria-pressed="' + (T.tier === 1) + '">Visit 1</button>' +
+        (f.tier2 ? '<button type="button" class="lg-mini' + (T.tier === 2 ? ' on' : '') + '" data-tw-tier="2" aria-pressed="' + (T.tier === 2) + '">Visit 2 · Regular</button>' : '') +
+        (hasT3 ? '<button type="button" class="lg-mini' + (T.tier === 3 ? ' on' : '') + '" data-tw-tier="3" aria-pressed="' + (T.tier === 3) + '">Visit 3 · Twist</button>' : '')) : '') +
       '<button type="button" class="lg-mini' + (T.listenFirst ? ' on' : '') + '" data-tw-listen aria-pressed="' + !!T.listenFirst + '">👂 Listen first</button>' +
       (banmalOk ? '<span class="lg-mini on" title="4+ hearts peer casual speech unlocked">말 놓을까요? (4♥)</span>' : '') +
       (T.warmup && T.warmup.length && T.warmupDone ? '<button type="button" class="lg-mini" data-tw-wu-open>✨ Warm-up</button>' : '') +
@@ -22309,6 +22330,3068 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
   };
 })();
 /* end of src/js/content-importer.js */
+/* from src/js/town-tier3-data.js */
+/* ============================================================================
+   town-tier3-data.js — M11 Visit 3 "Unexpected Twist" Problem-Solving Dialogues
+   Exposes window.TOWN_TIER3 keyed by all 8 Harbor Town venue IDs
+   ============================================================================ */
+(function(root){
+  'use strict';
+
+  var TOWN_TIER3 = {
+    cafe: {
+      label: 'Unexpected twist',
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '손님, 죄송한데 지금 얼음이 다 떨어졌어요.',
+            'Customer, I am sorry, but we just ran out of ice.',
+            '손님=customer=손님;죄송한데=I am sorry but=죄송합니다;지금=now=지금;얼음이=ice=얼음;다=all=다;떨어졌어요=ran out=떨어지다'
+          ],
+          c: [
+            {
+              ko: '괜찮아요. 그럼 따뜻한 라떼로 바꿀 수 있어요?',
+              en: 'It is okay. Then can I switch to a hot latte?',
+              w: '괜찮아요=it is okay=괜찮아요;그럼=then=그럼;따뜻한=warm=따뜻해요;라떼로=to a latte=라떼;바꿀=change=바꾸다;수=way=수;있어요=can=있어요',
+              g: 'best',
+              to: 'b',
+              also: ['따뜻한 라떼로 주세요', '라떼로 바꿀게요']
+            },
+            {
+              ko: '그럼 시원한 자몽 에이드는 돼요?',
+              en: 'Then is a cool grapefruit ade available?',
+              w: '그럼=then=그럼;시원한=cool=시원해요;자몽=grapefruit=자몽;에이드는=ade=에이드;돼요=is it okay=되다',
+              g: 'ok',
+              to: 'b',
+              also: ['자몽 에이드 돼요?']
+            },
+            {
+              ko: '괜찮아요. 그럼 따뜻한 라떼로 바꾸세요.',
+              en: 'It is okay. Then please change to a hot latte.',
+              w: '괜찮아요=it is okay=괜찮아요;그럼=then=그럼;따뜻한=warm=따뜻해요;라떼로=to a latte=라떼;바꾸세요=please change (for yourself)=바꾸다',
+              g: 'oops',
+              hint: 'To ask if you can switch your order, say 바꿀 수 있어요? (can I switch?) or 바꿔 주세요 (please switch it for me).'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '네, 바로 해 드릴게요! 그런데 카드 단말기가 잠깐 멈췄어요.',
+            'Yes, I will make it right away! However, the card terminal froze for a moment.',
+            '네=yes=네;바로=right away=바로;해=make, do=하다;드릴게요=I will do for you=드리다;그런데=by the way, however=그런데;카드=card=카드;단말기가=terminal=단말기;잠깐=for a moment=잠깐;멈췄어요=stopped=멈추다'
+          ],
+          c: [
+            {
+              ko: '현금으로 계산해도 될까요?',
+              en: 'May I pay with cash?',
+              w: '현금으로=with cash=현금;계산해도=even if I pay=계산하다;될까요=is it okay=되다',
+              g: 'best',
+              to: 'c',
+              also: ['현금 돼요?', '현금으로 할게요']
+            },
+            {
+              ko: '계좌이체도 가능해요?',
+              en: 'Is bank transfer possible too?',
+              w: '계좌이체도=bank transfer too=계좌이체;가능해요=is it possible=가능하다',
+              g: 'ok',
+              to: 'c',
+              also: ['이체 돼요?']
+            },
+            {
+              ko: '현금으로 계산하세요.',
+              en: 'Please pay with cash.',
+              w: '현금으로=with cash=현금;계산하세요=please pay=계산하다',
+              g: 'oops',
+              hint: '계산하세요 tells the owner to pay! Ask politely for yourself: 현금으로 계산해도 될까요?'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '네, 현금 정말 고마워요! 서비스로 쿠키도 하나 드릴게요.',
+            'Yes, thank you so much for cash! I will give you a cookie on the house too.',
+            '네=yes=네;현금=cash=현금;정말=really=정말;고마워요=thank you=고마워요;서비스로=as complimentary=서비스;쿠키도=cookie too=쿠키;하나=one=하나;드릴게요=I will give you=드리다'
+          ],
+          c: [
+            {
+              ko: '와, 정말 감사합니다. 잘 먹을게요!',
+              en: 'Wow, thank you very much. I will enjoy it!',
+              w: '와=wow=와;정말=really=정말;감사합니다=thank you=감사합니다;잘=well=잘;먹을게요=I will eat=먹어요',
+              g: 'best',
+              to: 'end',
+              also: ['감사합니다', '잘 먹겠습니다']
+            },
+            {
+              ko: '덕분에 기분이 좋아졌어요.',
+              en: 'Thanks to you, I feel better.',
+              w: '덕분에=thanks to you=덕분;기분이=mood=기분;좋아졌어요=became good=좋아지다',
+              g: 'ok',
+              to: 'end',
+              also: ['고마워요']
+            },
+            {
+              ko: '와, 정말 감사합니다. 잘 드세요!',
+              en: 'Wow, thank you very much. Please eat well!',
+              w: '와=wow=와;정말=really=정말;감사합니다=thank you=감사합니다;잘=well=잘;드세요=please eat=먹어요',
+              g: 'oops',
+              hint: 'You are the one eating the cookie! Say 잘 먹을게요 (I will enjoy it), not 잘 드세요.'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '언제든 또 들러 주세요!',
+            'Please drop by again anytime!',
+            '언제든=anytime=언제든;또=again=또;들러=drop by=들르다;주세요=please=주세요'
+          ],
+          end: true
+        }
+      }
+    },
+
+    restaurant: {
+      label: 'Unexpected twist',
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '어머, 주문하신 찌개가 생각보다 많이 매울 수 있어요.',
+            'Oh my, the stew you ordered might be much spicier than expected.',
+            '어머=oh my=어머;주문하신=ordered (polite)=주문하다;찌개가=stew=찌개;생각보다=than expected=생각;많이=very, much=많이;매울=spicy=매워요;수=way=수;있어요=might=있어요'
+          ],
+          c: [
+            {
+              ko: '혹시 덜 맵게 해 주실 수 있어요?',
+              en: 'By any chance, could you make it less spicy?',
+              w: '혹시=by any chance=혹시;덜=less=덜;맵게=spicy=매워요;해=make=하다;주실=give (polite)=주다;수=way=수;있어요=can=있어요',
+              g: 'best',
+              to: 'b',
+              also: ['덜 맵게 해 주세요', '안 맵게 돼요?']
+            },
+            {
+              ko: '괜찮아요, 저는 매운 음식을 잘 먹어요.',
+              en: 'It is okay, I eat spicy food well.',
+              w: '괜찮아요=it is okay=괜찮아요;저는=I=저;매운=spicy=매워요;음식을=food=음식;잘=well=잘;먹어요=eat=먹어요',
+              g: 'ok',
+              to: 'b',
+              also: ['매운 거 좋아해요']
+            },
+            {
+              ko: '혹시 더 맵게 드실 수 있어요?',
+              en: 'By any chance, can you eat it spicier?',
+              w: '혹시=by any chance=혹시;더=more=더;맵게=spicy=매워요;드실=eat (polite)=먹어요;수=way=수;있어요=can=있어요',
+              g: 'oops',
+              hint: '더 means "more" and 드실 asks the server to eat! Say 덜 맵게 해 주실 수 있어요? (less spicy).'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '네, 조절해 드릴게요. 그리고 땅콩 알레르기는 없으세요?',
+            'Yes, I will adjust it for you. And do you have any peanut allergy?',
+            '네=yes=네;조절해=adjust=조절하다;드릴게요=I will do for you=드리다;그리고=and=그리고;땅콩=peanut=땅콩;알레르기는=allergy=알레르기;없으세요=do you not have=없어요'
+          ],
+          c: [
+            {
+              ko: '땅콩은 괜찮은데 새우는 못 먹어요.',
+              en: 'Peanuts are fine, but I cannot eat shrimp.',
+              w: '땅콩은=peanuts=땅콩;괜찮은데=are fine but=괜찮아요;새우는=shrimp=새우;못=cannot=못;먹어요=eat=먹어요',
+              g: 'best',
+              to: 'c',
+              also: ['새우 알레르기가 있어요', '새우 빼 주세요']
+            },
+            {
+              ko: '아니요, 알레르기는 전혀 없어요.',
+              en: 'No, I do not have any allergies at all.',
+              w: '아니요=no=아니요;알레르기는=allergies=알레르기;전혀=at all=전혀;없어요=do not have=없어요',
+              g: 'ok',
+              to: 'c',
+              also: ['없어요', '다 잘 먹어요']
+            },
+            {
+              ko: '땅콩은 괜찮은데 새우는 안 드세요.',
+              en: 'Peanuts are fine, but please do not eat shrimp.',
+              w: '땅콩은=peanuts=땅콩;괜찮은데=are fine but=괜찮아요;새우는=shrimp=새우;안=not=안;드세요=please do not eat=먹어요',
+              g: 'oops',
+              hint: 'To say you cannot eat something, use 못 먹어요 (I cannot eat), not 드세요.'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '미리 말씀해 주셔서 다행이에요! 새우는 빼고 끓일게요.',
+            'I am glad you told me in advance! I will cook it without shrimp.',
+            '미리=in advance=미리;말씀해=tell (polite)=말하다;주셔서=for doing=주다;다행이에요=is fortunate=다행이다;새우는=shrimp=새우;빼고=leave out and=빼다;끓일게요=I will boil=끓이다'
+          ],
+          c: [
+            {
+              ko: '신경 써 주셔서 정말 감사합니다.',
+              en: 'Thank you so much for taking care of that.',
+              w: '신경=care, attention=신경;써=use, pay=쓰다;주셔서=for doing=주다;정말=really=정말;감사합니다=thank you=감사합니다',
+              g: 'best',
+              to: 'end',
+              also: ['감사합니다', '정말 친절하세요']
+            },
+            {
+              ko: '네, 천천히 기다릴게요.',
+              en: 'Yes, I will wait patiently.',
+              w: '네=yes=네;천천히=slowly, calmly=천천히;기다릴게요=I will wait=기다리다',
+              g: 'ok',
+              to: 'end',
+              also: ['기다릴게요']
+            },
+            {
+              ko: '신경 써 주셔서 정말 미안합니다.',
+              en: 'Thank you for caring, I am really sorry.',
+              w: '신경=care=신경;써=pay=쓰다;주셔서=for doing=주다;정말=really=정말;미안합니다=I am sorry=미안합니다',
+              g: 'oops',
+              hint: 'Thank the server warmly with 감사합니다 (thank you) rather than apologizing.'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '맛있게 드시고 필요하면 또 불러 주세요!',
+            'Enjoy your meal and call me again if you need anything!',
+            '맛있게=deliciously=맛있어요;드시고=eat and=먹어요;필요하면=if needed=필요하다;또=again=또;불러=call=부르다;주세요=please=주세요'
+          ],
+          end: true
+        }
+      }
+    },
+
+    shop: {
+      label: 'Unexpected twist',
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '손님, 아까 사신 셔츠에 작은 얼룩이 있는 것 같아요.',
+            'Customer, it seems there is a small stain on the shirt you just bought.',
+            '손님=customer=손님;아까=earlier=아까;사신=bought (polite)=사요;셔츠에=on the shirt=셔츠;작은=small=작아요;얼룩이=stain=얼룩;있는=existing=있다;것=thing=것;같아요=seems=같다'
+          ],
+          c: [
+            {
+              ko: '새것으로 교환할 수 있을까요?',
+              en: 'Could I exchange it for a new one?',
+              w: '새것으로=for a new one=새것;교환할=exchange=교환하다;수=way=수;있을까요=could I=있다',
+              g: 'best',
+              to: 'b',
+              also: ['교환해 주세요', '새 걸로 바꿀 수 있어요?']
+            },
+            {
+              ko: '환불도 가능한가요?',
+              en: 'Is a refund possible too?',
+              w: '환불도=refund too=환불;가능한가요=is it possible=가능하다',
+              g: 'ok',
+              to: 'b',
+              also: ['환불해 주세요']
+            },
+            {
+              ko: '새것으로 교환하세요.',
+              en: 'Please exchange it for a new one.',
+              w: '새것으로=for a new one=새것;교환하세요=please exchange=교환하다',
+              g: 'oops',
+              hint: 'Ask politely with 교환할 수 있을까요? (could I exchange it?) or 교환해 주세요 (please exchange it for me).'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '물론이죠! 그런데 같은 색 미디엄 사이즈가 마지막 하나 남았어요.',
+            'Of course! However, there is only one medium size left in the same color.',
+            '물론이죠=of course=물론;그런데=however=그런데;같은=same=같다;색=color=색;미디엄=medium=미디엄;사이즈가=size=사이즈;마지막=last=마지막;하나=one=하나;남았어요=remained=남다'
+          ],
+          c: [
+            {
+              ko: '다행이네요! 얼룩이 없는지 먼저 봐도 돼요?',
+              en: 'What a relief! May I check first if there is no stain?',
+              w: '다행이네요=that is fortunate=다행이다;얼룩이=stain=얼룩;없는지=whether there is none=없다;먼저=first=먼저;봐도=even if I look=봐요;돼요=is it okay=되다',
+              g: 'best',
+              to: 'c',
+              also: ['먼저 확인해도 돼요?', '상태를 봐도 될까요?']
+            },
+            {
+              ko: '네, 그걸로 바로 바꿔 주세요.',
+              en: 'Yes, please swap it for that one right away.',
+              w: '네=yes=네;그걸로=for that one=그것;바로=right away=바로;바꿔=swap=바꾸다;주세요=please=주세요',
+              g: 'ok',
+              to: 'c',
+              also: ['바꿔 주세요']
+            },
+            {
+              ko: '다행이네요! 얼룩이 있는지 먼저 사도 돼요?',
+              en: 'What a relief! May I buy it first to see if there is a stain?',
+              w: '다행이네요=that is fortunate=다행이다;얼룩이=stain=얼룩;있는지=if there is=있다;먼저=first=먼저;사도=buy=사요;돼요=is okay=되다',
+              g: 'oops',
+              hint: 'To check/look at it first, use 봐도 돼요? (may I look?), not 사도 돼요? (may I buy?).'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '네, 아주 깨끗해요. 영수증도 여기 다시 드릴게요.',
+            'Yes, it is very clean. Here is your receipt back too.',
+            '네=yes=네;아주=very=아주;깨끗해요=is clean=깨끗하다;영수증도=receipt too=영수증;여기=here=여기;다시=again=다시;드릴게요=I will give you=드리다'
+          ],
+          c: [
+            {
+              ko: '빠르게 처리해 주셔서 감사합니다.',
+              en: 'Thank you for handling it quickly.',
+              w: '빠르게=quickly=빠르다;처리해=process, handle=처리하다;주셔서=for doing=주다;감사합니다=thank you=감사합니다',
+              g: 'best',
+              to: 'end',
+              also: ['감사합니다', '고맙습니다']
+            },
+            {
+              ko: '덕분에 기분 좋게 쇼핑했어요.',
+              en: 'Thanks to you, I had a pleasant shopping experience.',
+              w: '덕분에=thanks to you=덕분;기분=mood=기분;좋게=good=좋아요;쇼핑했어요=shopped=쇼핑하다',
+              g: 'ok',
+              to: 'end',
+              also: ['수고하세요']
+            },
+            {
+              ko: '빠르게 처리해 주셔서 안녕히 계세요.',
+              en: 'Thank you for handling it quickly, goodbye.',
+              w: '빠르게=quickly=빠르다;처리해=handle=처리하다;주셔서=for doing=주다;안녕히=peacefully=안녕히;계세요=stay=계세요',
+              g: 'oops',
+              hint: 'After 주셔서 ("because you did X for me"), finish with 감사합니다 (thank you), not 안녕히 계세요.'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '불편을 드려 죄송하고, 좋은 하루 보내세요!',
+            'Sorry for the inconvenience, and have a nice day!',
+            '불편을=inconvenience=불편;드려=give=드리다;죄송하고=sorry and=죄송하다;좋은=good=좋아요;하루=day=하루;보내세요=spend=보내다'
+          ],
+          end: true
+        }
+      }
+    },
+
+    taxi: {
+      label: 'Unexpected twist',
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '손님, 앞쪽 도로가 공사 중이라서 많이 막히네요.',
+            'Passenger, the road ahead is under construction, so it is very congested.',
+            '손님=passenger=손님;앞쪽=front side=앞쪽;도로가=road=도로;공사=construction=공사;중이라서=because in progress=중;많이=very=많이;막히네요=is jammed=막히다'
+          ],
+          c: [
+            {
+              ko: '다른 빠른 길로 돌아가도 될까요?',
+              en: 'Could we detour through another faster road?',
+              w: '다른=another=다른;빠른=fast=빠르다;길로=by road=길;돌아가도=even if we detour=돌아가다;될까요=is it okay=되다',
+              g: 'best',
+              to: 'b',
+              also: ['돌아가 주세요', '빠른 길로 가 주세요']
+            },
+            {
+              ko: '가까운 지하철역 앞에서 내려 주세요.',
+              en: 'Please drop me off in front of a nearby subway station.',
+              w: '가까운=nearby=가깝다;지하철역=subway station=지하철역;앞에서=in front of=앞;내려=drop off=내리다;주세요=please=주세요',
+              g: 'ok',
+              to: 'b',
+              also: ['역 앞에서 내려 주세요']
+            },
+            {
+              ko: '다른 빠른 길로 걸어가도 될까요?',
+              en: 'Could we walk through another faster road?',
+              w: '다른=another=다른;빠른=fast=빠르다;길로=by road=길;걸어가도=walk=걸어가다;될까요=is okay=되다',
+              g: 'oops',
+              hint: 'In a taxi, say 돌아가도 될까요? (detour/go around), not 걸어가도 될까요? (walk).'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '네, 옆 골목으로 가면 십 분쯤 빨라요. 곧 도착할 거예요.',
+            'Yes, if we go via the side street, it is about ten minutes faster. We will arrive soon.',
+            '네=yes=네;옆=side=옆;골목으로=through alley=골목;가면=if we go=가요;십=ten=십;분쯤=about minutes=분;빨라요=is faster=빠르다;곧=soon=곧;도착할=arrive=도착하다;거예요=will=거예요'
+          ],
+          c: [
+            {
+              ko: '정말 다행이에요. 영수증도 한 장 주실 수 있어요?',
+              en: 'What a relief. Could you give me a receipt too?',
+              w: '정말=really=정말;다행이에요=is fortunate=다행이다;영수증도=receipt too=영수증;한=one=하나;장=sheet (counter)=장;주실=give (polite)=주다;수=way=수;있어요=can=있어요',
+              g: 'best',
+              to: 'c',
+              also: ['영수증 주세요', '영수증 부탁드려요']
+            },
+            {
+              ko: '네, 안전하게 천천히 가 주세요.',
+              en: 'Yes, please drive safely and calmly.',
+              w: '네=yes=네;안전하게=safely=안전하다;천천히=calmly=천천히;가=go=가요;주세요=please=주세요',
+              g: 'ok',
+              to: 'c',
+              also: ['천천히 가 주세요']
+            },
+            {
+              ko: '정말 다행이에요. 영수증도 한 개 드릴까요?',
+              en: 'What a relief. Shall I give you one receipt too?',
+              w: '정말=really=정말;다행이에요=is fortunate=다행이다;영수증도=receipt too=영수증;한=one=하나;개=item (counter)=개;드릴까요=shall I give you=드리다',
+              g: 'oops',
+              hint: 'The driver gives you the receipt (counted with 장): 영수증도 한 장 주실 수 있어요?'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '여기 도착했습니다. 영수증 여기 있어요.',
+            'We have arrived here. Here is your receipt.',
+            '여기=here=여기;도착했습니다=arrived=도착하다;영수증=receipt=영수증;여기=here=여기;있어요=is=있어요'
+          ],
+          c: [
+            {
+              ko: '감사합니다. 안전 운전하세요!',
+              en: 'Thank you. Drive safely!',
+              w: '감사합니다=thank you=감사합니다;안전=safe=안전;운전하세요=please drive=운전하다',
+              g: 'best',
+              to: 'end',
+              also: ['감사합니다', '수고하세요']
+            },
+            {
+              ko: '고맙습니다. 좋은 하루 되세요.',
+              en: 'Thank you. Have a nice day.',
+              w: '고맙습니다=thank you=고맙습니다;좋은=good=좋아요;하루=day=하루;되세요=become, have=되다',
+              g: 'ok',
+              to: 'end',
+              also: ['안녕히 계세요']
+            },
+            {
+              ko: '감사합니다. 안전 운전할게요!',
+              en: 'Thank you. I will drive safely!',
+              w: '감사합니다=thank you=감사합니다;안전=safe=안전;운전할게요=I will drive=운전하다',
+              g: 'oops',
+              hint: 'The taxi driver is the one driving! Wish them well with 안전 운전하세요! (drive safely!).'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '네, 안녕히 가세요!',
+            'Yes, goodbye!',
+            '네=yes=네;안녕히=peacefully=안녕히;가세요=go=가세요'
+          ],
+          end: true
+        }
+      }
+    },
+
+    subway: {
+      label: 'Unexpected twist',
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '어, 개찰구에서 교통카드가 안 찍히고 빨간 불이 들어왔어요.',
+            'Oh, your transit card did not scan at the gate and a red light came on.',
+            '어=oh=어;개찰구에서=at the ticket gate=개찰구;교통카드가=transit card=교통카드;안=not=안;찍히고=scan and=찍히다;빨간=red=빨갛다;불이=light=불;들어왔어요=came on=들어오다'
+          ],
+          c: [
+            {
+              ko: '잔액이 부족한가 봐요. 어디서 충전해요?',
+              en: 'I guess the balance is low. Where do I recharge it?',
+              w: '잔액이=balance=잔액;부족한가=insufficient=부족하다;봐요=seems=보다;어디서=where=어디;충전해요=recharge=충전하다',
+              g: 'best',
+              to: 'b',
+              also: ['어디서 충전해요?', '잔액이 없나 봐요']
+            },
+            {
+              ko: '역무원한테 도움을 요청할까요?',
+              en: 'Shall we ask the station staff for help?',
+              w: '역무원한테=to station staff=역무원;도움을=help=도움;요청할까요=shall we request=요청하다',
+              g: 'ok',
+              to: 'b',
+              also: ['직원분께 물어볼까요?']
+            },
+            {
+              ko: '잔액이 많은가 봐요. 어디서 충전하세요?',
+              en: 'I guess the balance is high. Where do you recharge?',
+              w: '잔액이=balance=잔액;많은가=a lot=많다;봐요=seems=보다;어디서=where=어디;충전하세요=do you recharge=충전하다',
+              g: 'oops',
+              hint: 'When a card fails, the balance is 부족한가 봐요 (low/insufficient), and ask 어디서 충전해요? (where do I recharge?).'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '저기 파란색 충전 기계가 있어요. 현금으로 만 원 넣으시겠어요?',
+            'There is a blue recharge machine over there. Would you like to put in ten thousand won in cash?',
+            '저기=over there=저기;파란색=blue=파란색;충전=recharge=충전;기계가=machine=기계;있어요=there is=있어요;현금으로=with cash=현금;만=ten thousand=만;원=won=원;넣으시겠어요=would you like to put in=넣다'
+          ],
+          c: [
+            {
+              ko: '네, 먼저 카드를 기계 위에 올려놓을게요.',
+              en: 'Yes, first I will place the card on top of the machine.',
+              w: '네=yes=네;먼저=first=먼저;카드를=card=카드;기계=machine=기계;위에=on top=위;올려놓을게요=I will place=올려놓다',
+              g: 'best',
+              to: 'c',
+              also: ['카드를 올려놓을게요', '네, 그렇게 할게요']
+            },
+            {
+              ko: '고마워요, 이제 잔액이 충분한지 볼게요.',
+              en: 'Thank you, now I will check if the balance is enough.',
+              w: '고마워요=thank you=고마워요;이제=now=이제;잔액이=balance=잔액;충분한지=if enough=충분하다;볼게요=I will see=봐요',
+              g: 'ok',
+              to: 'c',
+              also: ['확인해 볼게요']
+            },
+            {
+              ko: '네, 먼저 카드를 기계 위에 올려놓으세요.',
+              en: 'Yes, first please place the card on the machine.',
+              w: '네=yes=네;먼저=first=먼저;카드를=card=카드;기계=machine=기계;위에=on top=위;올려놓으세요=please place=올려놓다',
+              g: 'oops',
+              hint: 'You are placing your own card, so say 올려놓을게요 (I will place it).'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '충전이 완료됐어요! 이제 다시 개찰구를 통과해 보세요.',
+            'Recharging is complete! Now try passing through the gate again.',
+            '충전이=recharging=충전;완료됐어요=is complete=완료되다;이제=now=이제;다시=again=다시;개찰구를=gate=개찰구;통과해=pass through=통과하다;보세요=try=보다'
+          ],
+          c: [
+            {
+              ko: '초록 불이 켜졌어요! 도와주셔서 정말 고마워요.',
+              en: 'The green light turned on! Thank you so much for helping.',
+              w: '초록=green=초록;불이=light=불;켜졌어요=turned on=켜지다;도와주셔서=for helping=도와주다;정말=really=정말;고마워요=thank you=고마워요',
+              g: 'best',
+              to: 'end',
+              also: ['잘 돼요! 고마워요', '정말 감사합니다']
+            },
+            {
+              ko: '이제 환승도 문제없이 할 수 있어요.',
+              en: 'Now I can transfer without any problem too.',
+              w: '이제=now=이제;환승도=transfer too=환승;문제없이=without problem=문제;할=do=하다;수=way=수;있어요=can=있어요',
+              g: 'ok',
+              to: 'end',
+              also: ['잘 지나갔어요']
+            },
+            {
+              ko: '초록 불이 꺼졌어요! 도와주셔서 정말 고마워요.',
+              en: 'The green light turned off! Thank you so much for helping.',
+              w: '초록=green=초록;불이=light=불;꺼졌어요=turned off=꺼지다;도와주셔서=for helping=도와주다;정말=really=정말;고마워요=thank you=고마워요',
+              g: 'oops',
+              hint: '켜졌어요 means "turned on" (success!), whereas 꺼졌어요 means "turned off".'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '별말씀을요! 조심히 잘 가세요.',
+            'You are welcome! Travel safely.',
+            '별말씀을요=not at all=별말씀;조심히=safely=조심하다;잘=well=잘;가세요=go=가세요'
+          ],
+          end: true
+        }
+      }
+    },
+
+    hotel: {
+      label: 'Unexpected twist',
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '네, 프런트입니다. 무슨 일이 있으신가요?',
+            'Yes, this is the front desk. Is something the matter?',
+            '네=yes=네;프런트입니다=this is front desk=프런트;무슨=what=무슨;일이=matter=일;있으신가요=is there=있다'
+          ],
+          c: [
+            {
+              ko: '방 열쇠 카드가 작동하지 않아서 문이 안 열려요.',
+              en: 'The room keycard does not work, so the door will not open.',
+              w: '방=room=방;열쇠=key=열쇠;카드가=card=카드;작동하지=work=작동하다;않아서=because not=않다;문이=door=문;안=not=안;열려요=opens=열리다',
+              g: 'best',
+              to: 'b',
+              also: ['카드 키가 안 돼요', '문이 안 열려요']
+            },
+            {
+              ko: '방 카드 키를 다시 설정해 주실 수 있어요?',
+              en: 'Could you reset the room keycard for me?',
+              w: '방=room=방;카드=card=카드;키를=key=키;다시=again=다시;설정해=set=설정하다;주실=give=주다;수=way=수;있어요=can=있어요',
+              g: 'ok',
+              to: 'b',
+              also: ['키를 다시 해 주세요']
+            },
+            {
+              ko: '방 열쇠 카드가 작동해서 문이 안 열려요.',
+              en: 'Because the room keycard works, the door will not open.',
+              w: '방=room=방;열쇠=key=열쇠;카드가=card=카드;작동해서=because it works=작동하다;문이=door=문;안=not=안;열려요=opens=열리다',
+              g: 'oops',
+              hint: 'Use 작동하지 않아서 (because it does NOT work) to explain why the door won\'t open.'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '죄송합니다. 새 카드로 바로 발급해 드릴게요. 몇 호실이세요?',
+            'I am sorry. I will issue a new card right away. What room number are you in?',
+            '죄송합니다=I am sorry=죄송합니다;새=new=새;카드로=as card=카드;바로=right away=바로;발급해=issue=발급하다;드릴게요=I will do for you=드리다;몇=what=몇;호실이세요=room number=호실'
+          ],
+          c: [
+            {
+              ko: '칠백이호예요. 신분증 보여 드릴까요?',
+              en: 'It is room 702. Shall I show you my ID?',
+              w: '칠백이호예요=it is room 702=호;신분증=ID card=신분증;보여=show=보여 주다;드릴까요=shall I=드리다',
+              g: 'best',
+              to: 'c',
+              also: ['칠백이호입니다', '여권 보여 드릴까요?']
+            },
+            {
+              ko: '칠백이호에 묵고 있어요.',
+              en: 'I am staying in room 702.',
+              w: '칠백이호에=in room 702=호;묵고=staying=묵다;있어요=am=있어요',
+              g: 'ok',
+              to: 'c',
+              also: ['칠백이호예요']
+            },
+            {
+              ko: '칠백이호예요. 신분증 보여 주세요.',
+              en: 'It is room 702. Please show me your ID.',
+              w: '칠백이호예요=it is room 702=호;신분증=ID card=신분증;보여=show=보여 주다;주세요=please=주세요',
+              g: 'oops',
+              hint: 'Offer to show your own ID with 보여 드릴까요? (shall I show you?), not 보여 주세요.'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '확인되었습니다. 새 카드 두 장 드릴게요.',
+            'Confirmed. I will give you two new cards.',
+            '확인되었습니다=confirmed=확인되다;새=new=새;카드=card=카드;두=two=둘;장=sheets (counter)=장;드릴게요=I will give you=드리다'
+          ],
+          c: [
+            {
+              ko: '감사합니다. 혹시 내일 체크아웃을 한 시간 늦출 수 있어요?',
+              en: 'Thank you. By any chance, can I push back tomorrow\'s checkout by one hour?',
+              w: '감사합니다=thank you=감사합니다;혹시=by any chance=혹시;내일=tomorrow=내일;체크아웃을=checkout=체크아웃;한=one=하나;시간=hour=시간;늦출=delay=늦추다;수=way=수;있어요=can=있어요',
+              g: 'best',
+              to: 'end',
+              also: ['레이트 체크아웃 돼요?', '감사합니다']
+            },
+            {
+              ko: '빠르게 도와주셔서 감사합니다.',
+              en: 'Thank you for helping me quickly.',
+              w: '빠르게=quickly=빠르다;도와주셔서=for helping=도와주다;감사합니다=thank you=감사합니다',
+              g: 'ok',
+              to: 'end',
+              also: ['고맙습니다']
+            },
+            {
+              ko: '감사합니다. 혹시 내일 체크아웃을 한 시 늦출 수 있어요?',
+              en: 'Thank you. Can I delay tomorrow\'s checkout by one o\'clock?',
+              w: '감사합니다=thank you=감사합니다;혹시=by any chance=혹시;내일=tomorrow=내일;체크아웃을=checkout=체크아웃;한=one=하나;시=o\'clock=시;늦출=delay=늦추다;수=way=수;있어요=can=있어요',
+              g: 'oops',
+              hint: 'For a duration ("one hour"), use 시간 (한 시간), whereas 시 means o\'clock.'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '네, 열두 시까지 편하게 쉬세요!',
+            'Yes, please rest comfortably until twelve o\'clock!',
+            '네=yes=네;열두=twelve=열둘;시까지=until o\'clock=시;편하게=comfortably=편해요;쉬세요=please rest=쉬다'
+          ],
+          end: true
+        }
+      }
+    },
+
+    pharmacy: {
+      label: 'Unexpected twist',
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '죄송하지만 찾으시는 감기약이 방금 다 나갔어요.',
+            'I am sorry, but the cold medicine you are looking for just sold out.',
+            '죄송하지만=sorry but=죄송하다;찾으시는=looking for=찾다;감기약이=cold medicine=감기약;방금=just now=방금;다=all=다;나갔어요=went out (sold out)=나가다'
+          ],
+          c: [
+            {
+              ko: '그럼 성분이 비슷한 다른 약이 있어요?',
+              en: 'Then is there another medicine with similar ingredients?',
+              w: '그럼=then=그럼;성분이=ingredients=성분;비슷한=similar=비슷하다;다른=other=다른;약이=medicine=약;있어요=is there=있어요',
+              g: 'best',
+              to: 'b',
+              also: ['비슷한 약 있어요?', '다른 약 추천해 주세요']
+            },
+            {
+              ko: '목이 아픈데 좋은 약을 추천해 주세요.',
+              en: 'My throat hurts, so please recommend a good medicine.',
+              w: '목이=throat=목;아픈데=hurts so=아파요;좋은=good=좋아요;약을=medicine=약;추천해=recommend=추천하다;주세요=please=주세요',
+              g: 'ok',
+              to: 'b',
+              also: ['목 아픈 약 주세요']
+            },
+            {
+              ko: '그럼 성분이 비슷한 다른 약을 드세요.',
+              en: 'Then please take another medicine with similar ingredients.',
+              w: '그럼=then=그럼;성분이=ingredients=성분;비슷한=similar=비슷하다;다른=other=다른;약을=medicine=약;드세요=please take=먹어요',
+              g: 'oops',
+              hint: '드세요 tells the pharmacist to take it! Ask if they have an alternative: 비슷한 다른 약이 있어요?'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '네, 이 약이 효과가 같아요. 식사 후에 드셔야 해요.',
+            'Yes, this medicine has the same effect. You must take it after meals.',
+            '네=yes=네;이=this=이;약이=medicine=약;효과가=effect=효과;같아요=is same=같다;식사=meal=식사;후에=after=후;드셔야=must take (polite)=먹어요;해요=do=해요'
+          ],
+          c: [
+            {
+              ko: '하루에 몇 번, 몇 알씩 먹어야 해요?',
+              en: 'How many times a day, and how many pills each time should I take?',
+              w: '하루에=per day=하루;몇=how many=몇;번=times=번;몇=how many=몇;알씩=pills each=알;먹어야=must take=먹어요;해요=do=해요',
+              g: 'best',
+              to: 'c',
+              also: ['어떻게 먹어요?', '하루에 몇 번 먹어요?']
+            },
+            {
+              ko: '혹시 먹으면 졸린 성분도 들어 있어요?',
+              en: 'By any chance, does it contain an ingredient that makes you sleepy?',
+              w: '혹시=by any chance=혹시;먹으면=if you take=먹어요;졸린=sleepy=졸리다;성분도=ingredient too=성분;들어=contained=들다;있어요=is=있어요',
+              g: 'ok',
+              to: 'c',
+              also: ['졸려요?']
+            },
+            {
+              ko: '하루에 몇 번, 몇 개씩 사야 해요?',
+              en: 'How many times a day, how many items must I buy?',
+              w: '하루에=per day=하루;몇=how many=몇;번=times=번;몇=how many=몇;개씩=items each=개;사야=must buy=사요;해요=do=해요',
+              g: 'oops',
+              hint: 'Pills are counted with 알 (몇 알씩) and taken with 먹어야 해요 (must take), not 사야 해요.'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '하루 세 번, 한 알씩 드세요. 따뜻한 물도 많이 마시고요.',
+            'Take one pill each, three times a day. And drink plenty of warm water too.',
+            '하루=day=하루;세=three=셋;번=times=번;한=one=하나;알씩=pill each=알;드세요=please take=먹어요;따뜻한=warm=따뜻해요;물도=water too=물;많이=a lot=많이;마시고요=drink and=마셔요'
+          ],
+          c: [
+            {
+              ko: '자세히 설명해 주셔서 감사합니다. 빨리 나을게요.',
+              en: 'Thank you for explaining in detail. I will get well soon.',
+              w: '자세히=in detail=자세하다;설명해=explain=설명하다;주셔서=for doing=주다;감사합니다=thank you=감사합니다;빨리=quickly=빨리;나을게요=I will recover=낫다',
+              g: 'best',
+              to: 'end',
+              also: ['감사합니다', '설명 고마워요']
+            },
+            {
+              ko: '네, 알겠습니다. 푹 쉴게요.',
+              en: 'Yes, understood. I will rest well.',
+              w: '네=yes=네;알겠습니다=understood=알겠어요;푹=deeply=푹;쉴게요=I will rest=쉬다',
+              g: 'ok',
+              to: 'end',
+              also: ['네, 감사합니다']
+            },
+            {
+              ko: '자세히 설명해 주셔서 감사합니다. 빨리 나으세요.',
+              en: 'Thank you for explaining in detail. Please get well soon.',
+              w: '자세히=in detail=자세하다;설명해=explain=설명하다;주셔서=for doing=주다;감사합니다=thank you=감사합니다;빨리=quickly=빨리;나으세요=please get well=낫다',
+              g: 'oops',
+              hint: '나으세요 wishes someone else to recover! You are the one with the cold, so say 나을게요 (I will recover).'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '건강 조심하시고 어서 쾌차하세요!',
+            'Take care of your health and get well soon!',
+            '건강=health=건강;조심하시고=take care and=조심하다;어서=quickly=어서;쾌차하세요=get well soon=쾌차하다'
+          ],
+          end: true
+        }
+      }
+    },
+
+    friend: {
+      label: 'Unexpected twist',
+      start: 'a',
+      nodes: {
+        a: {
+          t: [
+            '어떡하지? 갑자기 소나기가 내려서 공원 소풍을 못 갈 것 같아.',
+            'What should we do? A sudden shower started, so I do not think we can go on the park picnic.',
+            '어떡하지=what to do=어떡하다;갑자기=suddenly=갑자기;소나기가=rain shower=소나기;내려서=because falling=내리다;공원=park=공원;소풍을=picnic=소풍;못=cannot=못;갈=go=가요;것=thing=것;같아=seems=같다'
+          ],
+          c: [
+            {
+              ko: '괜찮아! 근처 아늑한 북카페로 갈까?',
+              en: 'It is okay! Shall we go to a cozy book cafe nearby?',
+              w: '괜찮아=it is okay=괜찮아요;근처=nearby=근처;아늑한=cozy=아늑하다;북카페로=to a book cafe=북카페;갈까=shall we go=가요',
+              g: 'best',
+              to: 'b',
+              also: ['북카페 갈래?', '실내로 가자']
+            },
+            {
+              ko: '그럼 우리 집에서 영화 보면서 쉴까?',
+              en: 'Then shall we relax and watch a movie at my place?',
+              w: '그럼=then=그럼;우리=our, my=우리;집에서=at home=집;영화=movie=영화;보면서=while watching=봐요;쉴까=shall we rest=쉬다',
+              g: 'ok',
+              to: 'b',
+              also: ['집에서 영화 볼까?']
+            },
+            {
+              ko: '괜찮아! 우산 없이 공원으로 뛰어가자.',
+              en: 'It is okay! Let us run to the park without umbrellas.',
+              w: '괜찮아=it is okay=괜찮아요;우산=umbrella=우산;없이=without=없다;공원으로=to the park=공원;뛰어가자=let us run=뛰어가다',
+              g: 'oops',
+              hint: 'In a heavy rain shower without umbrellas, suggest an indoor plan like a book cafe (북카페로 갈까?).'
+            }
+          ]
+        },
+        b: {
+          t: [
+            '좋은 생각이야! 그런데 나 지갑을 집에 두고 온 것 같아.',
+            'Good idea! Wait, I think I left my wallet at home.',
+            '좋은=good=좋아요;생각이야=is thought=생각;그런데=by the way=그런데;나=I=나;지갑을=wallet=지갑;집에=at home=집;두고=left=두다;온=came=와요;것=thing=것;같아=seems=같다'
+          ],
+          c: [
+            {
+              ko: '걱정 마, 오늘은 내가 살게. 다음에 네가 사 줘.',
+              en: 'Do not worry, it is on me today. Buy me next time.',
+              w: '걱정=worry=걱정;마=do not=말다;오늘은=today=오늘;내가=I=나;살게=I will buy=사요;다음에=next time=다음;네가=you=너;사=buy=사요;줘=give=주다',
+              g: 'best',
+              to: 'c',
+              also: ['내가 낼게', '걱정하지 마']
+            },
+            {
+              ko: '나도 현금은 없는데 카드가 있으니까 괜찮아.',
+              en: 'I do not have cash either, but I have a card so it is fine.',
+              w: '나도=I too=나;현금은=cash=현금;없는데=do not have but=없어요;카드가=card=카드;있으니까=since I have=있어요;괜찮아=it is fine=괜찮아요',
+              g: 'ok',
+              to: 'c',
+              also: ['카드 있으니까 괜찮아']
+            },
+            {
+              ko: '걱정 마, 오늘은 네가 다 내.',
+              en: 'Do not worry, you pay for everything today.',
+              w: '걱정=worry=걱정;마=do not=말다;오늘은=today=오늘;네가=you=너;다=all=다;내=pay=내다',
+              g: 'oops',
+              hint: 'Your friend forgot their wallet! Offer to treat them with 내가 살게 (I will buy / it is on me).'
+            }
+          ]
+        },
+        c: {
+          t: [
+            '고마워! 따뜻한 코코아 마시면서 수다 떨자.',
+            'Thanks! Let us chat while drinking warm cocoa.',
+            '고마워=thanks=고마워요;따뜻한=warm=따뜻해요;코코아=cocoa=코코아;마시면서=while drinking=마셔요;수다=chat=수다;떨자=let us chatter=떨다'
+          ],
+          c: [
+            {
+              ko: '응, 비 오는 날에는 실내 카페가 최고지!',
+              en: 'Yeah, on a rainy day an indoor cafe is the best!',
+              w: '응=yeah=응;비=rain=비;오는=coming=오다;날에는=on days=날;실내=indoor=실내;카페가=cafe=카페;최고지=is the best=최고',
+              g: 'best',
+              to: 'end',
+              also: ['카페가 최고지', '얼른 들어가자']
+            },
+            {
+              ko: '좋아, 창가 자리에 앉아서 빗소리 듣자.',
+              en: 'Sounds good, let us sit by the window and listen to the rain.',
+              w: '좋아=sounds good=좋아요;창가=window side=창가;자리에=at seat=자리;앉아서=sit and=앉아요;빗소리=rain sound=빗소리;듣자=let us listen=듣다',
+              g: 'ok',
+              to: 'end',
+              also: ['창가에 앉자']
+            },
+            {
+              ko: '응, 비 오는 날에는 공원 벤치가 최고지!',
+              en: 'Yeah, on a rainy day a park bench is the best!',
+              w: '응=yeah=응;비=rain=비;오는=coming=오다;날에는=on days=날;공원=park=공원;벤치가=bench=벤치;최고지=is the best=최고',
+              g: 'oops',
+              hint: 'We just moved indoors because of the rain—say 실내 카페가 최고지! (an indoor cafe is the best!).'
+            }
+          ]
+        },
+        end: {
+          t: [
+            '갑자기 계획이 바뀌어도 같이 있으니까 정말 즐겁다!',
+            'Even when plans change suddenly, it is really fun because we are together!',
+            '갑자기=suddenly=갑자기;계획이=plan=계획;바뀌어도=even if changes=바뀌다;같이=together=같이;있으니까=because we are=있어요;정말=really=정말;즐겁다=is fun=즐겁다'
+          ],
+          end: true
+        }
+      }
+    }
+  };
+
+  root.TOWN_TIER3 = TOWN_TIER3;
+})(typeof window !== 'undefined' ? window : globalThis);
+/* end of src/js/town-tier3-data.js */
+/* from src/js/graded-readers-data.js */
+/* ============================================================================
+   graded-readers-data.js — M12 Story Lagoon 16 Tiered Graded Readers
+   Exposes window.GRADED_READERS (A1, A1+, A2)
+   ============================================================================ */
+(function(root){
+  'use strict';
+
+  var GRADED_READERS = [
+    // 1. A1 - Island morning
+    {
+      id: 'island_morning',
+      level: 'A1',
+      en: 'Morning on the Island',
+      ko: '섬의 아침',
+      cast: [['Shelly', '셸리'], ['Mina', '미나']],
+      lines: [
+        [0, '좋은 아침이에요! 오늘 날씨가 정말 맑아요.', 'Good morning! The weather is really clear today.', '좋은=good=좋아요;아침이에요=it is morning=아침;오늘=today=오늘;날씨가=weather=날씨;정말=really=정말;맑아요=is clear=맑다'],
+        [1, '네, 하늘이 파랗고 바람이 시원해요.', 'Yes, the sky is blue and the breeze is cool.', '네=yes=네;하늘이=sky=하늘;파랗고=blue and=파랗다;바람이=wind=바람;시원해요=is cool=시원해요'],
+        [0, '지금 바닷가로 산책하러 갈래요?', 'Do you want to go for a walk to the beach now?', '지금=now=지금;바닷가로=to the beach=바닷가;산책하러=to walk=산책하다;갈래요=want to go=가요'],
+        [1, '좋아요! 모자하고 물병을 가져갈게요.', 'Sounds good! I will bring a hat and a water bottle.', '좋아요=sounds good=좋아요;모자하고=hat and=모자;물병을=water bottle=물병;가져갈게요=I will bring=가져가다'],
+        [0, '우리는 해변에서 예쁜 조개를 찾았어요.', 'We found pretty shells on the beach.', '우리는=we=우리;해변에서=at the beach=해변;예쁜=pretty=예뻐요;조개를=shells=조개;찾았어요=found=찾다'],
+        [1, '작은 게도 모래 위를 빠르게 걸어요.', 'A small crab walks quickly on the sand too.', '작은=small=작아요;게도=crab too=게;모래=sand=모래;위를=on top=위;빠르게=quickly=빠르다;걸어요=walks=걷다']
+      ],
+      qs: [
+        {
+          q: '오늘 날씨는 어때요?',
+          en: 'How is the weather today?',
+          o: [
+            ['하늘이 흐리고 비가 와요.', 'The sky is cloudy and it is raining.'],
+            ['하늘이 파랗고 정말 맑아요.', 'The sky is blue and really clear.'],
+            ['눈이 많이 오고 아주 추워요.', 'It is snowing a lot and very cold.']
+          ],
+          a: 1,
+          at: [0, 1]
+        },
+        {
+          q: '두 사람은 해변에서 무엇을 찾았어요?',
+          en: 'What did the two find on the beach?',
+          o: [
+            ['예쁜 조개를 찾았어요.', 'They found pretty shells.'],
+            ['큰 우산을 찾았어요.', 'They found a big umbrella.'],
+            ['새 모자를 찾았어요.', 'They found a new hat.']
+          ],
+          a: 0,
+          at: [4]
+        }
+      ]
+    },
+
+    // 2. A1 - Rainy cafe
+    {
+      id: 'rainy_cafe',
+      level: 'A1',
+      en: 'A Rainy Day Cafe',
+      ko: '비 오는 날의 카페',
+      cast: [['Barista', '바리스타'], ['Jisoo', '지수']],
+      lines: [
+        [1, '밖에 비가 많이 와요. 잠시 쉬고 싶어요.', 'It is raining a lot outside. I want to rest for a moment.', '밖에=outside=밖;비가=rain=비;많이=a lot=많이;와요=comes=와요;잠시=for a while=잠시;쉬고=rest=쉬다;싶어요=want to=싶어요'],
+        [0, '어서 오세요. 따뜻한 차가 준비되어 있어요.', 'Welcome. Warm tea is ready.', '어서=welcome=어서 오세요;오세요=come in=어서 오세요;따뜻한=warm=따뜻해요;차가=tea=차;준비되어=prepared=준비되다;있어요=is=있어요'],
+        [1, '달콤한 유자차 한 잔 주세요.', 'Please give me one cup of sweet citron tea.', '달콤한=sweet=달콤하다;유자차=citron tea=유자차;한=one=하나;잔=cup=잔;주세요=please give=주세요'],
+        [0, '네, 창가 자리에 앉으시면 빗소리가 잘 들려요.', 'Yes, if you sit by the window, you can hear the rain well.', '네=yes=네;창가=window side=창가;자리에=at seat=자리;앉으시면=if you sit=앉아요;빗소리가=rain sound=빗소리;잘=well=잘;들려요=is heard=들리다'],
+        [1, '여기 음악도 조용해서 책을 읽기 좋아요.', 'The music here is quiet too, so it is good for reading a book.', '여기=here=여기;음악도=music too=음악;조용해서=because quiet=조용해요;책을=book=책;읽기=reading=읽어요;좋아요=is good=좋아요'],
+        [0, '여유로운 시간 보내세요.', 'Have a relaxing time.', '여유로운=relaxing=여유롭다;시간=time=시간;보내세요=spend=보내다']
+      ],
+      qs: [
+        {
+          q: '지수는 무엇을 주문했어요?',
+          en: 'What did Jisoo order?',
+          o: [
+            ['차가운 커피 한 잔을 주문했어요.', 'She ordered one cup of cold coffee.'],
+            ['따뜻한 유자차 한 잔을 주문했어요.', 'She ordered one cup of warm citron tea.'],
+            ['달콤한 초콜릿 케이크를 주문했어요.', 'She ordered a sweet chocolate cake.']
+          ],
+          a: 1,
+          at: [2]
+        },
+        {
+          q: '지수는 카페에서 무엇을 하기 좋다고 했어요?',
+          en: 'What did Jisoo say the cafe is good for?',
+          o: [
+            ['책을 읽기 좋다고 했어요.', 'She said it is good for reading a book.'],
+            ['춤을 추기 좋다고 했어요.', 'She said it is good for dancing.'],
+            ['요리를 하기 좋다고 했어요.', 'She said it is good for cooking.']
+          ],
+          a: 0,
+          at: [4]
+        }
+      ]
+    },
+
+    // 3. A1 - Traditional market
+    {
+      id: 'traditional_market',
+      level: 'A1',
+      en: 'At the Traditional Market',
+      ko: '전통 시장 나들이',
+      cast: [['Vendor', '상인'], ['Minho', '민호']],
+      lines: [
+        [1, '시장에 맛있는 냄새가 가득해요!', 'The market is full of delicious smells!', '시장에=at the market=시장;맛있는=delicious=맛있어요;냄새가=smell=냄새;가득해요=is full=가득하다'],
+        [0, '신선한 사과하고 달콤한 귤이 있어요.', 'We have fresh apples and sweet tangerines.', '신선한=fresh=신선하다;사과하고=apples and=사과;달콤한=sweet=달콤하다;귤이=tangerines=귤;있어요=have=있어요'],
+        [1, '이 귤은 한 봉지에 얼마예요?', 'How much is one bag of these tangerines?', '이=these=이;귤은=tangerines=귤;한=one=하나;봉지에=per bag=봉지;얼마예요=how much is it=얼마'],
+        [0, '한 봉지에 오천 원이에요. 아주 달아요.', 'It is five thousand won per bag. They are very sweet.', '한=one=하나;봉지에=per bag=봉지;오천=five thousand=오천;원이에요=is won=원;아주=very=아주;달아요=are sweet=달다'],
+        [1, '그럼 두 봉지 주세요. 떡볶이도 먹고 싶어요.', 'Then please give me two bags. I want to eat tteokbokki too.', '그럼=then=그럼;두=two=둘;봉지=bags=봉지;주세요=please give=주세요;떡볶이도=tteokbokki too=떡볶이;먹고=eat=먹어요;싶어요=want to=싶어요'],
+        [0, '옆 가게 떡볶이가 정말 맛있어요.', 'The tteokbokki at the shop next door is really delicious.', '옆=next=옆;가게=shop=가게;떡볶이가=tteokbokki=떡볶이;정말=really=정말;맛있어요=is delicious=맛있어요']
+      ],
+      qs: [
+        {
+          q: '귤 한 봉지는 얼마예요?',
+          en: 'How much is one bag of tangerines?',
+          o: [
+            ['한 봉지에 삼천 원이에요.', 'It is three thousand won per bag.'],
+            ['한 봉지에 오천 원이에요.', 'It is five thousand won per bag.'],
+            ['한 봉지에 만 원이에요.', 'It is ten thousand won per bag.']
+          ],
+          a: 1,
+          at: [3]
+        },
+        {
+          q: '민호는 귤을 몇 봉지 샀어요?',
+          en: 'How many bags of tangerines did Minho buy?',
+          o: [
+            ['귤을 한 봉지 샀어요.', 'He bought one bag of tangerines.'],
+            ['귤을 두 봉지 샀어요.', 'He bought two bags of tangerines.'],
+            ['귤을 세 봉지 샀어요.', 'He bought three bags of tangerines.']
+          ],
+          a: 1,
+          at: [4]
+        }
+      ]
+    },
+
+    // 4. A1 - Winter hotteok
+    {
+      id: 'winter_hotteok',
+      level: 'A1',
+      en: 'Warm Hotteok in Winter',
+      ko: '겨울의 따뜻한 호떡',
+      cast: [['Narrator', '해설'], ['Sujin', '수진']],
+      lines: [
+        [0, '겨울 저녁에는 바람이 차갑게 불어요.', 'On winter evenings, the wind blows coldly.', '겨울=winter=겨울;저녁에는=in the evening=저녁;바람이=wind=바람;차갑게=coldly=차갑다;불어요=blows=불다'],
+        [1, '손이 시려서 따뜻한 간식이 생각나요.', 'My hands are cold, so I think of a warm snack.', '손이=hands=손;시려서=because cold=시리다;따뜻한=warm=따뜻해요;간식이=snack=간식;생각나요=comes to mind=생각나다'],
+        [0, '길 모퉁이에서 고소한 호떡을 팔고 있어요.', 'They are selling savory-sweet hotteok at the street corner.', '길=street=길;모퉁이에서=at the corner=모퉁이;고소한=savory=고소하다;호떡을=hotteok=호떡;팔고=selling=팔다;있어요=are=있어요'],
+        [1, '꿀 호떡 하나하고 씨앗 호떡 하나 주세요.', 'One honey hotteok and one seed hotteok, please.', '꿀=honey=꿀;호떡=hotteok=호떡;하나하고=one and=하나;씨앗=seed=씨앗;호떡=hotteok=호떡;하나=one=하나;주세요=please give=주세요'],
+        [0, '종이컵에 담긴 호떡이 아주 뜨거워요.', 'The hotteok held in a paper cup is very hot.', '종이컵에=in paper cup=종이컵;담긴=held=담기다;호떡이=hotteok=호떡;아주=very=아주;뜨거워요=is hot=뜨겁다'],
+        [1, '한 입 먹으니까 몸이 금방 따뜻해져요.', 'Taking one bite, my body warms up right away.', '한=one=하나;입=bite, mouth=입;먹으니까=because I eat=먹어요;몸이=body=몸;금방=quickly=금방;따뜻해져요=becomes warm=따뜻해지다']
+      ],
+      qs: [
+        {
+          q: '수진이는 왜 따뜻한 간식이 생각났어요?',
+          en: 'Why did Sujin think of a warm snack?',
+          o: [
+            ['날씨가 덥고 목이 말라서요.', 'Because the weather was hot and she was thirsty.'],
+            ['겨울이라서 손이 시렸기 때문이에요.', 'Because it was winter and her hands were cold.'],
+            ['아침을 너무 많이 먹었기 때문이에요.', 'Because she ate too much breakfast.']
+          ],
+          a: 1,
+          at: [0, 1]
+        },
+        {
+          q: '수진이는 호떡을 모두 몇 개 샀어요?',
+          en: 'How many hotteok did Sujin buy in total?',
+          o: [
+            ['모두 한 개를 샀어요.', 'She bought one in total.'],
+            ['모두 두 개를 샀어요.', 'She bought two in total.'],
+            ['모두 네 개를 샀어요.', 'She bought four in total.']
+          ],
+          a: 1,
+          at: [3]
+        }
+      ]
+    },
+
+    // 5. A1 - Bookstore afternoon
+    {
+      id: 'bookstore_visit',
+      level: 'A1',
+      en: 'Neighborhood Bookstore',
+      ko: '동네 작은 서점',
+      cast: [['Clerk', '서점 직원'], ['Doyun', '도윤']],
+      lines: [
+        [1, '안녕하세요. 한국 동화책 코너는 어디에 있어요?', 'Hello. Where is the Korean fairy tale book section?', '안녕하세요=hello=안녕하세요;한국=Korea=한국;동화책=fairy tale book=동화책;코너는=section=코너;어디에=where=어디;있어요=is=있어요'],
+        [0, '안쪽 나무 책장 옆에 있어요.', 'It is next to the wooden bookshelf inside.', '안쪽=inside=안쪽;나무=wood=나무;책장=bookshelf=책장;옆에=next to=옆;있어요=is=있어요'],
+        [1, '그림이 예쁜 책이 정말 많네요.', 'There are really many books with pretty illustrations.', '그림이=illustrations=그림;예쁜=pretty=예뻐요;책이=books=책;정말=really=정말;많네요=are many indeed=많아요'],
+        [0, '이 책은 쉬운 단어로 쓰여서 인기가 많아요.', 'This book is popular because it is written in easy words.', '이=this=이;책은=book=책;쉬운=easy=쉽다;단어로=with words=단어;쓰여서=because written=쓰다;인기가=popularity=인기;많아요=is high=많아요'],
+        [1, '좋아요, 이 책하고 예쁜 책갈피 하나 살게요.', 'Great, I will buy this book and one pretty bookmark.', '좋아요=great=좋아요;이=this=이;책하고=book and=책;예쁜=pretty=예뻐요;책갈피=bookmark=책갈피;하나=one=하나;살게요=I will buy=사요'],
+        [0, '예쁜 종이 봉투에 담아 드릴게요.', 'I will put them in a pretty paper bag for you.', '예쁜=pretty=예뻐요;종이=paper=종이;봉투에=in bag=봉투;담아=pack=담다;드릴게요=I will do for you=드리다']
+      ],
+      qs: [
+        {
+          q: '동화책 코너는 어디에 있어요?',
+          en: 'Where is the fairy tale section?',
+          o: [
+            ['창문 앞 의자 아래에 있어요.', 'It is under the chair by the window.'],
+            ['안쪽 나무 책장 옆에 있어요.', 'It is next to the wooden bookshelf inside.'],
+            ['서점 밖 계단 위에 있어요.', 'It is on the stairs outside the bookstore.']
+          ],
+          a: 1,
+          at: [1]
+        },
+        {
+          q: '도윤이는 무엇을 샀어요?',
+          en: 'What did Doyun buy?',
+          o: [
+            ['동화책과 책갈피를 샀어요.', 'He bought a fairy tale book and a bookmark.'],
+            ['한국어 사전과 공책을 샀어요.', 'He bought a Korean dictionary and a notebook.'],
+            ['지도와 연필을 샀어요.', 'He bought a map and a pencil.']
+          ],
+          a: 0,
+          at: [4]
+        }
+      ]
+    },
+
+    // 6. A1+ - Train trip to Busan
+    {
+      id: 'train_trip',
+      level: 'A1+',
+      en: 'Train Trip to the Coast',
+      ko: '바다로 가는 기차 여행',
+      cast: [['Narrator', '해설'], ['Hana', '하나']],
+      lines: [
+        [0, '토요일 아침에 하나는 고속 열차를 탔어요.', 'On Saturday morning, Hana boarded a high-speed train.', '토요일=Saturday=토요일;아침에=in the morning=아침;하나는=Hana=하나;고속=high-speed=고속;열차를=train=열차;탔어요=boarded=타다'],
+        [1, '기차 안에서 삶은 달걀과 식혜를 먹는 게 즐거워요.', 'Eating boiled eggs and sweet rice punch on the train is fun.', '기차=train=기차;안에서=inside=안;삶은=boiled=삶다;달걀과=eggs and=달걀;식혜를=rice punch=식혜;먹는=eating=먹어요;게=thing=것;즐거워요=is enjoyable=즐겁다'],
+        [0, '창밖으로 푸른 산과 넓은 들판이 지나가요.', 'Outside the window, green mountains and wide fields pass by.', '창밖으로=out the window=창밖;푸른=green, blue=푸르다;산과=mountains and=산;넓은=wide=넓어요;들판이=fields=들판;지나가요=pass by=지나가다'],
+        [1, '두 시간쯤 지나니까 바다 냄새가 나는 것 같아요.', 'After about two hours, it feels like I can smell the sea.', '두=two=둘;시간쯤=about hours=시간;지나니까=since passing=지나다;바다=sea=바다;냄새가=smell=냄새;나는=coming out=나다;것=thing=것;같아요=seems=같다'],
+        [0, '드디어 역에 도착해서 해운대 쪽으로 걸어갔어요.', 'Finally arriving at the station, she walked toward Haeundae.', '드디어=finally=드디어;역에=at station=역;도착해서=arrive and=도착하다;해운대=Haeundae=해운대;쪽으로=toward=쪽;걸어갔어요=walked=걸어가다'],
+        [1, '시원한 파도 소리를 들으니까 여행 온 기분이 나요.', 'Hearing the cool sound of waves makes it feel like a trip.', '시원한=cool=시원해요;파도=wave=파도;소리를=sound=소리;들으니까=since hearing=듣다;여행=trip=여행;온=came=와요;기분이=feeling=기분;나요=arises=나다']
+      ],
+      qs: [
+        {
+          q: '하나는 기차 안에서 무엇을 먹었어요?',
+          en: 'What did Hana eat on the train?',
+          o: [
+            ['김밥과 따뜻한 국수를 먹었어요.', 'She ate gimbap and warm noodles.'],
+            ['삶은 달걀과 식혜를 먹었어요.', 'She ate boiled eggs and sikhye.'],
+            ['사과와 치즈 샌드위치를 먹었어요.', 'She ate an apple and a cheese sandwich.']
+          ],
+          a: 1,
+          at: [1]
+        },
+        {
+          q: '기차는 바다까지 얼마나 걸렸어요?',
+          en: 'How long did the train take to reach the sea?',
+          o: [
+            ['약 삼십 분쯤 걸렸어요.', 'It took about thirty minutes.'],
+            ['약 두 시간쯤 걸렸어요.', 'It took about two hours.'],
+            ['약 다섯 시간쯤 걸렸어요.', 'It took about five hours.']
+          ],
+          a: 1,
+          at: [3]
+        }
+      ]
+    },
+
+    // 7. A1+ - Autumn leaves
+    {
+      id: 'autumn_leaves',
+      level: 'A1+',
+      en: 'Autumn Maple Walk',
+      ko: '가을 단풍 산책',
+      cast: [['Jun', '준'], ['Yuna', '유나']],
+      lines: [
+        [0, '산책로 양쪽에 빨간 단풍잎이 가득 떨어져 있어요.', 'Red maple leaves have fallen all along both sides of the trail.', '산책로=walking trail=산책로;양쪽에=on both sides=양쪽;빨간=red=빨갛다;단풍잎이=maple leaves=단풍잎;가득=full=가득;떨어져=fallen=떨어지다;있어요=are=있어요'],
+        [1, '노란 은행나무도 햇빛을 받아서 황금색으로 빛나요.', 'The yellow ginkgo trees also shine golden in the sunlight.', '노란=yellow=노랗다;은행나무도=ginkgo trees too=은행나무;햇빛을=sunlight=햇빛;받아서=receive and=받다;황금색으로=in gold=황금색;빛나요=shine=빛나다'],
+        [0, '바람이 불 때마다 나뭇잎이 춤추듯 내려와요.', 'Every time the wind blows, leaves float down as if dancing.', '바람이=wind=바람;불=blow=불다;때마다=every time=때마다;나뭇잎이=tree leaves=나뭇잎;춤추듯=like dancing=춤추다;내려와요=come down=내려오다'],
+        [1, '예쁜 단풍잎을 몇 장 주워서 책 사이에 끼울래요.', 'I want to pick up a few pretty maple leaves and press them in a book.', '예쁜=pretty=예뻐요;단풍잎을=maple leaves=단풍잎;몇=a few=몇;장=sheets=장;주워서=pick up and=줍다;책=book=책;사이에=between=사이;끼울래요=want to insert=끼우다'],
+        [0, '내년에 책을 펼치면 오늘 생각이 날 거예요.', 'When you open the book next year, you will remember today.', '내년에=next year=내년;책을=book=책;펼치면=if you open=펼치다;오늘=today=오늘;생각이=thought=생각;날=come up=나다;거예요=will=거예요'],
+        [1, '내려가는 길에 따뜻한 군밤도 같이 사 먹어요.', 'On the way down, let us buy and eat warm roasted chestnuts too.', '내려가는=going down=내려가다;길에=on the way=길;따뜻한=warm=따뜻해요;군밤도=roasted chestnuts too=군밤;같이=together=같이;사=buy=사요;먹어요=eat=먹어요']
+      ],
+      qs: [
+        {
+          q: '유나는 주운 단풍잎을 어디에 끼우려고 해요?',
+          en: 'Where does Yuna plan to put the maple leaves she picked up?',
+          o: [
+            ['지갑 안쪽에 넣으려고 해요.', 'She plans to put them inside her wallet.'],
+            ['책 사이에 끼우려고 해요.', 'She plans to press them between book pages.'],
+            ['모자 위에 붙이려고 해요.', 'She plans to stick them on her hat.']
+          ],
+          a: 1,
+          at: [3]
+        },
+        {
+          q: '두 사람은 내려가는 길에 무엇을 사 먹기로 했어요?',
+          en: 'What did the two decide to buy and eat on the way down?',
+          o: [
+            ['시원한 아이스크림을 사 먹기로 했어요.', 'They decided to buy and eat cool ice cream.'],
+            ['따뜻한 군밤을 사 먹기로 했어요.', 'They decided to buy and eat warm roasted chestnuts.'],
+            ['매운 김밥을 사 먹기로 했어요.', 'They decided to buy and eat spicy gimbap.']
+          ],
+          a: 1,
+          at: [5]
+        }
+      ]
+    },
+
+    // 8. A1+ - Cherry blossom picnic
+    {
+      id: 'cherry_blossom',
+      level: 'A1+',
+      en: 'Cherry Blossom Picnic',
+      ko: '봄날의 벚꽃 소풍',
+      cast: [['Narrator', '해설'], ['Sora', '소라']],
+      lines: [
+        [0, '사월이 되자 강변을 따라 연분홍 벚꽃이 활짝 피었어요.', 'When April arrived, pale pink cherry blossoms bloomed wide along the river.', '사월이=April=사월;되자=as soon as it became=되다;강변을=riverside=강변;따라=along=따라;연분홍=pale pink=연분홍;벚꽃이=cherry blossoms=벚꽃;활짝=wide open=활짝;피었어요=bloomed=피다'],
+        [1, '우리는 큰 돗자리를 펴고 나무 아래에 앉았어요.', 'We spread out a big picnic mat and sat under a tree.', '우리는=we=우리;큰=big=커요;돗자리를=picnic mat=돗자리;펴고=spread and=펴다;나무=tree=나무;아래에=under=아래;앉았어요=sat=앉아요'],
+        [0, '도시락에는 김밥과 딸기가 가지런히 담겨 있었어요.', 'In the lunchbox, gimbap and strawberries were neatly packed.', '도시락에는=in the lunchbox=도시락;김밥과=gimbap and=김밥;딸기가=strawberries=딸기;가지런히=neatly=가지런하다;담겨=packed=담기다;있었어요=were=있었어요'],
+        [1, '꽃잎이 도시락 위로 살포시 떨어지니까 그림 같아요.', 'Because petals fall softly onto the lunchbox, it looks like a painting.', '꽃잎이=flower petals=꽃잎;도시락=lunchbox=도시락;위로=onto=위;살포시=softly=살포시;떨어지니까=because falling=떨어지다;그림=painting=그림;같아요=is like=같다'],
+        [0, '주변 가족들도 웃으면서 봄을 즐기고 있어요.', 'Nearby families are also smiling and enjoying spring.', '주변=nearby=주변;가족들도=families too=가족;웃으면서=while smiling=웃다;봄을=spring=봄;즐기고=enjoying=즐기다;있어요=are=있어요'],
+        [1, '해가 지기 전에 단체 사진도 한 장 남기자요.', 'Before the sun sets, let us take a group photo too.', '해가=sun=해;지기=setting=지다;전에=before=전;단체=group=단체;사진도=photo too=사진;한=one=하나;장=sheet=장;남기자요=let us leave=남기다']
+      ],
+      qs: [
+        {
+          q: '벚꽃은 언제 강변에 피었어요?',
+          en: 'When did the cherry blossoms bloom along the river?',
+          o: [
+            ['시월에 벚꽃이 피었어요.', 'They bloomed in October.'],
+            ['사월에 벚꽃이 피었어요.', 'They bloomed in April.'],
+            ['일월에 벚꽃이 피었어요.', 'They bloomed in January.']
+          ],
+          a: 1,
+          at: [0]
+        },
+        {
+          q: '도시락 안에는 무엇이 들어 있었어요?',
+          en: 'What was inside the lunchbox?',
+          o: [
+            ['김밥과 딸기가 들어 있었어요.', 'Gimbap and strawberries were inside.'],
+            ['라면과 만두가 들어 있었어요.', 'Ramyeon and dumplings were inside.'],
+            ['불고기와 수박이 들어 있었어요.', 'Bulgogi and watermelon were inside.']
+          ],
+          a: 0,
+          at: [2]
+        }
+      ]
+    },
+
+    // 9. A1+ - Cooking kimchi pancake
+    {
+      id: 'making_kimchijeon',
+      level: 'A1+',
+      en: 'Making Kimchi Pancake',
+      ko: '김치전 부치기',
+      cast: [['Grandma', '할머니'], ['Leo', '레오']],
+      lines: [
+        [0, '오늘은 잘 익은 김치로 바삭한 김치전을 만들 거예요.', 'Today we will make crispy kimchi pancakes with well-fermented kimchi.', '오늘은=today=오늘;잘=well=잘;익은=ripened=익다;김치로=with kimchi=김치;바삭한=crispy=바삭하다;김치전을=kimchi pancake=김치전;만들=make=만들다;거예요=will=거예요'],
+        [1, '밀가루 반죽에 김치 국물을 조금 넣어야 색이 예쁘죠?', 'We should put a little kimchi juice in the flour batter so the color is pretty, right?', '밀가루=flour=밀가루;반죽에=in batter=반죽;김치=kimchi=김치;국물을=broth, juice=국물;조금=a little=조금;넣어야=must put=넣다;색이=color=색;예쁘죠=is pretty right=예뻐요'],
+        [0, '맞아요. 프라이팬에 기름을 넉넉히 두르고 구워 보세요.', 'Right. Coat the frying pan generously with oil and try frying it.', '맞아요=right=맞아요;프라이팬에=in frying pan=프라이팬;기름을=oil=기름;넉넉히=generously=넉넉하다;두르고=coat and=두르다;구워=fry=굽다;보세요=try=보다'],
+        [1, '치익 하는 소리가 나면서 고소한 냄새가 퍼져요!', 'With a sizzling sound, a savory smell spreads!', '치익=sizzle=치익;하는=making=하다;소리가=sound=소리;나면서=while coming=나다;고소한=savory=고소하다;냄새가=smell=냄새;퍼져요=spreads=퍼지다'],
+        [0, '가장자리가 노릇노릇해지면 뒤집을 시간이에요.', 'When the edges turn golden brown, it is time to flip it.', '가장자리가=edges=가장자리;노릇노릇해지면=when golden brown=노릇노릇하다;뒤집을=to flip=뒤집다;시간이에요=is time=시간'],
+        [1, '하나, 둘, 셋! 와, 찢어지지 않고 예쁘게 뒤집혔어요.', 'One, two, three! Wow, it flipped prettily without tearing.', '하나=one=하나;둘=two=둘;셋=three=셋;와=wow=와;찢어지지=tear=찢어지다;않고=not and=않다;예쁘게=prettily=예뻐요;뒤집혔어요=got flipped=뒤집히다']
+      ],
+      qs: [
+        {
+          q: '왜 반죽에 김치 국물을 조금 넣어요?',
+          en: 'Why do they add a little kimchi juice to the batter?',
+          o: [
+            ['색이 예쁘게 나오기 때문이에요.', 'Because the color comes out pretty.'],
+            ['반죽이 차갑게 식기 때문이에요.', 'Because the batter cools down cold.'],
+            ['프라이팬을 씻기 쉽기 때문이에요.', 'Because it makes the pan easy to wash.']
+          ],
+          a: 0,
+          at: [1]
+        },
+        {
+          q: '언제 김치전을 뒤집어야 해요?',
+          en: 'When should you flip the kimchi pancake?',
+          o: [
+            ['반죽을 붓자마자 바로 뒤집어요.', 'Flip it right as soon as you pour the batter.'],
+            ['가장자리가 노릇노릇해지면 뒤집어요.', 'Flip it when the edges turn golden brown.'],
+            ['다 식은 다음에 천천히 뒤집어요.', 'Flip it slowly after it completely cools.']
+          ],
+          a: 1,
+          at: [4]
+        }
+      ]
+    },
+
+    // 10. A1+ - Festival prep
+    {
+      id: 'festival_prep',
+      level: 'A1+',
+      en: 'Preparing the Village Festival',
+      ko: '마을 축제 준비',
+      cast: [['Mayor', '이장님'], ['Shelly', '셸리']],
+      lines: [
+        [0, '이번 주 토요일 저녁에 마을 광장에서 작은 축제가 열려요.', 'This Saturday evening, a small festival will be held at the village plaza.', '이번=this=이번;주=week=주;토요일=Saturday=토요일;저녁에=in the evening=저녁;마을=village=마을;광장에서=at the plaza=광장;작은=small=작아요;축제가=festival=축제;열려요=opens=열리다'],
+        [1, '제가 도울 수 있는 일이 있으면 꼭 말씀해 주세요.', 'If there is anything I can help with, please be sure to tell me.', '제가=I=저;도울=help=돕다;수=way=수;있는=existing=있다;일이=work=일;있으면=if there is=있어요;꼭=surely=꼭;말씀해=tell=말하다;주세요=please=주세요'],
+        [0, '고마워요. 안내 표지판에 한국어와 영어를 같이 적어 줄래요?', 'Thank you. Would you write both Korean and English on the guide signs?', '고마워요=thank you=고마워요;안내=guide=안내;표지판에=on signposts=표지판;한국어와=Korean and=한국어;영어를=English=영어;같이=together=같이;적어=write=적다;줄래요=would you=주다'],
+        [1, '네, 먹거리 부스하고 무대 위치도 크게 표시할게요.', 'Yes, I will mark the food booths and stage location clearly too.', '네=yes=네;먹거리=food=먹거리;부스하고=booths and=부스;무대=stage=무대;위치도=location too=위치;크게=largely=크다;표시할게요=I will mark=표시하다'],
+        [0, '아이들이 길을 잃지 않게 굵은 글씨로 쓰면 좋겠어요.', 'It would be good to write in bold letters so children do not get lost.', '아이들이=children=아이;길을=way=길;잃지=lose=잃다;않게=so not=않다;굵은=thick, bold=굵다;글씨로=with letters=글씨;쓰면=if write=쓰다;좋겠어요=would be good=좋아요'],
+        [1, '알겠어요. 다 마친 뒤에 등불 줄도 같이 달아요.', 'Got it. After finishing, let us hang the lantern strings together too.', '알겠어요=got it=알겠어요;다=all=다;마친=finished=마치다;뒤에=after=뒤;등불=lantern=등불;줄도=strings too=줄;같이=together=같이;달아요=hang=달다']
+      ],
+      qs: [
+        {
+          q: '마을 축제는 언제 어디에서 열려요?',
+          en: 'When and where is the village festival held?',
+          o: [
+            ['이번 주 토요일 저녁에 마을 광장에서 열려요.', 'It is held this Saturday evening at the village plaza.'],
+            ['다음 주 일요일 아침에 학교 운동장에서 열려요.', 'It is held next Sunday morning at the school field.'],
+            ['이번 주 금요일 낮에 기차역 앞에서 열려요.', 'It is held this Friday noon in front of the train station.']
+          ],
+          a: 0,
+          at: [0]
+        },
+        {
+          q: '셸리는 안내 표지판을 어떻게 쓰기로 했어요?',
+          en: 'How did Shelly agree to write the guide signs?',
+          o: [
+            ['한국어만 작게 쓰기로 했어요.', 'She decided to write only Korean in small letters.'],
+            ['한국어와 영어를 굵은 글씨로 같이 쓰기로 했어요.', 'She decided to write both Korean and English in bold letters.'],
+            ['그림만 그리고 글씨는 안 쓰기로 했어요.', 'She decided to draw only pictures and write no words.']
+          ],
+          a: 1,
+          at: [2, 3, 4]
+        }
+      ]
+    },
+
+    // 11. A1+ - Night market
+    {
+      id: 'night_market',
+      level: 'A1+',
+      en: 'Buzzing Night Market',
+      ko: '불빛 가득한 야시장',
+      cast: [['Narrator', '해설'], ['Mina', '미나']],
+      lines: [
+        [0, '해가 지자 항구 옆 야시장에 노란 전구가 하나둘 켜졌어요.', 'As the sun set, yellow bulbs turned on one by one at the night market by the harbor.', '해가=sun=해;지자=as it set=지다;항구=harbor=항구;옆=next to=옆;야시장에=at night market=야시장;노란=yellow=노랗다;전구가=bulbs=전구;하나둘=one by one=하나둘;켜졌어요=turned on=켜지다'],
+        [1, '여기저기서 맛있는 냄새가 나서 배가 고파져요.', 'Delicious smells come from everywhere, making me hungry.', '여기저기서=from here and there=여기저기;맛있는=delicious=맛있어요;냄새가=smell=냄새;나서=because coming=나다;배가=stomach=배;고파져요=gets hungry=고프다'],
+        [0, '첫 번째 트럭에서는 바삭한 새우튀김을 팔고 있어요.', 'The first truck is selling crispy fried shrimp.', '첫=first=첫;번째=order=번째;트럭에서는=at the truck=트럭;바삭한=crispy=바삭하다;새우튀김을=fried shrimp=새우튀김;팔고=selling=팔다;있어요=is=있어요'],
+        [1, '음료도 필요하니까 시원한 망고 주스도 하나 살래요.', 'I need a drink too, so I want to buy one cool mango juice as well.', '음료도=drink too=음료;필요하니까=since needed=필요하다;시원한=cool=시원해요;망고=mango=망고;주스도=juice too=주스;하나=one=하나;살래요=want to buy=사요'],
+        [0, '광장 한쪽에서는 젊은 가수가 기타를 치며 노래를 불렀어요.', 'On one side of the plaza, a young singer played guitar and sang.', '광장=plaza=광장;한쪽에서는=on one side=한쪽;젊은=young=젊다;가수가=singer=가수;기타를=guitar=기타;치며=while playing=치다;노래를=song=노래;불렀어요=sang=부르다'],
+        [1, '밤바다 바람을 맞으면서 음악을 들으니까 정말 행복해요.', 'Listening to music while feeling the night sea breeze makes me really happy.', '밤바다=night sea=밤바다;바람을=wind=바람;맞으면서=while meeting=맞다;음악을=music=음악;들으니까=since listening=듣다;정말=really=정말;행복해요=is happy=행복하다']
+      ],
+      qs: [
+        {
+          q: '첫 번째 트럭에서는 무엇을 팔고 있어요?',
+          en: 'What is the first truck selling?',
+          o: [
+            ['뜨거운 어묵탕을 팔고 있어요.', 'It is selling hot fish cake soup.'],
+            ['바삭한 새우튀김을 팔고 있어요.', 'It is selling crispy fried shrimp.'],
+            ['달콤한 와플을 팔고 있어요.', 'It is selling sweet waffles.']
+          ],
+          a: 1,
+          at: [2]
+        },
+        {
+          q: '광장 한쪽에서는 무슨 일이 일어나고 있어요?',
+          en: 'What is happening on one side of the plaza?',
+          o: [
+            ['젊은 가수가 기타를 치며 노래하고 있어요.', 'A young singer is playing guitar and singing.'],
+            ['아이들이 줄넘기를 하며 놀고 있어요.', 'Children are playing jump rope.'],
+            ['상인들이 가게 문을 닫고 있어요.', 'Merchants are closing their shops.']
+          ],
+          a: 0,
+          at: [4]
+        }
+      ]
+    },
+
+    // 12. A2 - Korean folklore: The Rabbit and the Turtle
+    {
+      id: 'folklore_turtle',
+      level: 'A2',
+      en: 'Folklore: The Wise Rabbit',
+      ko: '전래 동화: 토끼와 자라',
+      cast: [['Narrator', '해설'], ['Rabbit', '토끼']],
+      lines: [
+        [0, '옛날 깊은 바닷속 용궁의 용왕님이 병이 나고 말았어요.', 'Long ago, the Dragon King of the deep-sea Dragon Palace fell ill.', '옛날=old days=옛날;깊은=deep=깊다;바닷속=inside the sea=바닷속;용궁의=of Dragon Palace=용궁;용왕님이=Dragon King=용왕;병이=illness=병;나고=arose=나다;말았어요=ended up=말다'],
+        [0, '의사는 토끼의 간을 먹어야 나을 수 있다고 말했어요.', 'The doctor said he could only recover by eating a rabbit\'s liver.', '의사는=doctor=의사;토끼의=of rabbit=토끼;간을=liver=간;먹어야=must eat=먹어요;나을=recover=낫다;수=way=수;있다고=that can=있다;말했어요=said=말하다'],
+        [0, '그래서 충성스러운 자라가 육지로 올라와 토끼를 데려갔어요.', 'So a loyal soft-shell turtle went up to land and brought the rabbit.', '그래서=so=그래서;충성스러운=loyal=충성스럽다;자라가=turtle=자라;육지로=to land=육지;올라와=came up=올라오다;토끼를=rabbit=토끼;데려갔어요=took=데려가다'],
+        [1, '용궁에 도착해 보니 분위기가 심상치 않아서 토끼가 꾀를 냈어요.', 'Arriving at the Dragon Palace, the mood felt unusual, so the rabbit came up with a clever trick.', '용궁에=at Dragon Palace=용궁;도착해=arrive=도착하다;보니=saw=보다;분위기가=atmosphere=분위기;심상치=ordinary=심상하다;않아서=because not=않다;토끼가=rabbit=토끼;꾀를=trick, wit=꾀;냈어요=made=내다'],
+        [1, '제 간은 너무 소중해서 평소에는 바위 밑에 숨겨 두고 다녀요.', 'My liver is so precious that I usually keep it hidden under a rock when I go around.', '제=my=저;간은=liver=간;너무=too, so=너무;소중해서=because precious=소중하다;평소에는=usually=평소;바위=rock=바위;밑에=under=밑;숨겨=hide=숨기다;두고=leave=두다;다녀요=go around=다니다'],
+        [0, '그 말을 믿은 용왕님은 토끼를 다시 육지로 돌려보냈어요.', 'Believing those words, the Dragon King sent the rabbit back to land.', '그=those=그;말을=words=말;믿은=believed=믿다;용왕님은=Dragon King=용왕;토끼를=rabbit=토끼;다시=again=다시;육지로=to land=육지;돌려보냈어요=sent back=돌려보내다'],
+        [1, '지혜 덕분에 위기를 넘긴 토끼는 숲속으로 무사히 돌아갔어요.', 'Thanks to its wisdom, the rabbit escaped danger and returned safely to the forest.', '지혜=wisdom=지혜;덕분에=thanks to=덕분;위기를=crisis=위기;넘긴=overcame=넘기다;토끼는=rabbit=토끼;숲속으로=into forest=숲속;무사히=safely=무사하다;돌아갔어요=returned=돌아가다']
+      ],
+      qs: [
+        {
+          q: '자라는 왜 토끼를 용궁으로 데려갔어요?',
+          en: 'Why did the turtle bring the rabbit to the Dragon Palace?',
+          o: [
+            ['용왕님의 생일 잔치에 초대하려고 데려갔어요.', 'He brought him to invite him to the Dragon King\'s birthday party.'],
+            ['아픈 용왕님을 낫게 할 토끼의 간이 필요해서 데려갔어요.', 'He brought him because they needed the rabbit\'s liver to heal the sick Dragon King.'],
+            ['바닷속 구경을 시켜 주려고 데려갔어요.', 'He brought him to show him around under the sea.']
+          ],
+          a: 1,
+          at: [0, 1, 2]
+        },
+        {
+          q: '토끼는 어떻게 위기를 벗어났어요?',
+          en: 'How did the rabbit escape the crisis?',
+          o: [
+            ['간을 육지 바위 밑에 두고 왔다고 꾀를 냈어요.', 'He tricked them by saying he left his liver under a rock on land.'],
+            ['자라보다 훨씬 빠르게 헤엄쳐서 도망갔어요.', 'He swam much faster than the turtle and ran away.'],
+            ['용왕님에게 약초를 선물하고 용서를 빌었어요.', 'He gifted medicinal herbs to the Dragon King and begged forgiveness.']
+          ],
+          a: 0,
+          at: [3, 4, 5]
+        }
+      ]
+    },
+
+    // 13. A2 - Hanok stay
+    {
+      id: 'hanok_stay',
+      level: 'A2',
+      en: 'A Night in a Hanok',
+      ko: '전주 한옥에서의 하룻밤',
+      cast: [['Host', '주인'], ['Anna', '안나']],
+      lines: [
+        [0, '한옥 마당에 들어서는 순간 은은한 소나무 향기가 반겨 줘요.', 'The moment you step into the hanok courtyard, a subtle pine scent welcomes you.', '한옥=hanok=한옥;마당에=courtyard=마당;들어서는=stepping in=들어서다;순간=moment=순간;은은한=subtle=은은하다;소나무=pine tree=소나무;향기가=scent=향기;반겨=welcome=반갑다;줘요=gives=주다'],
+        [1, '처마 끝이 하늘을 향해 부드럽게 올라간 모습이 인상적이에요.', 'The way the eaves curve gently upward toward the sky is impressive.', '처마=eaves=처마;끝이=ends=끝;하늘을=sky=하늘;향해=toward=향하다;부드럽게=gently=부드럽다;올라간=curved up=올라가다;모습이=appearance=모습;인상적이에요=is impressive=인상적이다'],
+        [0, '온돌방은 바닥에서 따뜻한 열기가 올라와서 겨울에도 포근해요.', 'In an ondol room, warmth rises from the floor, so it is cozy even in winter.', '온돌방은=ondol room=온돌방;바닥에서=from floor=바닥;따뜻한=warm=따뜻해요;열기가=heat=열기;올라와서=rises up and=올라오다;겨울에도=in winter too=겨울;포근해요=is cozy=포근하다'],
+        [1, '밤이 되니까 한지 창문으로 달빛이 은은하게 스며들어요.', 'As night falls, moonlight seeps softly through the hanji paper windows.', '밤이=night=밤;되니까=since becoming=되다;한지=hanji paper=한지;창문으로=through window=창문;달빛이=moonlight=달빛;은은하게=softly=은은하다;스며들어요=seeps in=스며들다'],
+        [0, '아침에는 대청마루에 앉아 따뜻한 차 한 잔 드세요.', 'In the morning, sit on the wooden hall and have a cup of warm tea.', '아침에는=in the morning=아침;대청마루에=on wooden hall=대청마루;앉아=sit=앉아요;따뜻한=warm=따뜻해요;차=tea=차;한=one=하나;잔=cup=잔;드세요=please drink=먹어요'],
+        [1, '도시의 바쁜 소음을 잊고 온전히 쉴 수 있었던 밤이었어요.', 'It was a night where I could forget the city\'s busy noise and rest completely.', '도시의=of city=도시;바쁜=busy=바쁘다;소음을=noise=소음;잊고=forget and=잊다;온전히=completely=온전하다;쉴=rest=쉬다;수=way=수;있었던=could=있다;밤이었어요=was night=밤']
+      ],
+      qs: [
+        {
+          q: '온돌방이 겨울에도 포근한 이유는 무엇이에요?',
+          en: 'Why is an ondol room cozy even in winter?',
+          o: [
+            ['창문이 아주 작아서 바람이 안 들어오기 때문이에요.', 'Because the windows are very small so no wind enters.'],
+            ['바닥에서 따뜻한 열기가 올라오기 때문이에요.', 'Because warm heat rises up from the floor.'],
+            ['천장에 두꺼운 이불이 걸려 있기 때문이에요.', 'Because thick blankets are hung on the ceiling.']
+          ],
+          a: 1,
+          at: [2]
+        },
+        {
+          q: '안나는 밤에 한지 창문으로 무엇을 보았어요?',
+          en: 'What did Anna see through the hanji window at night?',
+          o: [
+            ['은은하게 스며드는 달빛을 보았어요.', 'She saw moonlight seeping softly in.'],
+            ['화려한 자동차 불빛을 보았어요.', 'She saw bright car headlights.'],
+            ['세차게 내리는 빗줄기를 보았어요.', 'She saw heavy falling rain.']
+          ],
+          a: 0,
+          at: [3]
+        }
+      ]
+    },
+
+    // 14. A2 - Temple bell at dawn
+    {
+      id: 'temple_bell',
+      level: 'A2',
+      en: 'Dawn at the Mountain Temple',
+      ko: '산사의 새벽 종소리',
+      cast: [['Narrator', '해설'], ['Monk', '스님']],
+      lines: [
+        [0, '안개가 자욱하게 낀 새벽 다섯 시, 산사 마당이 조용히 깨어나요.', 'At five a.m. in thick mist, the mountain temple courtyard quietly wakes up.', '안개가=mist, fog=안개;자욱하게=thickly=자욱하다;낀=settled=끼다;새벽=dawn=새벽;다섯=five=다섯;시=o\'clock=시;산사=mountain temple=산사;마당이=courtyard=마당;조용히=quietly=조용하다;깨어나요=wakes up=깨어나다'],
+        [0, '커다란 범종이 울리자 묵직한 소리가 산 전체로 퍼져 나가요.', 'As the great temple bell rings, a deep resonant sound spreads across the whole mountain.', '커다란=huge=커다랗다;범종이=temple bell=범종;울리자=as it rings=울리다;묵직한=heavy, deep=묵직하다;소리가=sound=소리;산=mountain=산;전체로=to whole=전체;퍼져=spread=퍼지다;나가요=goes out=나가다'],
+        [1, '마음을 비우고 호흡에 집중하면 복잡한 생각이 가라앉아요.', 'If you empty your mind and focus on breathing, tangled thoughts settle down.', '마음을=mind=마음;비우고=empty and=비우다;호흡에=on breathing=호흡;집중하면=if focus=집중하다;복잡한=complicated=복잡하다;생각이=thoughts=생각;가라앉아요=sink, settle=가라앉다'],
+        [0, '돌계단을 따라 걷다 보니 맑은 약수터가 나타났어요.', 'Walking along the stone stairs, a clear mineral spring appeared.', '돌계단을=stone stairs=돌계단;따라=along=따라;걷다=walk=걷다;보니=saw=보다;맑은=clear=맑다;약수터가=mineral spring=약수터;나타났어요=appeared=나타나다'],
+        [0, '차가운 약수를 한 모금 마시니 정신이 번쩍 들었어요.', 'Drinking a sip of cold spring water, my mind felt wide awake.', '차가운=cold=차갑다;약수를=spring water=약수;한=one=하나;모금=sip=모금;마시니=as I drank=마셔요;정신이=mind, spirit=정신;번쩍=brightly=번쩍;들었어요=rose=들다'],
+        [1, '잠시 멈춰 서는 시간도 우리 삶에 꼭 필요한 쉼표예요.', 'A moment to pause is also a comma our life truly needs.', '잠시=briefly=잠시;멈춰=stop=멈추다;서는=standing=서다;시간도=time too=시간;우리=our=우리;삶에=in life=삶;꼭=surely=꼭;필요한=needed=필요하다;쉼표예요=is comma=쉼표']
+      ],
+      qs: [
+        {
+          q: '산사의 범종은 언제 울렸어요?',
+          en: 'When did the temple bell ring?',
+          o: [
+            ['해가 중천에 뜬 낮 열두 시에 울렸어요.', 'It rang at twelve noon when the sun was high.'],
+            ['안개가 낀 새벽 다섯 시에 울렸어요.', 'It rang at five a.m. in the mist.'],
+            ['별이 가득한 밤 열한 시에 울렸어요.', 'It rang at eleven p.m. under the stars.']
+          ],
+          a: 1,
+          at: [0, 1]
+        },
+        {
+          q: '스님은 무엇을 우리 삶에 필요한 쉼표라고 했어요?',
+          en: 'What did the monk call a necessary comma in our lives?',
+          o: [
+            ['잠시 멈춰 서서 쉬는 시간이에요.', 'The time to pause and rest briefly.'],
+            ['매일 빠르게 달리는 연습이에요.', 'Practice running fast every day.'],
+            ['새벽마다 등산을 하는 습관이에요.', 'The habit of hiking every dawn.']
+          ],
+          a: 0,
+          at: [5]
+        }
+      ]
+    },
+
+    // 15. A2 - Island divers (Haenyeo)
+    {
+      id: 'island_haenyeo',
+      level: 'A2',
+      en: 'Songs of the Sea Divers',
+      ko: '바다를 지키는 해녀 이야기',
+      cast: [['Narrator', '해설'], ['Haenyeo', '해녀']],
+      lines: [
+        [0, '이른 아침부터 검은 잠수복을 입은 해녀들이 바다로 들어가요.', 'From early morning, haenyeo wearing black wetsuits enter the sea.', '이른=early=이르다;아침부터=from morning=아침;검은=black=검다;잠수복을=wetsuit=잠수복;입은=wearing=입다;해녀들이=haenyeo=해녀;바다로=into sea=바다;들어가요=enter=들어가다'],
+        [0, '기계 장치 없이 오직 자신의 숨만으로 깊은 물속을 헤엄쳐요.', 'Without mechanical gear, they swim underwater using only their own breath.', '기계=machine=기계;장치=gear=장치;없이=without=없다;오직=only=오직;자신의=own=자신;숨만으로=with breath only=숨;깊은=deep=깊다;물속을=underwater=물속;헤엄쳐요=swim=헤엄치다'],
+        [1, '물 위로 올라올 때 내쉬는 숨비소리는 바다와 나누는 인사예요.', 'The sumbisori whistle breathed out when surfacing is a greeting shared with the sea.', '물=water=물;위로=up=위;올라올=come up=올라오다;때=when=때;내쉬는=exhaling=내쉬다;숨비소리는=sumbisori whistle=숨비소리;바다와=with sea=바다;나누는=sharing=나누다;인사예요=is greeting=인사'],
+        [1, '우리는 욕심부리지 않고 큰 전복이나 소라만 조심스럽게 채취해요.', 'Without being greedy, we carefully harvest only large abalone or conch.', '우리는=we=우리;욕심부리지=be greedy=욕심부리다;않고=not and=않다;큰=big=커요;전복이나=abalone or=전복;소라만=conch only=소라;조심스럽게=carefully=조심스럽다;채취해요=harvest=채취하다'],
+        [0, '작은 바다 생물은 다시 자랄 수 있도록 그대로 남겨 두어요.', 'Small sea creatures are left behind so they can grow again.', '작은=small=작아요;바다=sea=바다;생물은=creatures=생물;다시=again=다시;자랄=grow=자라다;수=way=수;있도록=so that=있도록;그대로=as is=그대로;남겨=leave=남기다;두어요=keep=두다'],
+        [1, '바다가 건강해야 우리 마을도 오래도록 함께 웃을 수 있어요.', 'Only when the sea is healthy can our village keep smiling together for long.', '바다가=sea=바다;건강해야=must be healthy=건강하다;우리=our=우리;마을도=village too=마을;오래도록=for long=오래도록;함께=together=함께;웃을=smile=웃다;수=way=수;있어요=can=있어요']
+      ],
+      qs: [
+        {
+          q: '해녀들은 물속에 들어갈 때 무엇을 사용해요?',
+          en: 'What do haenyeo use when going underwater?',
+          o: [
+            ['산소통과 큰 모터를 사용해요.', 'They use oxygen tanks and large motors.'],
+            ['기계 장치 없이 자신의 숨만 사용해요.', 'They use only their own breath without mechanical gear.'],
+            ['긴 줄에 매달린 작은 배를 사용해요.', 'They use a small boat tied to a long rope.']
+          ],
+          a: 1,
+          at: [1]
+        },
+        {
+          q: '해녀들이 작은 바다 생물을 남겨 두는 이유는 무엇이에요?',
+          en: 'Why do haenyeo leave small sea creatures behind?',
+          o: [
+            ['다시 자랄 수 있도록 보호하기 위해서예요.', 'To protect them so they can grow again.'],
+            ['바구니가 너무 무거워지기 때문이에요.', 'Because their baskets get too heavy.'],
+            ['요리할 때 맛이 없기 때문이에요.', 'Because they do not taste good when cooked.']
+          ],
+          a: 0,
+          at: [4, 5]
+        }
+      ]
+    },
+
+    // 16. A2 - Sunrise hike
+    {
+      id: 'sunrise_hike',
+      level: 'A2',
+      en: 'Sunrise on Seongsan Peak',
+      ko: '성산 일출봉의 해돋이',
+      cast: [['Narrator', '해설'], ['Lumi', '루미']],
+      lines: [
+        [0, '새벽 공기를 가르며 돌길을 따라 정상까지 천천히 올라갔어요.', 'Cutting through the dawn air, we climbed slowly along the stone path to the summit.', '새벽=dawn=새벽;공기를=air=공기;가르며=cutting through=가르다;돌길을=stone path=돌길;따라=along=따라;정상까지=to summit=정상;천천히=slowly=천천히;올라갔어요=climbed up=올라가다'],
+        [1, '아직은 어둡지만 동쪽 수평선이 조금씩 붉게 물들고 있어요.', 'It is still dark, yet the eastern horizon is gradually turning red.', '아직은=still=아직;어둡지만=dark but=어둡다;동쪽=east=동쪽;수평선이=horizon=수평선;조금씩=little by little=조금씩;붉게=red=붉어요;물들고=being dyed=물들다;있어요=is=있어요'],
+        [0, '전망대에 모인 사람들은 모두 숨을 죽이고 해를 기다렸어요.', 'Everyone gathered at the observatory held their breath and waited for the sun.', '전망대에=at observatory=전망대;모인=gathered=모이다;사람들은=people=사람;모두=all=모두;숨을=breath=숨;죽이고=holding=죽이다;해를=sun=해;기다렸어요=waited=기다리다'],
+        [1, '드디어 둥근 해가 바다 위로 떠오르자 여기저기서 감탄사가 터졌어요.', 'Finally, as the round sun rose above the sea, cheers burst out everywhere.', '드디어=finally=드디어;둥근=round=둥글다;해가=sun=해;바다=sea=바다;위로=above=위;떠오르자=as it rose=떠오르다;여기저기서=here and there=여기저기;감탄사가=exclamations=감탄사;터졌어요=burst out=터지다'],
+        [0, '황금빛 물결이 바다 전체를 비추면서 새로운 하루가 시작되었어요.', 'As golden waves lit up the entire sea, a brand-new day began.', '황금빛=golden light=황금빛;물결이=waves=물결;바다=sea=바다;전체를=entire=전체;비추면서=shining on=비추다;새로운=new=새롭다;하루가=day=하루;시작되었어요=began=시작되다'],
+        [1, '힘들게 올라온 보람이 느껴지는 정말 멋진 아침이에요.', 'It is a truly wonderful morning that makes the tough climb worthwhile.', '힘들게=with effort=힘들다;올라온=climbed up=올라오다;보람이=worth, reward=보람;느껴지는=felt=느껴지다;정말=really=정말;멋진=wonderful=멋지다;아침이에요=is morning=아침']
+      ],
+      qs: [
+        {
+          q: '해가 뜨기 직전에 동쪽 수평선은 어떤 색으로 변했어요?',
+          en: 'What color did the eastern horizon turn right before sunrise?',
+          o: [
+            ['조금씩 붉게 물들었어요.', 'It gradually turned red.'],
+            ['갑자기 까맣게 변했어요.', 'It suddenly turned pitch black.'],
+            ['하얀 눈처럼 변했어요.', 'It turned like white snow.']
+          ],
+          a: 0,
+          at: [1]
+        },
+        {
+          q: '루미는 정상에서 해돋이를 보고 어떤 기분이 들었어요?',
+          en: 'How did Lumi feel after watching the sunrise from the summit?',
+          o: [
+            ['너무 추워서 빨리 내려가고 싶었어요.', 'She felt too cold and wanted to go down quickly.'],
+            ['힘들게 올라온 보람이 느껴졌어요.', 'She felt the tough climb was worthwhile.'],
+            ['구름이 많아서 아무것도 못 보았어요.', 'She could not see anything because of the clouds.']
+          ],
+          a: 1,
+          at: [5]
+        }
+      ]
+    }
+  ];
+
+  root.GRADED_READERS = GRADED_READERS;
+})(typeof window !== 'undefined' ? window : globalThis);
+/* end of src/js/graded-readers-data.js */
+/* from src/js/patterns-a2b1-data.js */
+/* ============================================================================
+   patterns-a2b1-data.js — M13 Pattern Pier 2.0 (40 A2-B1 Grammar Patterns)
+   + Authentic Korean Real-World Simulator Data (12 Simulations)
+   Exposes window.PATTERNS_A2B1 and window.REALWORLD_SIM_DATA
+   ============================================================================ */
+(function(root){
+  'use strict';
+
+  var PATTERNS_A2B1 = [
+    // 1
+    {
+      id: 'try_doing',
+      ko: '-아/어 보다',
+      en: 'Try doing something',
+      level: 'A2',
+      explain: 'Attach -아/어 보다 to a verb stem to express trying something out or having an experience.',
+      examples: [
+        { ko: '한국 음식을 먹어 보세요.', en: 'Try eating Korean food.', w: '한국=Korea=한국;음식을=food=음식;먹어=eat=먹어요;보세요=try=보다' },
+        { ko: '제주도에 가 봤어요.', en: 'I have been to Jeju Island.', w: '제주도에=to Jeju Island=제주도;가=go=가요;봤어요=tried (experienced)=보다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "Try drinking warm tea"?',
+        promptEn: 'Pick the natural polite sentence.',
+        choices: ['따뜻한 차를 마셔 보세요.', '따뜻한 차를 마시고 싶어요.', '따뜻한 차를 마셔야 해요.'],
+        answer: 0,
+        why: '-아/어 보다 expresses trying something: 마셔 보세요.'
+      }
+    },
+    // 2
+    {
+      id: 'can_cannot',
+      ko: '-(으)ㄹ 수 있다/없다',
+      en: 'Can / Cannot',
+      level: 'A2',
+      explain: 'Expresses ability or possibility. Use -ㄹ 수 있다 after vowels, -을 수 있다 after consonants.',
+      examples: [
+        { ko: '한국어를 읽을 수 있어요.', en: 'I can read Korean.', w: '한국어를=Korean=한국어;읽을=read=읽어요;수=way=수;있어요=can=있어요' },
+        { ko: '오늘 밤에는 갈 수 없어요.', en: 'I cannot go tonight.', w: '오늘=today=오늘;밤에는=at night=밤;갈=go=가요;수=way=수;없어요=cannot=없어요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I can swim well"?',
+        promptEn: 'Choose the correct ability pattern.',
+        choices: ['수영을 잘할 수 있어요.', '수영을 잘해야 해요.', '수영을 잘하고 있어요.'],
+        answer: 0,
+        why: '-(으)ㄹ 수 있어요 expresses ability ("can").'
+      }
+    },
+    // 3
+    {
+      id: 'must_have_to',
+      ko: '-아/어야 하다',
+      en: 'Must / Have to',
+      level: 'A2',
+      explain: 'Indicates obligation or necessity ("must" or "should").',
+      examples: [
+        { ko: '내일 일찍 일어나야 해요.', en: 'I have to wake up early tomorrow.', w: '내일=tomorrow=내일;일찍=early=일찍;일어나야=must wake up=일어나다;해요=do=해요' },
+        { ko: '여권을 꼭 챙겨야 해요.', en: 'You must be sure to pack your passport.', w: '여권을=passport=여권;꼭=surely=꼭;챙겨야=must pack=챙기다;해요=do=해요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I must go home now"?',
+        promptEn: 'Pick the obligation pattern.',
+        choices: ['지금 집에 가야 해요.', '지금 집에 가고 싶어요.', '지금 집에 가도 돼요.'],
+        answer: 0,
+        why: '-아/어야 해요 expresses necessity ("must").'
+      }
+    },
+    // 4
+    {
+      id: 'may_allowed',
+      ko: '-아/어도 되다',
+      en: 'May / Allowed to',
+      level: 'A2',
+      explain: 'Used to ask for or grant permission ("May I...?" / "You may...").',
+      examples: [
+        { ko: '여기에 앉아도 돼요?', en: 'May I sit here?', w: '여기에=here=여기;앉아도=even if sit=앉아요;돼요=is okay=되다' },
+        { ko: '사진을 찍어도 돼요.', en: 'You may take photos.', w: '사진을=photo=사진;찍어도=even if take=찍다;돼요=is okay=되다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence asks "May I open the window?"',
+        promptEn: 'Pick the permission question.',
+        choices: ['창문을 열어도 돼요?', '창문을 열어야 해요?', '창문을 열 수 없어요?'],
+        answer: 0,
+        why: '-아/어도 돼요? asks for permission.'
+      }
+    },
+    // 5
+    {
+      id: 'prohibition',
+      ko: '-(으)면 안 되다',
+      en: 'Must not / Not allowed',
+      level: 'A2',
+      explain: 'Expresses prohibition or something that should not be done.',
+      examples: [
+        { ko: '여기에서 뛰면 안 돼요.', en: 'You must not run here.', w: '여기에서=here=여기;뛰면=if run=뛰다;안=not=안;돼요=is okay=되다' },
+        { ko: '도서관에서 떠들면 안 돼요.', en: 'You must not make noise in the library.', w: '도서관에서=in library=도서관;떠들면=if make noise=떠들다;안=not=안;돼요=is okay=되다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "You must not park here"?',
+        promptEn: 'Pick the prohibition sentence.',
+        choices: ['여기에 주차하면 안 돼요.', '여기에 주차해도 돼요.', '여기에 주차할 수 있어요.'],
+        answer: 0,
+        why: '-(으)면 안 돼요 expresses prohibition ("must not").'
+      }
+    },
+    // 6
+    {
+      id: 'because_aseo',
+      ko: '-아/어서',
+      en: 'Because / So (cause)',
+      level: 'A2',
+      explain: 'Connects a reason or cause to a natural result. Never used with past tense -았/었- before -어서.',
+      examples: [
+        { ko: '비가 와서 집에 있어요.', en: 'Because it is raining, I am at home.', w: '비가=rain=비;와서=because coming=와요;집에=at home=집;있어요=am=있어요' },
+        { ko: '배가 고파서 밥을 먹었어요.', en: 'Because I was hungry, I ate a meal.', w: '배가=stomach=배;고파서=because hungry=고프다;밥을=meal=밥;먹었어요=ate=먹어요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence correctly says "Because I was busy, I could not go"?',
+        promptEn: 'Remember: no past tense before -아/어서.',
+        choices: ['바빠서 못 갔어요.', '바빴어서 못 갔어요.', '바쁘지만 못 갔어요.'],
+        answer: 0,
+        why: 'Past tense -았/었- is not attached before -아/어서; use 바빠서.'
+      }
+    },
+    // 7
+    {
+      id: 'because_nikka',
+      ko: '-(으)니까',
+      en: 'Since / Because (with suggestions)',
+      level: 'A2',
+      explain: 'Gives a reason, especially before imperatives (-세요) or suggestions (-을까요, -ㅂ시다).',
+      examples: [
+        { ko: '날씨가 추우니까 코트를 입으세요.', en: 'Since it is cold, please wear a coat.', w: '날씨가=weather=날씨;추우니까=since cold=춥다;코트를=coat=코트;입으세요=please wear=입다' },
+        { ko: '시간이 없으니까 빨리 가요.', en: 'Since we have no time, let us go quickly.', w: '시간이=time=시간;없으니까=since none=없어요;빨리=quickly=빨리;가요=let us go=가요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence naturally says "Since it is raining, take an umbrella"?',
+        promptEn: 'Use -(으)니까 before a polite command.',
+        choices: ['비가 오니까 우산을 쓰세요.', '비가 오면서 우산을 쓰세요.', '비가 오지만 우산을 쓰세요.'],
+        answer: 0,
+        why: '-(으)니까 pairs naturally with polite requests like 쓰세요.'
+      }
+    },
+    // 8
+    {
+      id: 'because_gi_ttaemune',
+      ko: '-기 때문에',
+      en: 'Because of (clear reason)',
+      level: 'A2',
+      explain: 'States a clear, objective reason ("because...").',
+      examples: [
+        { ko: '감기에 걸렸기 때문에 쉬어야 해요.', en: 'Because I caught a cold, I have to rest.', w: '감기에=cold=감기;걸렸기=caught=걸리다;때문에=because=때문;쉬어야=must rest=쉬다;해요=do=해요' },
+        { ko: '눈이 오기 때문에 길이 미끄러워요.', en: 'Because it is snowing, the road is slippery.', w: '눈이=snow=눈;오기=coming=오다;때문에=because=때문;길이=road=길;미끄러워요=is slippery=미끄럽다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "Because I like music, I listen often"?',
+        promptEn: 'Pick the -기 때문에 pattern.',
+        choices: ['음악을 좋아하기 때문에 자주 들어요.', '음악을 좋아하기 전에 자주 들어요.', '음악을 좋아하기 위해서 자주 들어요.'],
+        answer: 0,
+        why: '-기 때문에 states the reason ("because").'
+      }
+    },
+    // 9
+    {
+      id: 'contrast_jiman',
+      ko: '-지만',
+      en: 'But / Although',
+      level: 'A2',
+      explain: 'Connects two contrasting clauses ("...but...").',
+      examples: [
+        { ko: '한국어는 어렵지만 재미있어요.', en: 'Korean is difficult, but it is fun.', w: '한국어는=Korean=한국어;어렵지만=difficult but=어렵다;재미있어요=is fun=재미있어요' },
+        { ko: '가격은 비싸지만 품질이 좋아요.', en: 'The price is expensive, but the quality is good.', w: '가격은=price=가격;비싸지만=expensive but=비싸요;품질이=quality=품질;좋아요=is good=좋아요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "It is small, but cozy"?',
+        promptEn: 'Pick the contrast connector.',
+        choices: ['작지만 아늑해요.', '작아서 아늑해요.', '작으면 아늑해요.'],
+        answer: 0,
+        why: '-지만 connects two contrasting ideas ("small, but cozy").'
+      }
+    },
+    // 10
+    {
+      id: 'background_neunde',
+      ko: '-(으)ㄴ/는데',
+      en: 'Background / Soft contrast',
+      level: 'A2',
+      explain: 'Sets background context or introduces a gentle contrast. Use -는데 for verbs, -(으)ㄴ데 for adjectives.',
+      examples: [
+        { ko: '시간이 없는데 어떻게 하죠?', en: 'We have no time, so what shall we do?', w: '시간이=time=시간;없는데=none so=없어요;어떻게=how=어떻게;하죠=shall we do=하다' },
+        { ko: '이 옷은 예쁜데 좀 작아요.', en: 'This outfit is pretty, though it is a bit small.', w: '이=this=이;옷은=clothes=옷;예쁜데=pretty but=예뻐요;좀=a bit=좀;작아요=is small=작아요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence sets background: "It is raining outside, so take an umbrella"?',
+        promptEn: 'Pick the -는데 background clause.',
+        choices: ['밖에 비가 오는데 우산 가져가세요.', '밖에 비가 오려고 우산 가져가세요.', '밖에 비가 오다가 우산 가져가세요.'],
+        answer: 0,
+        why: '-는데 provides background context for the following request.'
+      }
+    },
+    // 11
+    {
+      id: 'if_when_myeon',
+      ko: '-(으)면',
+      en: 'If / When',
+      level: 'A2',
+      explain: 'Expresses a condition ("if") or general "when".',
+      examples: [
+        { ko: '봄이 오면 꽃이 피어요.', en: 'When spring comes, flowers bloom.', w: '봄이=spring=봄;오면=when comes=와요;꽃이=flowers=꽃;피어요=bloom=피다' },
+        { ko: '시간이 있으면 같이 점심 먹어요.', en: 'If you have time, let us eat lunch together.', w: '시간이=time=시간;있으면=if have=있어요;같이=together=같이;점심=lunch=점심;먹어요=eat=먹어요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "If you press this button, the door opens"?',
+        promptEn: 'Pick the conditional sentence.',
+        choices: ['이 버튼을 누르면 문이 열려요.', '이 버튼을 눌러서 문이 열려요.', '이 버튼을 누르지만 문이 열려요.'],
+        answer: 0,
+        why: '-(으)면 expresses a condition ("if you press").'
+      }
+    },
+    // 12
+    {
+      id: 'when_eul_ttae',
+      ko: '-(으)ㄹ 때',
+      en: 'When (at the time of)',
+      level: 'A2',
+      explain: 'Marks the time when an action or state happens.',
+      examples: [
+        { ko: '피곤할 때 따뜻한 차를 마셔요.', en: 'When I am tired, I drink warm tea.', w: '피곤할=tired=피곤하다;때=when=때;따뜻한=warm=따뜻해요;차를=tea=차;마셔요=drink=마셔요' },
+        { ko: '한국에 갈 때 연락하세요.', en: 'Contact me when you go to Korea.', w: '한국에=to Korea=한국;갈=go=가요;때=when=때;연락하세요=please contact=연락하다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "When I listen to music, I feel happy"?',
+        promptEn: 'Pick the -(으)ㄹ 때 time clause.',
+        choices: ['음악을 들을 때 기분이 좋아요.', '음악을 듣기 전에 기분이 좋아요.', '음악을 들은 후에 기분이 좋아요.'],
+        answer: 0,
+        why: '-(으)ㄹ 때 means "when (doing something)".'
+      }
+    },
+    // 13
+    {
+      id: 'before_gi_jeone',
+      ko: '-기 전에',
+      en: 'Before doing',
+      level: 'A2',
+      explain: 'Attach -기 전에 directly to any verb stem to mean "before doing...".',
+      examples: [
+        { ko: '자기 전에 손을 씻어요.', en: 'I wash my hands before sleeping.', w: '자기=sleeping=자다;전에=before=전;손을=hands=손;씻어요=wash=씻다' },
+        { ko: '출발하기 전에 표를 확인해요.', en: 'Check the ticket before departing.', w: '출발하기=departing=출발하다;전에=before=전;표를=ticket=표;확인해요=check=확인하다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "Wash your hands before eating"?',
+        promptEn: 'Pick the -기 전에 pattern.',
+        choices: ['밥을 먹기 전에 손을 씻으세요.', '밥을 먹은 후에 손을 씻으세요.', '밥을 먹으면서 손을 씻으세요.'],
+        answer: 0,
+        why: '-기 전에 means "before" doing the action.'
+      }
+    },
+    // 14
+    {
+      id: 'after_eun_hue',
+      ko: '-(으)ㄴ 후에',
+      en: 'After doing',
+      level: 'A2',
+      explain: 'Attach -(으)ㄴ 후에 to a verb stem to express "after doing...".',
+      examples: [
+        { ko: '수업이 끝난 후에 카페에 가요.', en: 'After class ends, I go to a cafe.', w: '수업이=class=수업;끝난=ended=끝나다;후에=after=후;카페에=to cafe=카페;가요=go=가요' },
+        { ko: '식사한 후에 산책할까요?', en: 'Shall we take a walk after eating?', w: '식사한=ate meal=식사하다;후에=after=후;산책할까요=shall we walk=산책하다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I drink coffee after waking up"?',
+        promptEn: 'Pick the -(으)ㄴ 후에 pattern.',
+        choices: ['일어난 후에 커피를 마셔요.', '일어나기 전에 커피를 마셔요.', '일어나면서 커피를 마셔요.'],
+        answer: 0,
+        why: '-(으)ㄴ 후에 means "after" an action.'
+      }
+    },
+    // 15
+    {
+      id: 'while_myeonseo',
+      ko: '-(으)면서',
+      en: 'While doing two things',
+      level: 'A2',
+      explain: 'Shows two actions happening simultaneously by the same subject.',
+      examples: [
+        { ko: '음악을 들으면서 공부해요.', en: 'I study while listening to music.', w: '음악을=music=음악;들으면서=while listening=듣다;공부해요=study=공부해요' },
+        { ko: '걸으면서 이야기해요.', en: 'Let us talk while walking.', w: '걸으면서=while walking=걷다;이야기해요=talk=이야기하다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I eat breakfast while reading the news"?',
+        promptEn: 'Pick the simultaneous action pattern.',
+        choices: ['뉴스를 보면서 아침을 먹어요.', '뉴스를 보기 전에 아침을 먹어요.', '뉴스를 본 후에 아침을 먹어요.'],
+        answer: 0,
+        why: '-(으)면서 connects two simultaneous actions by the same person.'
+      }
+    },
+    // 16
+    {
+      id: 'progressive_go_itda',
+      ko: '-고 있다',
+      en: 'Be doing (progressive)',
+      level: 'A2',
+      explain: 'Expresses an ongoing action in progress ("is/am -ing").',
+      examples: [
+        { ko: '지금 한국어를 배우고 있어요.', en: 'I am learning Korean right now.', w: '지금=now=지금;한국어를=Korean=한국어;배우고=learning=배우다;있어요=am=있어요' },
+        { ko: '친구가 밖에서 기다리고 있어요.', en: 'My friend is waiting outside.', w: '친구가=friend=친구;밖에서=outside=밖;기다리고=waiting=기다리다;있어요=is=있어요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "It is snowing right now"?',
+        promptEn: 'Pick the ongoing action.',
+        choices: ['지금 눈이 오고 있어요.', '지금 눈이 올 거예요.', '지금 눈이 왔었어요.'],
+        answer: 0,
+        why: '-고 있어요 expresses an action currently in progress.'
+      }
+    },
+    // 17
+    {
+      id: 'promise_eul_geyo',
+      ko: '-(으)ㄹ게요',
+      en: 'I will (promise/intention)',
+      level: 'A2',
+      explain: 'Used in first person to state a promise or immediate decision to the listener.',
+      examples: [
+        { ko: '제가 내일 다시 전화할게요.', en: 'I will call again tomorrow.', w: '제가=I=저;내일=tomorrow=내일;다시=again=다시;전화할게요=I will call=전화하다' },
+        { ko: '잠시만요, 금방 갈게요.', en: 'Just a moment, I will be right there.', w: '잠시만요=just a moment=잠시;금방=right away=금방;갈게요=I will go=가요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I will help you right away"?',
+        promptEn: 'Pick the speaker\'s promise.',
+        choices: ['제가 바로 도와드릴게요.', '제가 바로 도와드렸어요.', '제가 바로 도와드려도 돼요.'],
+        answer: 0,
+        why: '-(으)ㄹ게요 expresses the speaker\'s willing promise.'
+      }
+    },
+    // 18
+    {
+      id: 'shall_we_eul_kkayo',
+      ko: '-(으)ㄹ까요?',
+      en: 'Shall we? / Do you think?',
+      level: 'A2',
+      explain: 'Used to suggest doing something together ("Shall we...?") or ask the listener\'s opinion.',
+      examples: [
+        { ko: '우리 같이 점심 먹을까요?', en: 'Shall we eat lunch together?', w: '우리=we=우리;같이=together=같이;점심=lunch=점심;먹을까요=shall we eat=먹어요' },
+        { ko: '창문을 조금 열까요?', en: 'Shall I open the window a little?', w: '창문을=window=창문;조금=a little=조금;열까요=shall I open=열다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence asks "Shall we take a photo together?"',
+        promptEn: 'Pick the polite suggestion.',
+        choices: ['같이 사진 찍을까요?', '같이 사진 찍었어요?', '같이 사진 찍어야 해요?'],
+        answer: 0,
+        why: '-(으)ㄹ까요? invites or asks the listener\'s opinion.'
+      }
+    },
+    // 19
+    {
+      id: 'want_to_eul_laeyo',
+      ko: '-(으)ㄹ래요',
+      en: 'Want to / Will you?',
+      level: 'A2',
+      explain: 'Expresses casual-polite intention ("I want to...") or asks a friend\'s preference ("Do you want to...?").',
+      examples: [
+        { ko: '저는 따뜻한 녹차 마실래요.', en: 'I want to drink warm green tea.', w: '저는=I=저;따뜻한=warm=따뜻해요;녹차=green tea=녹차;마실래요=want to drink=마셔요' },
+        { ko: '주말에 영화 보러 갈래요?', en: 'Do you want to go see a movie on the weekend?', w: '주말에=on weekend=주말;영화=movie=영화;보러=to watch=봐요;갈래요=want to go=가요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I want to sit by the window"?',
+        promptEn: 'Pick the -(으)ㄹ래요 preference.',
+        choices: ['창가 자리에 앉을래요.', '창가 자리에 앉으세요.', '창가 자리에 앉았어요.'],
+        answer: 0,
+        why: '-(으)ㄹ래요 expresses personal preference or intention.'
+      }
+    },
+    // 20
+    {
+      id: 'in_order_to_reo',
+      ko: '-(으)러 가다/오다',
+      en: 'Go/Come in order to',
+      level: 'A2',
+      explain: 'States the purpose of going or coming somewhere.',
+      examples: [
+        { ko: '책을 빌리러 도서관에 가요.', en: 'I go to the library to borrow books.', w: '책을=books=책;빌리러=to borrow=빌리다;도서관에=to library=도서관;가요=go=가요' },
+        { ko: '친구를 만나러 카페에 왔어요.', en: 'I came to the cafe to meet a friend.', w: '친구를=friend=친구;만나러=to meet=만나다;카페에=to cafe=카페;왔어요=came=와요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I am going to the market to buy fruit"?',
+        promptEn: 'Pick the purpose-of-movement pattern.',
+        choices: ['과일을 사러 시장에 가요.', '과일을 사면서 시장에 가요.', '과일을 샀지만 시장에 가요.'],
+        answer: 0,
+        why: '-(으)러 가다 expresses the purpose of going somewhere.'
+      }
+    },
+    // 21
+    {
+      id: 'try_to_gi_ro_hada',
+      ko: '-기로 하다',
+      en: 'Decide to do',
+      level: 'A2',
+      explain: 'Expresses a decision or plan made by the speaker or group.',
+      examples: [
+        { ko: '내일부터 매일 운동하기로 했어요.', en: 'I decided to exercise every day starting tomorrow.', w: '내일부터=from tomorrow=내일;매일=every day=매일;운동하기로=to exercise=운동하다;했어요=decided=해요' },
+        { ko: '주말에 바다에 가기로 했어요.', en: 'We decided to go to the sea on the weekend.', w: '주말에=on weekend=주말;바다에=to sea=바다;가기로=to go=가요;했어요=decided=해요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "We decided to meet at six"?',
+        promptEn: 'Pick the decision pattern.',
+        choices: ['여섯 시에 만나기로 했어요.', '여섯 시에 만나야 해요.', '여섯 시에 만날 수 있어요.'],
+        answer: 0,
+        why: '-기로 했어요 expresses a decision or arrangement.'
+      }
+    },
+    // 22
+    {
+      id: 'noun_modifier_past',
+      ko: '-(으)ㄴ (관형형)',
+      en: 'Past / Adjective noun modifier',
+      level: 'A2',
+      explain: 'Modifies a noun: past action for verbs (먹은 음식), current state for adjectives (예쁜 꽃).',
+      examples: [
+        { ko: '어제 본 영화가 정말 감동적이었어요.', en: 'The movie I watched yesterday was really touching.', w: '어제=yesterday=어제;본=watched=봐요;영화가=movie=영화;정말=really=정말;감동적이었어요=was touching=감동적이다' },
+        { ko: '제가 만든 케이크를 드셔 보세요.', en: 'Please try the cake I made.', w: '제가=I=저;만든=made=만들다;케이크를=cake=케이크;드셔=eat=먹어요;보세요=try=보다' }
+      ],
+      quiz: {
+        prompt: 'Which phrase means "the book I read yesterday"?',
+        promptEn: 'Pick the past noun modifier.',
+        choices: ['어제 읽은 책이 재미있어요.', '어제 읽을 책이 재미있어요.', '어제 읽는 책이 재미있어요.'],
+        answer: 0,
+        why: '-(으)ㄴ modifies a noun with a completed past action.'
+      }
+    },
+    // 23
+    {
+      id: 'noun_modifier_present',
+      ko: '-는 (관형형)',
+      en: 'Present action noun modifier',
+      level: 'A2',
+      explain: 'Modifies a noun with an ongoing or habitual action ("the person who is doing...").',
+      examples: [
+        { ko: '지금 노래하는 사람이 제 친구예요.', en: 'The person singing right now is my friend.', w: '지금=now=지금;노래하는=singing=노래하다;사람이=person=사람;제=my=저;친구예요=is friend=친구' },
+        { ko: '제가 자주 가는 카페가 저기예요.', en: 'The cafe I often go to is over there.', w: '제가=I=저;자주=often=자주;가는=going=가요;카페가=cafe=카페;저기예요=is over there=저기' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "This is the music I listen to often"?',
+        promptEn: 'Pick the present noun modifier.',
+        choices: ['제가 자주 듣는 음악이에요.', '제가 자주 들은 음악이에요.', '제가 자주 들을 음악이에요.'],
+        answer: 0,
+        why: '-는 modifies a noun with a habitual or current action.'
+      }
+    },
+    // 24
+    {
+      id: 'noun_modifier_future',
+      ko: '-(으)ㄹ (관형형)',
+      en: 'Future / Planned noun modifier',
+      level: 'A2',
+      explain: 'Modifies a noun with a future or planned action ("the place to visit...").',
+      examples: [
+        { ko: '내일 입을 옷을 미리 골랐어요.', en: 'I chose the clothes to wear tomorrow in advance.', w: '내일=tomorrow=내일;입을=to wear=입다;옷을=clothes=옷;미리=in advance=미리;골랐어요=chose=고르다' },
+        { ko: '주말에 읽을 책을 샀어요.', en: 'I bought a book to read on the weekend.', w: '주말에=on weekend=주말;읽을=to read=읽어요;책을=book=책;샀어요=bought=사요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I have a lot of work to do today"?',
+        promptEn: 'Pick the future noun modifier.',
+        choices: ['오늘 할 일이 많아요.', '오늘 한 일이 많아요.', '오늘 하는 일이 많아요.'],
+        answer: 0,
+        why: '-(으)ㄹ modifies a noun with something to be done.'
+      }
+    },
+    // 25
+    {
+      id: 'looks_like_gatda',
+      ko: '-(으)ㄴ/는 것 같다',
+      en: 'It seems / I think',
+      level: 'A2',
+      explain: 'Softens an opinion or guess ("It seems like...", "I think...").',
+      examples: [
+        { ko: '곧 비가 올 것 같아요.', en: 'It looks like it will rain soon.', w: '곧=soon=곧;비가=rain=비;올=come=와요;것=thing=것;같아요=seems=같다' },
+        { ko: '이 음식이 아주 맛있는 것 같아요.', en: 'I think this food is very delicious.', w: '이=this=이;음식이=food=음식;아주=very=아주;맛있는=delicious=맛있어요;것=thing=것;같아요=seems=같다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I think my friend is coming now"?',
+        promptEn: 'Pick the polite guess pattern.',
+        choices: ['친구가 지금 오는 것 같아요.', '친구가 지금 와야 하는 것 같아요.', '친구가 지금 오기 때문이에요.'],
+        answer: 0,
+        why: '-는 것 같아요 expresses a polite guess or impression.'
+      }
+    },
+    // 26
+    {
+      id: 'experience_jeok',
+      ko: '-(으)ㄴ 적이 있다/없다',
+      en: 'Have / Have never experienced',
+      level: 'B1',
+      explain: 'Talks about life experiences ("have ever done" / "have never done").',
+      examples: [
+        { ko: '한복을 입어 본 적이 있어요.', en: 'I have tried wearing hanbok before.', w: '한복을=hanbok=한복;입어=wear=입다;본=tried=보다;적이=occasion=적;있어요=have=있어요' },
+        { ko: '눈을 본 적이 한 번도 없어요.', en: 'I have never seen snow even once.', w: '눈을=snow=눈;본=seen=봐요;적이=occasion=적;한=one=하나;번도=time even=번;없어요=have not=없어요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I have been to Busan before"?',
+        promptEn: 'Pick the experience pattern.',
+        choices: ['부산에 가 본 적이 있어요.', '부산에 가야 할 적이 있어요.', '부산에 가는 적이 있어요.'],
+        answer: 0,
+        why: '-(으)ㄴ 적이 있어요 expresses past life experience.'
+      }
+    },
+    // 27
+    {
+      id: 'become_ae_jida',
+      ko: '-아/어지다',
+      en: 'Become (change of state)',
+      level: 'B1',
+      explain: 'Attach to adjectives to show a gradual change of state ("become warmer", "get better").',
+      examples: [
+        { ko: '날씨가 점점 따뜻해져요.', en: 'The weather is gradually becoming warm.', w: '날씨가=weather=날씨;점점=gradually=점점;따뜻해져요=becomes warm=따뜻해지다' },
+        { ko: '연습하니까 한국어가 쉬워졌어요.', en: 'Because I practiced, Korean became easier.', w: '연습하니까=since practicing=연습하다;한국어가=Korean=한국어;쉬워졌어요=became easy=쉬워지다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "The sky became bright"?',
+        promptEn: 'Pick the change-of-state pattern.',
+        choices: ['하늘이 밝아졌어요.', '하늘이 밝았어요.', '하늘이 밝을 거예요.'],
+        answer: 0,
+        why: '-아/어지다 expresses becoming or changing state.'
+      }
+    },
+    // 28
+    {
+      id: 'do_for_someone',
+      ko: '-아/어 주다 (드리다)',
+      en: 'Do something for someone',
+      level: 'A2',
+      explain: 'Shows an action is done for someone else\'s benefit. Use 드리다 when doing for elders/guests.',
+      examples: [
+        { ko: '길을 친절하게 알려 주었어요.', en: 'They kindly showed me the way.', w: '길을=way=길;친절하게=kindly=친절하다;알려=inform=알리다;주었어요=gave (did for me)=주다' },
+        { ko: '제가 가방을 들어 드릴게요.', en: 'I will carry the bag for you.', w: '제가=I=저;가방을=bag=가방;들어=lift=들다;드릴게요=I will do for you=드리다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence politely offers "I will take a photo for you"?',
+        promptEn: 'Pick the polite benefactive form.',
+        choices: ['제가 사진을 찍어 드릴게요.', '제가 사진을 찍어 주세요.', '제가 사진을 찍어 봤어요.'],
+        answer: 0,
+        why: '-아/어 드릴게요 offers to do something for the listener.'
+      }
+    },
+    // 29
+    {
+      id: 'end_up_ge_doeda',
+      ko: '-게 되다',
+      en: 'Come to / End up doing',
+      level: 'B1',
+      explain: 'Describes a situation that came about naturally or due to circumstances.',
+      examples: [
+        { ko: '이번에 한국에서 일하게 되었어요.', en: 'I came to work in Korea this time.', w: '이번에=this time=이번;한국에서=in Korea=한국;일하게=work=일하다;되었어요=came to=되다' },
+        { ko: '자주 듣다 보니 가사를 외우게 됐어요.', en: 'Listening often, I ended up memorizing the lyrics.', w: '자주=often=자주;듣다=listen=듣다;보니=after=보다;가사를=lyrics=가사;외우게=memorize=외우다;됐어요=came to=되다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I ended up liking Korean tea"?',
+        promptEn: 'Pick the -게 되다 pattern.',
+        choices: ['한국 차를 좋아하게 되었어요.', '한국 차를 좋아하고 싶어요.', '한국 차를 좋아해야 해요.'],
+        answer: 0,
+        why: '-게 되다 expresses a change or outcome ("came to / ended up").'
+      }
+    },
+    // 30
+    {
+      id: 'intend_ryeogo',
+      ko: '-(으)려고 하다',
+      en: 'Intend to / Plan to',
+      level: 'A2',
+      explain: 'Expresses the speaker\'s intention or plan ("I am planning to...").',
+      examples: [
+        { ko: '내일 아침 일찍 출발하려고 해요.', en: 'I plan to depart early tomorrow morning.', w: '내일=tomorrow=내일;아침=morning=아침;일찍=early=일찍;출발하려고=intend to depart=출발하다;해요=do=해요' },
+        { ko: '한국 친구에게 편지를 쓰려고 해요.', en: 'I am planning to write a letter to my Korean friend.', w: '한국=Korea=한국;친구에게=to friend=친구;편지를=letter=편지;쓰려고=intend to write=쓰다;해요=do=해요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I intend to learn Korean cooking"?',
+        promptEn: 'Pick the intention pattern.',
+        choices: ['한국 요리를 배우려고 해요.', '한국 요리를 배운 적이 있어요.', '한국 요리를 배울 수 없어요.'],
+        answer: 0,
+        why: '-(으)려고 해요 expresses a plan or intention.'
+      }
+    },
+    // 31
+    {
+      id: 'in_order_to_wihae',
+      ko: '-기 위해서',
+      en: 'In order to / For the sake of',
+      level: 'B1',
+      explain: 'Expresses a clear goal or purpose ("in order to...").',
+      examples: [
+        { ko: '건강을 지키기 위해서 매일 걸어요.', en: 'I walk every day in order to stay healthy.', w: '건강을=health=건강;지키기=protect=지키다;위해서=in order to=위하다;매일=every day=매일;걸어요=walk=걷다' },
+        { ko: '시험에 합격하기 위해서 열심히 공부해요.', en: 'I study hard in order to pass the exam.', w: '시험에=exam=시험;합격하기=pass=합격하다;위해서=in order to=위하다;열심히=hard=열심히;공부해요=study=공부해요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I save money in order to travel"?',
+        promptEn: 'Pick the -기 위해서 purpose pattern.',
+        choices: ['여행을 가기 위해서 돈을 모아요.', '여행을 가기 전에 돈을 모아요.', '여행을 갔기 때문에 돈을 모아요.'],
+        answer: 0,
+        why: '-기 위해서 states the goal ("in order to").'
+      }
+    },
+    // 32
+    {
+      id: 'even_though_ado',
+      ko: '-아/어도',
+      en: 'Even if / Even though',
+      level: 'B1',
+      explain: 'Shows that the second clause happens regardless of the first ("even if...").',
+      examples: [
+        { ko: '비가 와도 축제는 열려요.', en: 'Even if it rains, the festival will be held.', w: '비가=rain=비;와도=even if comes=와요;축제는=festival=축제;열려요=opens=열리다' },
+        { ko: '조금 늦어도 괜찮으니까 천천히 오세요.', en: 'Even if you are a little late it is fine, so come slowly.', w: '조금=a little=조금;늦어도=even if late=늦다;괜찮으니까=since okay=괜찮아요;천천히=slowly=천천히;오세요=please come=와요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "Even though it is spicy, it is delicious"?',
+        promptEn: 'Pick the -아/어도 concession.',
+        choices: ['조금 매워도 정말 맛있어요.', '조금 매워서 정말 맛있어요.', '조금 매우면 정말 맛있어요.'],
+        answer: 0,
+        why: '-아/어도 expresses "even though / even if".'
+      }
+    },
+    // 33
+    {
+      id: 'or_geona',
+      ko: '-거나',
+      en: 'Or (between actions)',
+      level: 'A2',
+      explain: 'Connects two verbs or adjectives as alternatives ("do A or B").',
+      examples: [
+        { ko: '주말에는 책을 읽거나 영화를 봐요.', en: 'On weekends, I read books or watch movies.', w: '주말에는=on weekend=주말;책을=books=책;읽거나=read or=읽어요;영화를=movies=영화;봐요=watch=봐요' },
+        { ko: '심심할 때 산책하거나 음악을 들어요.', en: 'When bored, I take a walk or listen to music.', w: '심심할=bored=심심하다;때=when=때;산책하거나=walk or=산책하다;음악을=music=음악;들어요=listen=듣다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "I drink coffee or green tea in the morning"?',
+        promptEn: 'Pick the -거나 alternative.',
+        choices: ['아침에 커피를 마시거나 녹차를 마셔요.', '아침에 커피를 마시면서 녹차를 마셔요.', '아침에 커피를 마시기 전에 녹차를 마셔요.'],
+        answer: 0,
+        why: '-거나 lists two alternative actions ("or").'
+      }
+    },
+    // 34
+    {
+      id: 'while_interrupt_daga',
+      ko: '-다가',
+      en: 'While doing, then switches',
+      level: 'B1',
+      explain: 'Shows an action in progress being interrupted or switching to another action.',
+      examples: [
+        { ko: '길을 걷다가 우연히 친구를 만났어요.', en: 'While walking down the street, I met a friend by chance.', w: '길을=street=길;걷다가=while walking=걷다;우연히=by chance=우연히;친구를=friend=친구;만났어요=met=만나다' },
+        { ko: '공부하다가 잠깐 쉬었어요.', en: 'While studying, I rested for a moment.', w: '공부하다가=while studying=공부하다;잠깐=briefly=잠깐;쉬었어요=rested=쉬다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "While cooking, I got a phone call"?',
+        promptEn: 'Pick the -다가 interruption pattern.',
+        choices: ['요리하다가 전화를 받았어요.', '요리하기 전에 전화를 받았어요.', '요리하기 위해서 전화를 받았어요.'],
+        answer: 0,
+        why: '-다가 marks an action interrupted by a new event.'
+      }
+    },
+    // 35
+    {
+      id: 'only_man_bakke',
+      ko: '-밖에 + 없다',
+      en: 'Nothing but / Only',
+      level: 'B1',
+      explain: 'Follow a noun with -밖에 and end with a negative verb (없어요, 안 해요) to emphasize "only".',
+      examples: [
+        { ko: '지갑에 천 원밖에 없어요.', en: 'I only have one thousand won in my wallet.', w: '지갑에=in wallet=지갑;천=thousand=천;원밖에=only won=원;없어요=not have=없어요' },
+        { ko: '시간이 십 분밖에 안 남았어요.', en: 'Only ten minutes are left.', w: '시간이=time=시간;십=ten=십;분밖에=only minutes=분;안=not=안;남았어요=remained=남다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence correctly uses -밖에 to mean "Only two people came"?',
+        promptEn: 'Remember: -밖에 requires a negative verb.',
+        choices: ['두 명밖에 안 왔어요.', '두 명밖에 많이 왔어요.', '두 명밖에 꼭 왔어요.'],
+        answer: 0,
+        why: '-밖에 must always pair with a negative verb like 안 왔어요 or 없어요.'
+      }
+    },
+    // 36
+    {
+      id: 'as_soon_as_ja_maja',
+      ko: '-자마자',
+      en: 'As soon as',
+      level: 'B1',
+      explain: 'Indicates that the second action happens immediately after the first.',
+      examples: [
+        { ko: '집에 도착하자마자 손을 씻었어요.', en: 'As soon as I arrived home, I washed my hands.', w: '집에=at home=집;도착하자마자=as soon as arrived=도착하다;손을=hands=손;씻었어요=washed=씻다' },
+        { ko: '알람이 울리자마자 일어났어요.', en: 'As soon as the alarm rang, I got up.', w: '알람이=alarm=알람;울리자마자=as soon as rang=울리다;일어났어요=got up=일어나다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "As soon as the rain stopped, a rainbow appeared"?',
+        promptEn: 'Pick the -자마자 pattern.',
+        choices: ['비가 그치자마자 무지개가 떴어요.', '비가 그치기 전에 무지개가 떴어요.', '비가 그쳐도 무지개가 떴어요.'],
+        answer: 0,
+        why: '-자마자 expresses "as soon as".'
+      }
+    },
+    // 37
+    {
+      id: 'exclaim_neyo',
+      ko: '-네요',
+      en: 'Oh, I see! (newly noticed)',
+      level: 'A2',
+      explain: 'Expresses mild surprise or realization about something newly noticed.',
+      examples: [
+        { ko: '오늘 바다가 정말 잔잔하네요.', en: 'Oh, the sea is really calm today!', w: '오늘=today=오늘;바다가=sea=바다;정말=really=정말;잔잔하네요=is calm indeed=잔잔하다' },
+        { ko: '한국어를 정말 잘하시네요.', en: 'Wow, you speak Korean really well!', w: '한국어를=Korean=한국어;정말=really=정말;잘하시네요=do well indeed=잘하다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence expresses noticing "Oh, it is snowing outside!"',
+        promptEn: 'Pick the -네요 realization ending.',
+        choices: ['밖에 눈이 오네요!', '밖에 눈이 오세요!', '밖에 눈이 오십시오!'],
+        answer: 0,
+        why: '-네요 expresses immediate realization or admiration.'
+      }
+    },
+    // 38
+    {
+      id: 'confirm_jiyo',
+      ko: '-지요 / -죠',
+      en: 'Isn\'t it? / Right?',
+      level: 'A2',
+      explain: 'Seeks agreement or confirms shared information with the listener.',
+      examples: [
+        { ko: '이 김치찌개가 정말 맛있죠?', en: 'This kimchi stew is really delicious, right?', w: '이=this=이;김치찌개가=kimchi stew=김치;정말=really=정말;맛있죠=is delicious right=맛있어요' },
+        { ko: '내일이 축제 날이지요?', en: 'Tomorrow is the festival day, isn\'t it?', w: '내일이=tomorrow=내일;축제=festival=축제;날이지요=is day right=날' }
+      ],
+      quiz: {
+        prompt: 'Which sentence asks "Today is warm, isn\'t it?"',
+        promptEn: 'Pick the confirmation ending.',
+        choices: ['오늘 날씨가 따뜻하죠?', '오늘 날씨가 따뜻할까요?', '오늘 날씨가 따뜻하세요?'],
+        answer: 0,
+        why: '-죠? seeks friendly confirmation ("isn\'t it?").'
+      }
+    },
+    // 39
+    {
+      id: 'indirect_quote_dago',
+      ko: '-다고 하다',
+      en: 'Indirect quotation (heard that)',
+      level: 'B1',
+      explain: 'Reports what someone said or what you heard ("They said that...").',
+      examples: [
+        { ko: '내일은 날씨가 맑다고 해요.', en: 'They say the weather will be clear tomorrow.', w: '내일은=tomorrow=내일;날씨가=weather=날씨;맑다고=that clear=맑다;해요=say=해요' },
+        { ko: '친구가 곧 도착한다고 했어요.', en: 'My friend said they will arrive soon.', w: '친구가=friend=친구;곧=soon=곧;도착한다고=that arriving=도착하다;했어요=said=해요' }
+      ],
+      quiz: {
+        prompt: 'Which sentence reports "They say this restaurant is famous"?',
+        promptEn: 'Pick the indirect quotation.',
+        choices: ['이 식당이 유명하다고 해요.', '이 식당이 유명하기 때문에요.', '이 식당이 유명해도 돼요.'],
+        answer: 0,
+        why: '-다고 해요 reports what others say.'
+      }
+    },
+    // 40
+    {
+      id: 'suppose_na_boda',
+      ko: '-(으)ㄴ/나 보다',
+      en: 'Must be / Looks like (guessing)',
+      level: 'B1',
+      explain: 'Draws a natural conclusion based on observed evidence ("I guess...", "It looks like...").',
+      examples: [
+        { ko: '손님이 많은 걸 보니 맛집인가 봐요.', en: 'Seeing many customers, it must be a great restaurant.', w: '손님이=customers=손님;많은=many=많아요;걸=thing=것;보니=seeing=보다;맛집인가=great eatery=맛집;봐요=seems=보다' },
+        { ko: '우산을 쓴 걸 보니 비가 오나 봐요.', en: 'Seeing umbrellas, it must be raining.', w: '우산을=umbrella=우산;쓴=using=쓰다;걸=thing=것;보니=seeing=보다;비가=rain=비;오나=coming=와요;봐요=seems=보다' }
+      ],
+      quiz: {
+        prompt: 'Which sentence means "Everyone is smiling, so they must be happy"?',
+        promptEn: 'Pick the evidence-based guess.',
+        choices: ['모두 웃는 걸 보니 기쁜가 봐요.', '모두 웃는 걸 보니 기쁘지 마세요.', '모두 웃는 걸 보니 기쁘기 전에요.'],
+        answer: 0,
+        why: '-(으)ㄴ/나 봐요 infers a state from visible clues.'
+      }
+    }
+  ];
+
+  var REALWORLD_SIM_DATA = [
+    // 3 Cafe Kiosks
+    {
+      id: 'kiosk_cafe_1',
+      category: 'kiosk',
+      title: 'Cafe Touch Kiosk: Dine-in vs Takeout',
+      titleKo: '카페 키오스크: 매장 / 포장',
+      context: 'You are ordering an iced latte at a self-service cafe kiosk in Seoul.',
+      lines: [
+        { ko: '드실 곳을 선택해 주세요.', en: 'Please select where you will have it.', w: '드실=to have (polite)=먹어요;곳을=place=곳;선택해=select=선택하다;주세요=please=주세요' },
+        { ko: '매장 이용 시 일회용 컵 사용이 제한됩니다.', en: 'When using the store, disposable cup use is restricted.', w: '매장=store=매장;이용=use=이용;시=at time of=시;일회용=disposable=일회용;컵=cup=컵;사용이=usage=사용;제한됩니다=is restricted=제한되다' }
+      ],
+      task: {
+        q: '매장 안에서 마시려면 어떤 버튼을 눌러야 해요?',
+        en: 'Which option should you tap to drink inside the cafe?',
+        choices: [
+          ['매장 이용 버튼을 눌러요.', 'Tap the Dine-in (Store Use) button.'],
+          ['포장 주문 버튼을 눌러요.', 'Tap the Takeout button.'],
+          ['주문 취소 버튼을 눌러요.', 'Tap the Cancel Order button.']
+        ],
+        a: 0,
+        why: '매장 이용 means dining inside the store (mug/reusable cup).'
+      }
+    },
+    {
+      id: 'kiosk_cafe_2',
+      category: 'kiosk',
+      title: 'Cafe Kiosk: Drink Options',
+      titleKo: '카페 키오스크: 옵션 선택',
+      context: 'Customizing ice level and sweetness on a kiosk screen.',
+      lines: [
+        { ko: '얼음 양과 당도를 선택하세요.', en: 'Select ice amount and sweetness level.', w: '얼음=ice=얼음;양과=amount and=양;당도를=sweetness=당도;선택하세요=please select=선택하다' },
+        { ko: '얼음 적게, 덜 달게 옵션이 있습니다.', en: 'Options for less ice and less sweet are available.', w: '얼음=ice=얼음;적게=less=적다;덜=less=덜;달게=sweet=달다;옵션이=options=옵션;있습니다=exist=있다' }
+      ],
+      task: {
+        q: '얼음을 조금만 넣고 싶으면 무엇을 골라요?',
+        en: 'What do you choose if you want only a little ice?',
+        choices: [
+          ['얼음 적게 옵션을 골라요.', 'Choose the Less Ice option.'],
+          ['얼음 많이 옵션을 골라요.', 'Choose the Extra Ice option.'],
+          ['뜨겁게 옵션을 골라요.', 'Choose the Hot option.']
+        ],
+        a: 0,
+        why: '적게 means "a small amount / less".'
+      }
+    },
+    {
+      id: 'kiosk_cafe_3',
+      category: 'kiosk',
+      title: 'Cafe Kiosk: Payment & Receipt',
+      titleKo: '카페 키오스크: 결제 및 번호표',
+      context: 'Completing payment at the kiosk.',
+      lines: [
+        { ko: '카드를 아래 투입구에 끝까지 넣어 주세요.', en: 'Please insert your card all the way into the slot below.', w: '카드를=card=카드;아래=below=아래;투입구에=into slot=투입구;끝까지=to the end=끝;넣어=insert=넣다;주세요=please=주세요' },
+        { ko: '결제가 완료되면 대기 번호표를 받아 가세요.', en: 'When payment is complete, please take your waiting number slip.', w: '결제가=payment=결제;완료되면=when completed=완료되다;대기=waiting=대기;번호표를=number slip=번호표;받아=receive=받다;가세요=go=가요' }
+      ],
+      task: {
+        q: '결제가 끝난 다음에 무엇을 챙겨야 해요?',
+        en: 'What should you take after payment finishes?',
+        choices: [
+          ['대기 번호표를 받아 가야 해요.', 'You should take the waiting number slip.'],
+          ['카운터에서 컵을 직접 씻어야 해요.', 'You should wash the cup yourself at the counter.'],
+          ['기계 화면을 바로 꺼야 해요.', 'You should turn off the machine screen right away.']
+        ],
+        a: 0,
+        why: '대기 번호표 is your order pickup number slip.'
+      }
+    },
+
+    // 3 Restaurant Menus
+    {
+      id: 'menu_rest_1',
+      category: 'menu',
+      title: 'Korean BBQ Set Menu',
+      titleKo: '고기집 세트 메뉴판',
+      context: 'Reading a minimum-order note on a Korean restaurant menu.',
+      lines: [
+        { ko: '삼겹살은 이인분부터 주문 가능합니다.', en: 'Pork belly can be ordered starting from two servings.', w: '삼겹살은=pork belly=삼겹살;이인분부터=from two servings=인분;주문=order=주문;가능합니다=is possible=가능하다' },
+        { ko: '공기밥과 된장찌개는 별도입니다.', en: 'Steamed rice and soybean paste stew are separate.', w: '공기밥과=steamed rice and=공기밥;된장찌개는=doenjang stew=된장찌개;별도입니다=is separate=별도' }
+      ],
+      task: {
+        q: '이 메뉴판의 안내로 맞는 것은 무엇이에요?',
+        en: 'Which statement matches this menu note?',
+        choices: [
+          ['삼겹살은 최소 이인분 이상 시켜야 해요.', 'You must order at least two servings of pork belly.'],
+          ['공기밥과 된장찌개는 항상 무료예요.', 'Steamed rice and doenjang stew are always free.'],
+          ['삼겹살은 일인분만 주문할 수 있어요.', 'You can order just one serving of pork belly.']
+        ],
+        a: 0,
+        why: '이인분부터 주문 가능합니다 means minimum 2 servings, and 별도 means extra/separate.'
+      }
+    },
+    {
+      id: 'menu_rest_2',
+      category: 'menu',
+      title: 'Noodle Shop Spice Level',
+      titleKo: '국수집 맵기 단계 안내',
+      context: 'Choosing a spice level at a tteokbokki / noodle shop.',
+      lines: [
+        { ko: '순한맛, 보통맛, 매운맛 중에 고르세요.', en: 'Choose among mild, medium, or spicy.', w: '순한맛=mild flavor=순한맛;보통맛=medium flavor=보통맛;매운맛=spicy flavor=매운맛;중에=among=중;고르세요=please choose=고르다' },
+        { ko: '매운 음식이 처음이면 순한맛을 추천합니다.', en: 'If spicy food is new to you, we recommend mild.', w: '매운=spicy=매워요;음식이=food=음식;처음이면=if first time=처음;순한맛을=mild flavor=순한맛;추천합니다=recommend=추천하다' }
+      ],
+      task: {
+        q: '매운 음식을 잘 못 먹는 사람은 무엇을 시키면 좋아요?',
+        en: 'What should someone who cannot eat spicy food order?',
+        choices: [
+          ['순한맛으로 주문하면 좋아요.', 'It is good to order the mild flavor.'],
+          ['가장 매운맛으로 주문하면 좋아요.', 'It is good to order the spiciest flavor.'],
+          ['소스 없이 면만 달라고 해요.', 'Ask for only noodles without any sauce.']
+        ],
+        a: 0,
+        why: '순한맛 means mild / non-spicy flavor.'
+      }
+    },
+    {
+      id: 'menu_rest_3',
+      category: 'menu',
+      title: 'Lunch Special Hours',
+      titleKo: '점심 특선 시간 안내',
+      context: 'Checking weekday lunch special rules.',
+      lines: [
+        { ko: '평일 오전 열한 시부터 오후 두 시까지 할인됩니다.', en: 'Discount applies weekdays from 11 a.m. to 2 p.m.', w: '평일=weekday=평일;오전=a.m.=오전;열한=eleven=열하나;시부터=from o\'clock=시;오후=p.m.=오후;두=two=둘;시까지=until o\'clock=시;할인됩니다=is discounted=할인되다' },
+        { ko: '주말과 공휴일은 제외됩니다.', en: 'Weekends and public holidays are excluded.', w: '주말과=weekends and=주말;공휴일은=public holidays=공휴일;제외됩니다=are excluded=제외되다' }
+      ],
+      task: {
+        q: '언제 점심 특선 할인을 받을 수 있어요?',
+        en: 'When can you receive the lunch special discount?',
+        choices: [
+          ['월요일 낮 열두 시 반에 받을 수 있어요.', 'You can receive it on Monday at 12:30 p.m.'],
+          ['토요일 낮 열두 시 반에 받을 수 있어요.', 'You can receive it on Saturday at 12:30 p.m.'],
+          ['수요일 저녁 일곱 시에 받을 수 있어요.', 'You can receive it on Wednesday at 7:00 p.m.']
+        ],
+        a: 0,
+        why: '평일 (weekdays) 11:00-14:00 applies; weekends (토요일) and evenings are excluded.'
+      }
+    },
+
+    // 3 Subway / Street Signs
+    {
+      id: 'sign_subway_1',
+      category: 'sign',
+      title: 'Subway Transfer Sign',
+      titleKo: '지하철 환승 안내판',
+      context: 'Reading a transfer sign inside a Seoul Metro station.',
+      lines: [
+        { ko: '이호선으로 갈아타실 분은 왼쪽 계단으로 내려가세요.', en: 'Those transferring to Line 2, please go down the left stairs.', w: '이호선으로=to Line 2=호선;갈아타실=to transfer=갈아타다;분은=person=분;왼쪽=left=왼쪽;계단으로=by stairs=계단;내려가세요=please go down=내려가다' },
+        { ko: '출구는 앞쪽 에스컬레이터를 이용하세요.', en: 'For exits, please use the escalator ahead.', w: '출구는=exit=출구;앞쪽=front=앞쪽;에스컬레이터를=escalator=에스컬레이터;이용하세요=please use=이용하다' }
+      ],
+      task: {
+        q: '이호선으로 갈아타려면 어디로 가야 해요?',
+        en: 'Where should you go to transfer to Line 2?',
+        choices: [
+          ['왼쪽 계단으로 내려가야 해요.', 'You should go down the left stairs.'],
+          ['앞쪽 에스컬레이터로 올라가야 해요.', 'You should go up the front escalator.'],
+          ['오른쪽 개찰구 밖으로 나가야 해요.', 'You should go out the right ticket gate.']
+        ],
+        a: 0,
+        why: '갈아타다 means "to transfer", and the sign points to 왼쪽 계단 (left stairs).'
+      }
+    },
+    {
+      id: 'sign_subway_2',
+      category: 'sign',
+      title: 'Priority Seating Notice',
+      titleKo: '지하철 교통약자석 안내',
+      context: 'Reading the priority seat sign on a subway car.',
+      lines: [
+        { ko: '이 자리는 노약자와 임산부를 위한 자리입니다.', en: 'This seat is for the elderly, disabled, and pregnant women.', w: '이=this=이;자리는=seat=자리;노약자와=elderly and=노약자;임산부를=pregnant women=임산부;위한=for=위하다;자리입니다=is seat=자리' },
+        { ko: '필요한 분께 자리를 양보해 주세요.', en: 'Please yield the seat to those in need.', w: '필요한=in need=필요하다;분께=to person=분;자리를=seat=자리;양보해=yield=양보하다;주세요=please=주세요' }
+      ],
+      task: {
+        q: '이 안내판의 뜻으로 알맞은 것은 무엇이에요?',
+        en: 'What is the meaning of this sign?',
+        choices: [
+          ['도움이 필요한 분을 위해 비워 두거나 양보해요.', 'Keep it open or yield it for people who need it.'],
+          ['짐을 올려놓기 위해 만든 자리예요.', 'It is a seat made for putting luggage on.'],
+          ['요금을 더 내야 앉을 수 있는 자리예요.', 'It is a seat where you must pay extra to sit.']
+        ],
+        a: 0,
+        why: '양보하다 means to yield/give up a seat politely.'
+      }
+    },
+    {
+      id: 'sign_street_3',
+      category: 'sign',
+      title: 'Museum Entry Sign',
+      titleKo: '박물관 입장 안내 표지판',
+      context: 'Reading rules at a Korean museum entrance.',
+      lines: [
+        { ko: '전시실 안에서는 음식물 반입이 금지됩니다.', en: 'Bringing food and drinks inside the exhibition hall is prohibited.', w: '전시실=exhibition hall=전시실;안에서는=inside=안;음식물=food items=음식물;반입이=bringing in=반입;금지됩니다=is prohibited=금지되다' },
+        { ko: '플래시 없이 사진 촬영은 가능합니다.', en: 'Photography without flash is permitted.', w: '플래시=flash=플래시;없이=without=없다;사진=photo=사진;촬영은=filming, taking=촬영;가능합니다=is possible=가능하다' }
+      ],
+      task: {
+        q: '전시실 안에서 할 수 있는 행동은 무엇이에요?',
+        en: 'Which action is allowed inside the exhibition hall?',
+        choices: [
+          ['플래시를 끄고 조용히 사진을 찍어요.', 'Turn off the flash and quietly take photos.'],
+          ['커피와 빵을 들고 구경해요.', 'Walk around holding coffee and bread.'],
+          ['밝은 플래시를 켜고 사진을 찍어요.', 'Turn on a bright flash and take photos.']
+        ],
+        a: 0,
+        why: '플래시 없이 (without flash) photography is allowed, while food is prohibited.'
+      }
+    },
+
+    // 3 KakaoTalk-style Chat Messages
+    {
+      id: 'chat_kakao_1',
+      category: 'chat',
+      title: 'Friend Chat: Running Late',
+      titleKo: '메신저 대화: 약속 시간 변경',
+      context: 'Your friend Mina texts you on a messaging app before meeting at Hongdae.',
+      lines: [
+        { ko: '미안해! 버스가 막혀서 십 분쯤 늦을 것 같아.', en: 'Sorry! The bus is stuck in traffic, so I think I will be about 10 minutes late.', w: '미안해=sorry=미안해요;버스가=bus=버스;막혀서=because jammed=막히다;십=ten=십;분쯤=about minutes=분;늦을=late=늦다;것=thing=것;같아=seems=같다' },
+        { ko: '먼저 서점 구경하고 있을래?', en: 'Do you want to browse the bookstore first?', w: '먼저=first=먼저;서점=bookstore=서점;구경하고=browse=구경하다;있을래=want to be=있어요' }
+      ],
+      task: {
+        q: '미나에게 어떻게 답장하는 게 가장 자연스러워요?',
+        en: 'Which reply to Mina is most natural?',
+        choices: [
+          ['괜찮아! 천천히 와, 난 서점에 있을게.', 'It is okay! Come calmly, I will be at the bookstore.'],
+          ['그럼 난 지금 바로 집으로 돌아갈게.', 'Then I will go straight back home right now.'],
+          ['어제 서점에 이미 다녀왔어야 했어.', 'You should have already gone to the bookstore yesterday.']
+        ],
+        a: 0,
+        why: 'Polite-casual reassurance ("It is okay, take your time, I will wait at the bookstore") fits.'
+      }
+    },
+    {
+      id: 'chat_kakao_2',
+      category: 'chat',
+      title: 'Cafe Owner Chat: Lost Scarf',
+      titleKo: '메신저 대화: 분실물 찾기',
+      context: 'Messaging a cafe after leaving your scarf behind.',
+      lines: [
+        { ko: '안녕하세요! 어제 오후에 창가 자리에 파란 목도리를 두고 갔어요.', en: 'Hello! Yesterday afternoon I left a blue scarf at the window seat.', w: '안녕하세요=hello=안녕하세요;어제=yesterday=어제;오후에=in afternoon=오후;창가=window side=창가;자리에=at seat=자리;파란=blue=파랗다;목도리를=scarf=목도리;두고=left=두다;갔어요=went=가요' },
+        { ko: '네, 카운터에서 잘 보관하고 있어요. 편하실 때 찾으러 오세요.', en: 'Yes, we are keeping it safely at the counter. Come pick it up when convenient.', w: '네=yes=네;카운터에서=at counter=카운터;잘=well=잘;보관하고=keeping=보관하다;있어요=are=있어요;편하실=convenient=편하다;때=when=때;찾으러=to pick up=찾다;오세요=please come=와요' }
+      ],
+      task: {
+        q: '카페 사장님의 답장으로 알 수 있는 사실은 무엇이에요?',
+        en: 'What do you learn from the cafe owner\'s reply?',
+        choices: [
+          ['파란 목도리를 카운터에 보관하고 있어요.', 'They are keeping the blue scarf at the counter.'],
+          ['목도리를 찾지 못해서 경찰서에 갔어요.', 'They could not find the scarf so they went to the police.'],
+          ['오늘은 카페 문을 닫아서 못 가요.', 'The cafe is closed today so you cannot go.']
+        ],
+        a: 0,
+        why: '카운터에서 잘 보관하고 있어요 means it is safely kept at the counter.'
+      }
+    },
+    {
+      id: 'chat_kakao_3',
+      category: 'chat',
+      title: 'Group Chat: Weekend Hiking',
+      titleKo: '메신저 대화: 주말 등산 약속',
+      context: 'Checking the meeting spot and supplies in a group chat.',
+      lines: [
+        { ko: '토요일 아침 아홉 시에 이 번 출구 앞에서 만나요.', en: 'Let us meet in front of Exit 2 at 9 a.m. on Saturday.', w: '토요일=Saturday=토요일;아침=morning=아침;아홉=nine=아홉;시에=at o\'clock=시;이=two=이;번=number=번;출구=exit=출구;앞에서=in front=앞;만나요=meet=만나다' },
+        { ko: '물하고 편한 운동화 꼭 챙겨 오세요!', en: 'Be sure to bring water and comfortable sneakers!', w: '물하고=water and=물;편한=comfortable=편해요;운동화=sneakers=운동화;꼭=surely=꼭;챙겨=pack=챙기다;오세요=please come=와요' }
+      ],
+      task: {
+        q: '이 단톡방 메시지에서 준비해야 할 것은 무엇이에요?',
+        en: 'What do you need to prepare according to this group chat?',
+        choices: [
+          ['마실 물과 편한 운동화를 챙겨 가야 해요.', 'You should pack drinking water and comfortable sneakers.'],
+          ['두꺼운 정장과 구두를 신고 가야 해요.', 'You should wear a formal suit and dress shoes.'],
+          ['일요일 저녁 아홉 시에 출구로 가야 해요.', 'You should go to the exit at 9 p.m. on Sunday.']
+        ],
+        a: 0,
+        why: '물하고 편한 운동화 꼭 챙겨 오세요 means bring water and comfortable sneakers.'
+      }
+    }
+  ];
+
+  root.PATTERNS_A2B1 = PATTERNS_A2B1;
+  root.REALWORLD_SIM_DATA = REALWORLD_SIM_DATA;
+})(typeof window !== 'undefined' ? window : globalThis);
+/* end of src/js/patterns-a2b1-data.js */
+/* from src/js/patterns-and-atlas.js */
+/* ============================================================================
+   patterns-and-atlas.js — M13 Pattern Pier 2.0 (40 A2-B1 Patterns + 12 Real-World
+   Korean Simulations) & M14 Reef Mastery Atlas + Safe JSON Backup/Restore.
+   Exposes window.PatternStudio and window.ReefAtlas.
+   ============================================================================ */
+(function(){
+  'use strict';
+
+  var root = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this);
+  var activeModal = null;
+  var MAX_BACKUP_BYTES = 512 * 1024;
+  var FORBIDDEN_KEYS = ['cc-gate-lock', 'pin', 'password'];
+
+  function escHtml(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function renderKo(ko, gloss){
+    if(root.WorldWords && typeof root.WorldWords.render === 'function'){
+      return root.WorldWords.render(ko, gloss || '');
+    }
+    return '<span>' + escHtml(ko) + '</span>';
+  }
+
+  function speakKo(ko){
+    if(!ko) return;
+    if(typeof S !== 'undefined' && S && S.muted) return;
+    if(typeof reefSoundOn === 'function' && !reefSoundOn()) return;
+    if(typeof Speech !== 'undefined' && Speech && typeof Speech.speak === 'function'){
+      try { Speech.speak(ko); } catch(e){}
+    }
+  }
+
+  function recordFsrs(ko, ok, mode){
+    if(!ko || !/[가-힣]/.test(ko)) return;
+    if(typeof Learner !== 'undefined' && Learner && typeof Learner.record === 'function'){
+      try { Learner.record(ko, 'use', ok ? 'good' : 'again', { mode: mode || 'pattern-studio' }); } catch(e){}
+    }
+  }
+
+  function closeModal(){
+    if(activeModal && activeModal.parentNode){
+      activeModal.parentNode.removeChild(activeModal);
+    }
+    activeModal = null;
+  }
+
+  function createModal(label){
+    if(typeof document === 'undefined' || !document.body) return null;
+    closeModal();
+    var el = document.createElement('div');
+    el.className = 'pa-modal';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', label || 'Studio');
+    el.innerHTML = '<div class="pa-card"></div>';
+    el.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+    el.addEventListener('click', function(e){
+      e.stopPropagation();
+      if(e.target === el) closeModal();
+    });
+    el.addEventListener('keydown', function(e){
+      if(e.key === 'Escape'){ e.preventDefault(); closeModal(); }
+    });
+    document.body.appendChild(el);
+    activeModal = el;
+    return el;
+  }
+
+  function isCompact(){
+    return typeof innerWidth === 'number' && innerWidth < 640;
+  }
+
+  /* ---- 1. M13 Pattern Pier 2.0 (40 A2-B1 Patterns) ---- */
+  function openA2B1(){
+    var modal = createModal('40 A2-B1 Grammar Patterns');
+    if(!modal) return null;
+    var all = Array.isArray(root.PATTERNS_A2B1) ? root.PATTERNS_A2B1 : [];
+    var filter = 'All';
+    var page = 0;
+    var activePat = null;
+    var fb = '';
+
+    function render(){
+      var card = modal.querySelector('.pa-card');
+      if(!card) return;
+      var head = '<div class="rf-head">' +
+        '<div><h3>📘 A2–B1 Pattern Pier (' + all.length + ')</h3><small class="rf-sub">Tap Korean words to save · Zero-scroll pages</small></div>' +
+        '<button type="button" class="rf-close" data-pa-close aria-label="Close">✕</button>' +
+      '</div>';
+
+      var body = '';
+      if(activePat){
+        var p = activePat;
+        var ex = (p.examples && p.examples[0]) || null;
+        var q = p.quiz;
+        body = '<div class="rf-quiz">' +
+          '<div class="rf-quiz-head"><span><b lang="ko">' + escHtml(p.ko) + '</b> · ' + escHtml(p.en) + '</span><span class="rf-pill">' + escHtml(p.level) + '</span></div>' +
+          '<p style="margin:0;font-size:.80rem;color:#4f3c26">' + escHtml(p.explain) + '</p>' +
+          (ex ? '<div class="rf-ko-box"><div class="rf-choice-ko">' + renderKo(ex.ko, ex.w) + '<small style="display:block;width:100%;color:#6b5539;font-size:.72rem">' + escHtml(ex.en) + '</small></div>' +
+            '<button type="button" class="rf-say" data-pa-say="' + escHtml(ex.ko) + '" aria-label="Listen">🔊</button></div>' : '') +
+          (q ? '<div style="font-size:.80rem;font-weight:800;color:#135d63">' + escHtml(q.prompt) + '</div>' : '') +
+          (fb ? '<div class="rf-fb">' + escHtml(fb) + '</div>' : '') +
+          (q ? '<div class="rf-choices">' + q.choices.map(function(ch, ci){
+            return '<div class="rf-choice"><div class="rf-choice-ko"><span lang="ko">' + escHtml(ch) + '</span></div>' +
+              '<button type="button" class="rf-btn main rf-choice-pick" data-pa-qpick="' + ci + '">Choose</button></div>';
+          }).join('') + '</div>' : '') +
+          '<div class="rf-foot"><button type="button" class="rf-btn" data-pa-back>‹ All Patterns</button></div>' +
+        '</div>';
+      } else {
+        var list = filter === 'All' ? all : all.filter(function(x){ return x.level === filter; });
+        var per = isCompact() ? 4 : 6;
+        var pages = Math.max(1, Math.ceil(list.length / per));
+        if(page >= pages) page = 0;
+        var slice = list.slice(page * per, (page + 1) * per);
+
+        body = '<div class="rf-tabs">' + ['All', 'A2', 'B1'].map(function(lv){
+          return '<button type="button" class="rf-tab' + (filter === lv ? ' on' : '') + '" data-pa-lv="' + lv + '">' + lv + '</button>';
+        }).join('') + '</div>' +
+        '<div class="pa-grid">' + slice.map(function(x){
+          return '<div class="rf-item">' +
+            '<div class="rf-item-top"><b lang="ko">' + escHtml(x.ko) + '</b><span class="rf-badge">' + escHtml(x.level) + '</span></div>' +
+            '<div class="rf-item-sub">' + escHtml(x.en) + '</div>' +
+            '<button type="button" class="rf-btn main" data-pa-open="' + escHtml(x.id) + '">Practice</button>' +
+          '</div>';
+        }).join('') + '</div>' +
+        '<div class="rf-pager">' +
+          '<button type="button" class="rf-btn" data-pa-pg="-1"' + (page <= 0 ? ' disabled' : '') + '>‹ Prev</button>' +
+          '<span>Page ' + (page + 1) + ' / ' + pages + '</span>' +
+          '<button type="button" class="rf-btn" data-pa-pg="1"' + (page >= pages - 1 ? ' disabled' : '') + '>Next ›</button>' +
+        '</div>';
+      }
+      card.innerHTML = head + body;
+    }
+
+    modal.addEventListener('click', function(e){
+      if(e.target.closest('[data-pa-close]')){ closeModal(); return; }
+      var lv = e.target.closest('[data-pa-lv]');
+      if(lv){ filter = lv.dataset.paLv; page = 0; render(); return; }
+      var pg = e.target.closest('[data-pa-pg]');
+      if(pg){ page += parseInt(pg.dataset.paPg, 10); render(); return; }
+      var op = e.target.closest('[data-pa-open]');
+      if(op){
+        activePat = all.find(function(x){ return x.id === op.dataset.paOpen; }) || null;
+        fb = ''; render(); return;
+      }
+      if(e.target.closest('[data-pa-back]')){ activePat = null; fb = ''; render(); return; }
+      var say = e.target.closest('[data-pa-say]');
+      if(say){ speakKo(say.dataset.paSay); return; }
+      var qpick = e.target.closest('[data-pa-qpick]');
+      if(qpick && activePat && activePat.quiz){
+        var idx = parseInt(qpick.dataset.paQpick, 10);
+        var ok = idx === activePat.quiz.answer;
+        recordFsrs(activePat.quiz.choices[activePat.quiz.answer], ok, 'a2b1-pattern');
+        fb = (ok ? '✓ Correct! ' : '✗ Try again: ') + (activePat.quiz.why || '');
+        render();
+      }
+    });
+
+    render();
+    return modal;
+  }
+
+  /* ---- 2. M13 Real-World Korean Simulator (12 Kiosks, Menus, Signs & Chats) ---- */
+  function openRealWorldSim(){
+    var modal = createModal('Real-World Korean Simulator');
+    if(!modal) return null;
+    var all = Array.isArray(root.REALWORLD_SIM_DATA) ? root.REALWORLD_SIM_DATA : [];
+    var cat = 'all';
+    var idx = 0;
+    var fb = '';
+
+    function filtered(){
+      return cat === 'all' ? all : all.filter(function(s){ return s.category === cat; });
+    }
+
+    function render(){
+      var card = modal.querySelector('.pa-card');
+      if(!card) return;
+      var list = filtered();
+      if(idx >= list.length) idx = 0;
+      var sim = list[idx] || all[0];
+
+      var head = '<div class="rf-head">' +
+        '<div><h3>📱 Real-World Korean Sim</h3><small class="rf-sub">Kiosks, menus, signs &amp; KakaoTalk</small></div>' +
+        '<button type="button" class="rf-close" data-pa-close aria-label="Close">✕</button>' +
+      '</div>';
+
+      var tabs = '<div class="pa-tabs4">' +
+        [['all', 'All'], ['kiosk', 'Kiosk'], ['menu', 'Menu'], ['sign', 'Signs'], ['chat', 'Chat']].map(function(t){
+          return '<button type="button" class="rf-tab' + (cat === t[0] ? ' on' : '') + '" data-sim-cat="' + t[0] + '">' + t[1] + '</button>';
+        }).join('') +
+      '</div>';
+
+      var body = '';
+      if(sim){
+        var linesHtml = (sim.lines || []).slice(0, 2).map(function(l){
+          return '<div class="rf-ko-box"><div class="rf-choice-ko">' + renderKo(l.ko, l.w) +
+            '<small style="display:block;width:100%;color:#6b5539;font-size:.71rem">' + escHtml(l.en) + '</small></div>' +
+            '<button type="button" class="rf-say" data-pa-say="' + escHtml(l.ko) + '" aria-label="Listen">🔊</button></div>';
+        }).join('');
+
+        var task = sim.task;
+        var choicesHtml = task ? '<div class="rf-choices">' + task.choices.map(function(ch, ci){
+          return '<div class="rf-choice"><div class="rf-choice-ko"><span lang="ko">' + escHtml(ch[0]) + '</span></div>' +
+            '<button type="button" class="rf-btn main rf-choice-pick" data-sim-pick="' + ci + '">Pick</button></div>';
+        }).join('') + '</div>' : '';
+
+        body = '<div class="rf-quiz-head"><span>' + escHtml(sim.title) + '</span><span class="rf-pill">' + (idx + 1) + '/' + list.length + '</span></div>' +
+          linesHtml +
+          (task ? '<div style="font-size:.80rem;font-weight:800;color:#135d63">' + escHtml(task.en) + '</div>' : '') +
+          (fb ? '<div class="rf-fb">' + escHtml(fb) + '</div>' : '') +
+          choicesHtml +
+          '<div class="rf-pager">' +
+            '<button type="button" class="rf-btn" data-sim-pg="-1"' + (idx <= 0 ? ' disabled' : '') + '>‹ Prev</button>' +
+            '<span>' + escHtml(sim.titleKo || sim.category) + '</span>' +
+            '<button type="button" class="rf-btn" data-sim-pg="1"' + (idx >= list.length - 1 ? ' disabled' : '') + '>Next ›</button>' +
+          '</div>';
+      }
+      card.innerHTML = head + tabs + body;
+    }
+
+    modal.addEventListener('click', function(e){
+      if(e.target.closest('[data-pa-close]')){ closeModal(); return; }
+      var cBtn = e.target.closest('[data-sim-cat]');
+      if(cBtn){ cat = cBtn.dataset.simCat; idx = 0; fb = ''; render(); return; }
+      var pg = e.target.closest('[data-sim-pg]');
+      if(pg){ idx = Math.max(0, idx + parseInt(pg.dataset.simPg, 10)); fb = ''; render(); return; }
+      var say = e.target.closest('[data-pa-say]');
+      if(say){ speakKo(say.dataset.paSay); return; }
+      var pk = e.target.closest('[data-sim-pick]');
+      if(pk){
+        var list = filtered();
+        var sim = list[idx] || all[0];
+        if(sim && sim.task){
+          var ci = parseInt(pk.dataset.simPick, 10);
+          var ok = ci === sim.task.a;
+          recordFsrs(sim.task.choices[sim.task.a][0], ok, 'realworld-sim');
+          fb = (ok ? '✓ Correct! ' : '✗ Not quite: ') + (sim.task.why || '');
+          render();
+        }
+      }
+    });
+
+    render();
+    return modal;
+  }
+
+  /* ---- 3. M14 Reef Mastery Atlas & Safe JSON Backup/Restore ---- */
+  function safeParseNoProto(rawStr){
+    if(typeof rawStr !== 'string' || !rawStr || rawStr.length > MAX_BACKUP_BYTES) return null;
+    try {
+      return JSON.parse(rawStr, function(k, v){
+        if(k === '__proto__' || k === 'constructor' || k === 'prototype') return undefined;
+        return v;
+      });
+    } catch(e){
+      return null;
+    }
+  }
+
+  function hasForbiddenKey(obj, depth){
+    if(!obj || typeof obj !== 'object' || (depth || 0) > 6) return false;
+    var keys = Object.keys(obj);
+    for(var i = 0; i < keys.length; i++){
+      var k = keys[i];
+      if(FORBIDDEN_KEYS.indexOf(k) >= 0) return true;
+      if(typeof obj[k] === 'object' && obj[k] !== null && hasForbiddenKey(obj[k], (depth || 0) + 1)) return true;
+    }
+    return false;
+  }
+
+  function exportBackupJSON(){
+    var ws = root.WorldState && typeof root.WorldState.get === 'function' ? root.WorldState.get() : null;
+    var myWords = (typeof S !== 'undefined' && S && Array.isArray(S.myWords)) ? S.myWords.slice(0, 500) : [];
+    var fest = (root.LanternFestival && typeof root.LanternFestival.getProgress === 'function') ? root.LanternFestival.getProgress() : {};
+    var custom = (root.ContentImporter && typeof root.ContentImporter.listCustomStories === 'function') ? root.ContentImporter.listCustomStories() : [];
+    var payload = {
+      v: 2,
+      exportedAt: new Date().toISOString(),
+      worldState: ws,
+      myWords: myWords,
+      festivalChapters: fest,
+      customStories: custom
+    };
+    return JSON.stringify(payload, null, 2);
+  }
+
+  function importBackupJSON(rawStr){
+    if(typeof rawStr !== 'string' || !rawStr.trim()) return { ok: false, error: 'Empty backup payload.' };
+    if(rawStr.length > MAX_BACKUP_BYTES) return { ok: false, error: 'Backup exceeds 512 KB safety limit.' };
+    if(/"__proto__"\s*:|"constructor"\s*:|"prototype"\s*:/.test(rawStr)){
+      return { ok: false, error: 'Rejected unsafe prototype key in backup.' };
+    }
+    var data = safeParseNoProto(rawStr);
+    if(!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'Invalid backup JSON.' };
+    if(data.v !== 1 && data.v !== 2) return { ok: false, error: 'Unsupported backup version.' };
+    if(hasForbiddenKey(data, 0)) return { ok: false, error: 'Rejected forbidden lock/auth key in backup.' };
+
+    var restored = [];
+    if(data.worldState && typeof data.worldState === 'object' && root.WorldState){
+      try {
+        var pid = (typeof S !== 'undefined' && S && S.activeProfileId) ? String(S.activeProfileId) : 'default';
+        if(typeof localStorage !== 'undefined' && localStorage){
+          localStorage.setItem('cc-world-state:' + pid, JSON.stringify(data.worldState));
+        }
+        root.WorldState.resetForProfile(pid);
+        restored.push('worldState');
+      } catch(e){}
+    }
+    if(Array.isArray(data.myWords) && typeof S !== 'undefined' && S){
+      S.myWords = data.myWords.filter(function(w){ return w && typeof w.ko === 'string'; }).slice(0, 500);
+      restored.push('myWords');
+    }
+    if(data.festivalChapters && typeof data.festivalChapters === 'object' && !Array.isArray(data.festivalChapters)){
+      try {
+        var fpid = (typeof S !== 'undefined' && S && S.profile && S.profile.id) ? S.profile.id : 'guest';
+        if(typeof localStorage !== 'undefined' && localStorage){
+          localStorage.setItem('cc-festival-ch-' + fpid, JSON.stringify(data.festivalChapters));
+        }
+        restored.push('festivalChapters');
+      } catch(e){}
+    }
+    return { ok: true, restored: restored };
+  }
+
+  function openAtlas(){
+    var modal = createModal('Reef Mastery Atlas and Save Backup');
+    if(!modal) return null;
+    var statusMsg = '';
+
+    var ISLANDS = [
+      { id: 'cove', name: 'Coral Cove', ko: '산호 마을', icon: '🏝️' },
+      { id: 'town', name: 'Harbor Town', ko: '항구 마을', icon: '🏪' },
+      { id: 'lagoon', name: 'Story Lagoon', ko: '이야기 석호', icon: '📖' },
+      { id: 'caves', name: 'Echo Caves', ko: '메아리 동굴', icon: '🎶' },
+      { id: 'patterns', name: 'Pattern Pier', ko: '문법 부두', icon: '🧩' },
+      { id: 'beach', name: 'Bottle Beach', ko: '유리병 해변', icon: '🍾' },
+      { id: 'light', name: 'Lighthouse', ko: '등대', icon: '🏮' },
+      { id: 'captain', name: 'Captain\'s Deck', ko: '선장 갑판', icon: '🧭' }
+    ];
+
+    function render(){
+      var card = modal.querySelector('.pa-card');
+      if(!card) return;
+      var sum = (typeof Learner !== 'undefined' && Learner && typeof Learner.summary === 'function')
+        ? Learner.summary()
+        : { total: 0, mastered: 0, due: 0 };
+      var ws = root.WorldState && typeof root.WorldState.get === 'function' ? root.WorldState.get() : null;
+      var heartsTotal = 0;
+      if(ws && ws.friendships){
+        Object.keys(ws.friendships).forEach(function(k){ heartsTotal += (ws.friendships[k] && ws.friendships[k].hearts) || 0; });
+      }
+      var errandsDone = (ws && ws.errands && Array.isArray(ws.errands.completed)) ? ws.errands.completed.length : 0;
+      var festProg = (root.LanternFestival && typeof root.LanternFestival.getProgress === 'function') ? root.LanternFestival.getProgress() : {};
+      var festDone = Object.keys(festProg).filter(function(k){ return !!festProg[k]; }).length;
+
+      card.innerHTML =
+        '<div class="rf-head">' +
+          '<div><h3>🗺️ Reef Mastery Atlas</h3><small class="rf-sub">FSRS-6 · Hearts · Safe JSON Backup</small></div>' +
+          '<button type="button" class="rf-close" data-pa-close aria-label="Close">✕</button>' +
+        '</div>' +
+        '<div class="pa-stats">' +
+          '<div class="pa-stat"><b>' + (sum.mastered || 0) + '</b><small>Mastered</small></div>' +
+          '<div class="pa-stat"><b>' + (sum.due || 0) + '</b><small>Due Now</small></div>' +
+          '<div class="pa-stat"><b>' + heartsTotal + '♥</b><small>Hearts</small></div>' +
+          '<div class="pa-stat"><b>' + errandsDone + '/10</b><small>Errands</small></div>' +
+          '<div class="pa-stat"><b>' + festDone + '/5</b><small>Festival</small></div>' +
+        '</div>' +
+        '<div class="pa-atlas-grid">' + ISLANDS.map(function(isl){
+          return '<div class="pa-island">' +
+            '<span>' + isl.icon + ' <b>' + escHtml(isl.name) + '</b></span>' +
+            '<small lang="ko">' + escHtml(isl.ko) + '</small>' +
+          '</div>';
+        }).join('') + '</div>' +
+        (statusMsg ? '<div class="cc-studio-msg">' + escHtml(statusMsg) + '</div>' : '') +
+        '<div class="pa-backup-row">' +
+          '<button type="button" class="rf-btn main" data-atlas-export>⬇ Export Save JSON</button>' +
+          '<label class="rf-btn" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer">⬆ Import Save JSON<input type="file" accept="application/json,.json" data-atlas-import style="display:none"></label>' +
+          '<button type="button" class="rf-btn" data-pa-close>Close</button>' +
+        '</div>';
+    }
+
+    modal.addEventListener('click', function(e){
+      if(e.target.closest('[data-pa-close]')){ closeModal(); return; }
+      if(e.target.closest('[data-atlas-export]')){
+        var json = exportBackupJSON();
+        try {
+          var blob = new Blob([json], { type: 'application/json' });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement('a');
+          a.href = url;
+          a.download = 'coral-classroom-backup.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+        } catch(_e){}
+        statusMsg = '✓ Exported sanitized backup (' + json.length + ' bytes).';
+        render();
+      }
+    });
+
+    modal.addEventListener('change', function(e){
+      var inp = e.target.closest('[data-atlas-import]');
+      if(!inp || !inp.files || !inp.files[0]) return;
+      var f = inp.files[0];
+      if(f.size > MAX_BACKUP_BYTES){
+        statusMsg = '✗ File exceeds 512 KB limit.';
+        render(); return;
+      }
+      var reader = new FileReader();
+      reader.onload = function(){
+        var res = importBackupJSON(String(reader.result || ''));
+        statusMsg = res.ok ? ('✓ Restored: ' + res.restored.join(', ')) : ('✗ ' + res.error);
+        render();
+      };
+      reader.readAsText(f);
+    });
+
+    render();
+    return modal;
+  }
+
+  root.PatternStudio = {
+    openA2B1: openA2B1,
+    openRealWorldSim: openRealWorldSim,
+    close: closeModal
+  };
+
+  root.ReefAtlas = {
+    open: openAtlas,
+    close: closeModal,
+    exportBackupJSON: exportBackupJSON,
+    importBackupJSON: importBackupJSON
+  };
+})();
+/* end of src/js/patterns-and-atlas.js */
 /* from src/js/caves-sounds.js */
   /* ---------- ECHO CAVES: the sounds, the sound rules and the pitch measure ----------
      The data for Echo Caves (caves.js), and its one piece of signal work, kept apart from the screens so the unit
@@ -23399,7 +26482,8 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
           '<small>' + (d.r[p.id] ? Math.round(m * 100) + '% mastered' : 'Not practiced yet') + '</small></span>' +
         '<span class="lg-tag">' + (open ? ccIcon('edit') + ' Repair' : done ? ccIcon('check') + ' Mastered' : p === next ? 'Next' : '') + '</span></button></li>';
     }).join('');
-    return '<div class="lg-intro"><h2>One pattern at a time</h2><p>Twelve sentence patterns for your trip, in the order to learn them. Read how each one works, then notice it, build it, change it and fix it.</p></div>' +
+    return '<div class="lg-intro"><h2>One pattern at a time</h2><p>Twelve sentence patterns for your trip, in the order to learn them. Read how each one works, then notice it, build it, change it and fix it.</p>' +
+      (window.PatternStudio ? '<p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="lg-mini" data-pr-a2b1>📘 40 A2–B1 Patterns</button><button type="button" class="lg-mini" data-pr-sim>📱 Real-World Korean Sim</button></p>' : '') + '</div>' +
       patRepairHTML(d, fix) + '<ul class="lg-list pr-list">' + rows + '</ul>';
   }
   function patRepairHTML(d, fix){
@@ -23609,6 +26693,8 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     on('[data-act="pr-list"]', function(){ P.id = null; P.round = null; renderPatterns(); window.scrollTo(0, 0); });
     on('[data-pr-open]', function(b){ try { Speech.stop(); } catch(e){} P.id = b.dataset.prOpen; P.round = null; renderPatterns(); window.scrollTo(0, 0); });
     on('[data-pr-say]', function(b){ try { Speech.speak(b.dataset.prSay); } catch(e){} });
+    on('[data-pr-a2b1]', function(){ if(window.PatternStudio && PatternStudio.openA2B1) PatternStudio.openA2B1(); });
+    on('[data-pr-sim]', function(){ if(window.PatternStudio && PatternStudio.openRealWorldSim) PatternStudio.openRealWorldSim(); });
     if(!p) return;
     on('[data-pr-start]', function(){ patStart(p); });
     on('[data-pr-again]', function(){ patStart(p); });
@@ -68726,26 +71812,26 @@ var JamboreeVisuals = (function(){
         st.tmpColor.setHex(wt.fogCol);
         view.scene.background.lerp(st.tmpColor, lerpK);
       }
-      if(st.rays){
+      if(st.rays && st.rays.mat){
         st.tmpColor.setHex(wt.rayCol);
         st.rays.mat.color.lerp(st.tmpColor, lerpK);
         st.rays.mat.opacity += (wt.rayOp - st.rays.mat.opacity) * lerpK;
       }
-      if(st.ocean){
+      if(st.ocean && st.ocean.glintMat){
         st.tmpColor.setHex(wt.glintCol);
         st.ocean.glintMat.color.lerp(st.tmpColor, lerpK);
       }
-      if(st.skyRibbon){
+      if(st.skyRibbon && st.skyRibbon.mat){
         st.tmpColor.setHex(wt.skyGlow);
         st.skyRibbon.mat.color.lerp(st.tmpColor, lerpK);
         st.skyRibbon.mat.opacity += (wt.auroraOp - st.skyRibbon.mat.opacity) * lerpK;
-        if(!calm) st.skyRibbon.mesh.rotation.y = t * 0.03;
+        if(!calm && st.skyRibbon.mesh) st.skyRibbon.mesh.rotation.y = t * 0.03;
       }
-      if(st.constellations){
+      if(st.constellations && st.constellations.starMat){
         var sop = wt.starOp * (calm ? 1.0 : (0.85 + 0.15 * Math.sin(t * 1.4)));
         st.constellations.starMat.opacity += (sop - st.constellations.starMat.opacity) * lerpK;
-        st.constellations.lineMat.opacity += (sop * 0.55 - st.constellations.lineMat.opacity) * lerpK;
-        for(var gi = 0; gi < st.constellations.glyphMats.length; gi++){
+        if(st.constellations.lineMat) st.constellations.lineMat.opacity += (sop * 0.55 - st.constellations.lineMat.opacity) * lerpK;
+        for(var gi = 0; gi < (st.constellations.glyphMats || []).length; gi++){
           st.constellations.glyphMats[gi].opacity += (sop * 0.85 - st.constellations.glyphMats[gi].opacity) * lerpK;
         }
       }
@@ -81542,6 +84628,29 @@ body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; t
   .r3-menu-grid{ gap:6px; }
   .r3-menu-tile{ padding:7px 4px; min-height:58px; font-size:.70rem; }
   .r3-menu-tile .r3-menu-ic svg{ width:18px; height:18px; }
+}
+
+/* ---- Checkpoint D: Pattern Studio & Reef Mastery Atlas ---- */
+.pa-modal{ position:fixed; inset:0; z-index:9440; display:flex; align-items:center; justify-content:center; padding:10px; background:rgba(8,24,42,.52); }
+.pa-card{ width:min(94vw, 600px); max-height:calc(100vh - 20px); display:flex; flex-direction:column; gap:8px; padding:12px 14px; border-radius:20px; background:#fffcf4; color:#2b1f12; border:2px solid #d9c08c; box-shadow:0 16px 40px rgba(8,24,42,.36); overflow:hidden; }
+.pa-card button, .pa-card label{ color:#2b1f12; }
+.pa-card .rf-tab.on, .pa-card .rf-btn.main, .pa-card .rf-btn.good{ color:#ffffff !important; }
+.pa-grid{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.pa-tabs4{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; }
+.pa-stats{ display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+.pa-stat{ display:flex; flex-direction:column; align-items:center; padding:6px 4px; border-radius:11px; background:#f4f9fa; border:1.5px solid #bfe3e6; }
+.pa-stat b{ font:800 1.02rem 'Baloo 2',sans-serif; color:#135d63; line-height:1.1; }
+.pa-stat small{ font-size:.66rem; font-weight:800; color:#6b5539; }
+.pa-atlas-grid{ display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+.pa-island{ display:flex; flex-direction:column; gap:2px; padding:7px 8px; border-radius:11px; background:#fff; border:1.5px solid #e6dac0; font-size:.76rem; }
+.pa-island small{ font-size:.68rem; color:#115d59; font-weight:700; }
+.pa-backup-row{ display:flex; gap:7px; flex-wrap:wrap; align-items:center; justify-content:space-between; }
+@media (max-width:640px){
+  .pa-card{ width:min(96vw, 410px); padding:10px 11px; gap:6px; }
+  .pa-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .pa-atlas-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+  .pa-stats{ grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
+  .pa-tabs4 .rf-tab{ font-size:.68rem; padding:5px 2px; }
 }
 /* end of src/css/reef-3d.css */
 /* from src/css/region-boards.css */

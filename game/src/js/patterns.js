@@ -83,7 +83,8 @@
           '<small>' + (d.r[p.id] ? Math.round(m * 100) + '% mastered' : 'Not practiced yet') + '</small></span>' +
         '<span class="lg-tag">' + (open ? ccIcon('edit') + ' Repair' : done ? ccIcon('check') + ' Mastered' : p === next ? 'Next' : '') + '</span></button></li>';
     }).join('');
-    return '<div class="lg-intro"><h2>One pattern at a time</h2><p>Twelve sentence patterns for your trip, in the order to learn them. Read how each one works, then notice it, build it, change it and fix it.</p></div>' +
+    return '<div class="lg-intro"><h2>One pattern at a time</h2><p>Twelve sentence patterns for your trip, in the order to learn them. Read how each one works, then notice it, build it, change it and fix it.</p>' +
+      (window.PatternStudio ? '<p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="lg-mini" data-pr-a2b1>📘 40 A2–B1 Patterns</button><button type="button" class="lg-mini" data-pr-sim>📱 Real-World Korean Sim</button></p>' : '') + '</div>' +
       patRepairHTML(d, fix) + '<ul class="lg-list pr-list">' + rows + '</ul>';
   }
   function patRepairHTML(d, fix){
@@ -293,6 +294,8 @@
     on('[data-act="pr-list"]', function(){ P.id = null; P.round = null; renderPatterns(); window.scrollTo(0, 0); });
     on('[data-pr-open]', function(b){ try { Speech.stop(); } catch(e){} P.id = b.dataset.prOpen; P.round = null; renderPatterns(); window.scrollTo(0, 0); });
     on('[data-pr-say]', function(b){ try { Speech.speak(b.dataset.prSay); } catch(e){} });
+    on('[data-pr-a2b1]', function(){ if(window.PatternStudio && PatternStudio.openA2B1) PatternStudio.openA2B1(); });
+    on('[data-pr-sim]', function(){ if(window.PatternStudio && PatternStudio.openRealWorldSim) PatternStudio.openRealWorldSim(); });
     if(!p) return;
     on('[data-pr-start]', function(){ patStart(p); });
     on('[data-pr-again]', function(){ patStart(p); });

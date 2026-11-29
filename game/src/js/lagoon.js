@@ -36,7 +36,10 @@
     });
     return out;
   }
-  function lagoonStory(id){ return LAGOON_STORIES.find(function(s){ return s.id === id; }) || null; }
+  function lagoonAllStories(){
+    return LAGOON_STORIES.concat(Array.isArray(window.GRADED_READERS) ? window.GRADED_READERS : []);
+  }
+  function lagoonStory(id){ return lagoonAllStories().find(function(s){ return s.id === id; }) || null; }
   function lagoonDoneKey(){ return 'cc-lagoon-done-' + (S.profile && S.profile.id || 'guest'); }
   function lagoonDone(){ try { var d = safeJsonParse(localStorage.getItem(lagoonDoneKey()), null); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; } catch(e){ return {}; } }
   function lagoonMarkDone(id, right){
@@ -83,7 +86,7 @@
   function lagoonMiss(share){ return share < LAGOON_AIM[0] ? (LAGOON_AIM[0] - share) * 2 : share > LAGOON_AIM[1] ? share - LAGOON_AIM[1] : 0; }
   function lagoonRanked(deck){
     var done = lagoonDone();
-    return LAGOON_STORIES.map(function(s, i){
+    return lagoonAllStories().map(function(s, i){
       var c = lagoonCoverage(s, deck);
       return { s: s, i: i, c: c, done: !!done[s.id], miss: lagoonMiss(c.share) };
     }).sort(function(a, b){ return (a.done - b.done) || (a.miss - b.miss) || (a.i - b.i); });   // stories already read go last
@@ -105,27 +108,39 @@
   }
   function renderLagoon(){
     if((true) && regionBoardRender('lagoon')) return;
-    var L = S.lagoon || (S.lagoon = {}), list = lagoonRanked(L.deck);
+    var L = S.lagoon || (S.lagoon = {}), lf = L.levelFilter || 'all';
+    var list = lagoonRanked(L.deck).filter(function(x){
+      if(lf === 'all') return true;
+      if(lf === 'trip') return !x.s.level;
+      return x.s.level === lf;
+    });
     var best = list.find(function(x){ return !x.done; });
     var rows = list.map(function(x){
       var pct = Math.round(x.c.share * 100), fit = !x.miss && !x.done;
+      var lvBadge = x.s.level ? (' [' + esc(x.s.level) + ']') : '';
       return '<li><button type="button" class="lg-story' + (x.done ? ' done' : '') + (x === best ? ' best' : '') + '" data-lg-open="' + x.s.id + '">' +
         '<span class="lg-ic" aria-hidden="true">' + ccIcon(LAGOON_ICON[x.s.id] || 'story') + '</span>' +
-        '<span class="lg-st"><b>' + esc(x.s.en) + '</b><span lang="ko">' + esc(x.s.ko) + '</span>' +
+        '<span class="lg-st"><b>' + esc(x.s.en) + lvBadge + '</b><span lang="ko">' + esc(x.s.ko) + '</span>' +
           '<span class="lg-meter" role="img" aria-label="You know ' + x.c.known + ' of its ' + x.c.total + ' words"><i style="width:' + pct + '%"></i></span>' +
           '<small>' + (L.deck ? 'Words you know: ' + pct + '%' : 'Counting your words…') + '</small></span>' +
         '<span class="lg-tag">' + (x.done ? ccIcon('check') + ' Read' : x === best ? 'Try this' : fit ? 'Good fit' : '') + '</span>' +
       '</button></li>';
     }).join('');
+    var lvTabs = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+      [['all', 'All'], ['trip', 'Trip'], ['A1', 'A1'], ['A1+', 'A1+'], ['A2', 'A2']].map(function(t){
+        return '<button type="button" class="lg-mini' + (lf === t[0] ? ' on' : '') + '" data-lg-lv="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') +
+      (window.ContentImporter ? '<button type="button" class="lg-mini" data-open-importer>+ Import Korean Text</button>' : '') +
+    '</div>';
     app.innerHTML = '<div class="nav-row"><button class="back-btn" data-act="lg-home">⟵ Reef</button><span class="nav-title">' + ccIcon('story') + ' Story Lagoon</span></div>' +
       '<div class="lg-page">' +
-        '<div class="lg-intro"><h2>Listen first, then read</h2><p>Short conversations for your trip. The best fit for you is at the top: most of its words you know already, and a few are new.</p>' +
-        (window.ContentImporter ? '<p style="margin-top:8px"><button type="button" class="lg-mini" data-open-importer>+ Import Korean Text</button></p>' : '') + '</div>' +
+        '<div class="lg-intro"><h2>Listen first, then read</h2><p>Short conversations and tiered graded readers. The best fit for you is at the top.</p>' + lvTabs + '</div>' +
         '<ul class="lg-list">' + rows + '</ul>' +
       '</div>';
     app.querySelector('[data-act="lg-home"]').addEventListener('click', function(){ goHome(); });
     var impBtn = app.querySelector('[data-open-importer]');
     if(impBtn) impBtn.addEventListener('click', function(){ if(window.ContentImporter && ContentImporter.open) ContentImporter.open(); });
+    app.querySelectorAll('[data-lg-lv]').forEach(function(b){ b.addEventListener('click', function(){ L.levelFilter = b.dataset.lgLv; renderLagoon(); }); });
     app.querySelectorAll('[data-lg-open]').forEach(function(b){ b.addEventListener('click', function(){ lagoonOpenStory(b.dataset.lgOpen); }); });
   }
 

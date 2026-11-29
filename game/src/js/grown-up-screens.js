@@ -228,6 +228,7 @@
       '<div class="nav-row">' +
         '<button class="back-btn" data-act="exit-stats">⟵ Reef</button>' +
         '<span class="nav-title">📊 '+(managing ? 'Progress Overview' : 'Your Progress')+'</span>' +
+        (window.ReefAtlas ? '<button type="button" class="btn btn-primary" data-open-atlas style="margin-left:auto">🗺️ Reef Mastery Atlas &amp; Backup</button>' : '') +
       '</div>' +
       '<div class="stats-page">' +
         '<div class="stats-section">'+tilesHTML+'</div>' +
@@ -240,6 +241,8 @@
       '<div class="chart-tip" id="chartTip"></div>';
 
     app.querySelector('[data-act="exit-stats"]').addEventListener('click', goHome);
+    var atlasBtn = app.querySelector('[data-open-atlas]');
+    if(atlasBtn) atlasBtn.addEventListener('click', function(){ if(window.ReefAtlas && ReefAtlas.open) ReefAtlas.open(); });
     app.querySelectorAll('.mastery-row').forEach(function(b){
       b.addEventListener('click', function(){
         S.statsDeckId = b.dataset.deck;

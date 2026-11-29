@@ -17,6 +17,7 @@
      has finished is kept per profile in localStorage (cc-town-done-<profile id>); losing it only loses the ticks. */
   function townFolk(id){ return TOWN_FOLK.find(function(f){ return f.id === id; }) || null; }
   function townActiveNodes(f, T){
+    if(T && T.tier === 3 && window.TOWN_TIER3 && f && window.TOWN_TIER3[f.id]) return window.TOWN_TIER3[f.id];
     if(T && T.tier === 2 && f && f.tier2) return f.tier2;
     return { start: f.start, nodes: f.nodes };
   }
@@ -178,7 +179,7 @@
     var lf = false; try { lf = !!safeJsonParse(localStorage.getItem('cc-listen-first'), false); } catch(e){}
     T.id = id; T.tier = tier; T.node = act.start; T.log = []; T.tried = {}; T.turns = {}; T.showEn = {}; T.word = null; T.typed = ''; T.typeMsg = '';
     T.warmup = wu; T.warmupDone = !wu.length; T.warmupChecked = {};
-    T.inputMode = tier === 2 ? 'build' : 'choices';
+    T.inputMode = tier >= 2 ? 'build' : 'choices';
     T.chunks = {}; T.pickedChunks = {};
     T.listenFirst = lf; T.revealed = {};
     T.choiceEn = false; T.phase = 'talk'; T.speaking = false; T.waiting = false; T.debrief = null; T.pat = {};
@@ -369,9 +370,11 @@
     var wsNow = window.WorldState && typeof window.WorldState.get === 'function' ? window.WorldState.get() : null;
     var banmalInfo = (window.SpeechLevels && typeof window.SpeechLevels.canUseBanmal === 'function') ? window.SpeechLevels.canUseBanmal(regMap2[f.id] || f.id, wsNow) : null;
     var banmalOk = !!(banmalInfo && banmalInfo.allowed);
+    var hasT3 = !!(window.TOWN_TIER3 && window.TOWN_TIER3[f.id]);
     var tierBar = '<div class="tw-tier-bar" role="group" aria-label="Conversation controls">' +
-      (f.tier2 ? ('<button type="button" class="lg-mini' + (T.tier !== 2 ? ' on' : '') + '" data-tw-tier="1" aria-pressed="' + (T.tier !== 2) + '">Visit 1</button>' +
-        '<button type="button" class="lg-mini' + (T.tier === 2 ? ' on' : '') + '" data-tw-tier="2" aria-pressed="' + (T.tier === 2) + '">Visit 2 · Regular</button>') : '') +
+      ((f.tier2 || hasT3) ? ('<button type="button" class="lg-mini' + (T.tier === 1 ? ' on' : '') + '" data-tw-tier="1" aria-pressed="' + (T.tier === 1) + '">Visit 1</button>' +
+        (f.tier2 ? '<button type="button" class="lg-mini' + (T.tier === 2 ? ' on' : '') + '" data-tw-tier="2" aria-pressed="' + (T.tier === 2) + '">Visit 2 · Regular</button>' : '') +
+        (hasT3 ? '<button type="button" class="lg-mini' + (T.tier === 3 ? ' on' : '') + '" data-tw-tier="3" aria-pressed="' + (T.tier === 3) + '">Visit 3 · Twist</button>' : '')) : '') +
       '<button type="button" class="lg-mini' + (T.listenFirst ? ' on' : '') + '" data-tw-listen aria-pressed="' + !!T.listenFirst + '">👂 Listen first</button>' +
       (banmalOk ? '<span class="lg-mini on" title="4+ hearts peer casual speech unlocked">말 놓을까요? (4♥)</span>' : '') +
       (T.warmup && T.warmup.length && T.warmupDone ? '<button type="button" class="lg-mini" data-tw-wu-open>✨ Warm-up</button>' : '') +
