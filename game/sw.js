@@ -1,6 +1,6 @@
 /* Coral Cove offline support: keeps a copy of the app's files so it still opens without Wi-Fi.
    Network first, so a new upload to GitHub shows up the next time the iPad is online. */
-var CACHE = 'coral-classroom-20261129-v60-fsrs-jamboree';
+var CACHE = 'coral-classroom-20261129-v61-perf60-xs';
 var FILES = [
   './', 'index.html',
   'assets/models/crafted-shelly-view.glb', 'assets/models/crafted-lumi-view.glb',
@@ -19,9 +19,9 @@ var FILES = [
   'region-captain-song.mp3', 'region-captain-night-song.mp3',
   'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'
 ];
-var DEFERRED_SONGS = /^(night|deck|game|timer|region-.*)-song\.mp3$/;
-var CORE_FILES = FILES.filter(function (f) { return !DEFERRED_SONGS.test(f); });
-var OFFLINE_PACK_FILES = FILES.filter(function (f) { return DEFERRED_SONGS.test(f); }).concat([
+var DEFERRED_FILES = /^(?:(?:night|deck|game|timer|region-.*)-song\.mp3|day-song\.mp3|lobby-song\.mp3|win\.mp3|words-data\.js|reef-models\.js|assets\/models\/crafted-(?:shelly|lumi)\.glb(?:\?.*)?|icon-512\.png)$/;
+var CORE_FILES = FILES.filter(function (f) { return !DEFERRED_FILES.test(f); });
+var OFFLINE_PACK_FILES = FILES.filter(function (f) { return DEFERRED_FILES.test(f); }).concat([
   'assets/models/bok.glb', 'assets/models/hana.glb', 'assets/models/mira.glb',
   'assets/models/echo.glb', 'assets/models/pip.glb', 'assets/models/jisu.glb',
   'assets/models/captain-bay.glb', 'assets/models/cafe-seahorse.glb',

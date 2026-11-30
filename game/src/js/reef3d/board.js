@@ -74,7 +74,7 @@
     var dpr = devicePixelRatio || 1, css = Math.max(1, innerWidth * innerHeight);
     var budget = encounter ? [1.6e6, 1.3e6, 1e6, .65e6][q] : R3Q_BUDGET[q];
     if(encounter && pressure) budget=Math.min(budget,R3Q_BUDGET[R3Q_MAX]);
-    return Math.min(dpr, encounter ? 1.75 : 1.5, Math.max(encounter ? .5 : q >= 2 ? .65 : 1, Math.sqrt(budget / css)));
+    return Math.min(dpr, encounter ? 1.75 : 1.5, Math.max(.5, Math.sqrt(budget / css)));
   }
   function reef3dQEncounter(view, active){
     view.renderer.setPixelRatio(reef3dQRatio(R3.q,active,!!(view.encounter && view.encounter.pixelPressure)));
@@ -138,8 +138,10 @@
     var sortedGaps = s.gaps.slice().sort(function(a, b){ return a - b; });
     var p95Ms = sortedGaps.length ? sortedGaps[Math.min(sortedGaps.length - 1, Math.floor(sortedGaps.length * 0.95))] : 0;
     try {
+      window.__ccBuild = '2026-11-29-perf2';
       var infoR = view.renderer && view.renderer.info ? view.renderer.info.render : null;
       window.__ccPerf = {
+        build: window.__ccBuild,
         fps: view.fps,
         avgMs: +(span / Math.max(1, s.n)).toFixed(2),
         p95Ms: +p95Ms.toFixed(2),
@@ -149,6 +151,16 @@
         q: R3.q,
         dpr: +(view.renderer ? view.renderer.getPixelRatio() : 1).toFixed(2)
       };
+      if (typeof location !== 'undefined' && /[?&]fps=1\b/.test(location.search) && typeof document !== 'undefined') {
+        var pill = document.getElementById('ccPerfPill');
+        if (!pill) {
+          pill = document.createElement('div');
+          pill.id = 'ccPerfPill';
+          pill.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:99999;background:rgba(8,20,38,.82);color:#8efdf6;font:600 11px/1.3 monospace;padding:4px 8px;border-radius:8px;pointer-events:none;border:1px solid rgba(142,253,246,.3)';
+          document.body.appendChild(pill);
+        }
+        pill.textContent = window.__ccPerf.fps + 'fps · ' + Math.round(window.__ccPerf.tris/1000) + 'k tris · ' + window.__ccPerf.calls + 'dc · dpr ' + window.__ccPerf.dpr + ' · ' + window.__ccBuild;
+      }
     } catch(e){}
     s.n = 0; s.t0 = now; s.dropped = 0; s.gaps.length = 0;
     var R = R3.qRun || (R3.qRun = { slow: 0, fast: 0 });
@@ -2093,7 +2105,8 @@
       '<button type="button" class="r3-gamesbtn" data-r3-games aria-label="Minigame corner">'+ccIcon('games')+'</button>';
     var canvas = wrap.querySelector('canvas');
     // Keep canvas MSAA enabled for smooth silhouettes across boards and encounter interiors.
-    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    var useAA = !R3Q_TOUCH && ((typeof innerWidth !== 'undefined' ? innerWidth : 1280) * (typeof innerHeight !== 'undefined' ? innerHeight : 800) * (typeof devicePixelRatio !== 'undefined' ? Math.min(devicePixelRatio, 1.5) : 1)) < 2100000;
+    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: useAA, alpha: false, powerPreference: 'high-performance' });
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; // redrawn only when things move (see reef3dFrame)
     var scene = new THREE.Scene();
     var regionGround = region && { town:'#dfc9a9', lagoon:'#1b6b64', caves:'#202446', patterns:'#407ca6', beach:'#f3dfb5', light:'#a0b2bc', captain:'#c69b76' }[region.id];
@@ -2236,8 +2249,8 @@
     var len = spaces.loop ? Math.max((!region && crafted) ? 168 : 50, bounds.maxZ - bounds.minZ + covePad) : mainN * 2.6 + 40;
     var floorWidth = spaces.loop ? Math.max((!region && crafted) ? 168 : 50, bounds.maxX - bounds.minX + covePad) : 70;
     var floorX = spaces.loop ? (bounds.minX + bounds.maxX) / 2 : 0;
-    var floorSegX = region ? 1 : Math.min(64, Math.ceil(floorWidth / 2));
-    var floorSegZ = region ? 1 : Math.min(64, Math.ceil(len / 2));
+    var floorSegX = region ? 1 : Math.min(36, Math.ceil(floorWidth / 2));
+    var floorSegZ = region ? 1 : Math.min(36, Math.ceil(len / 2));
     var floorGeo = new THREE.PlaneGeometry(floorWidth, len, floorSegX, floorSegZ);
     var pos = floorGeo.attributes.position;
     // The dunes settle down under the path and just around it, so no tile or bit of path sinks into the sand.
