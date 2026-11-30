@@ -3396,20 +3396,24 @@
     // Living animal idle animation for ALL non-GLB procedural residents too (host, Bok, and every Harbor Town resident!)
     if(!(typeof reefCalm==='function' && reefCalm())){
       var tL=now*.001;
-      var glbSet=new Set((p.residents||[]).filter(function(r){ return r && r.target && r.detailed && r.root; }).map(function(r){ return r.target.object; }));
-      var animTargets=[];
-      if(p.actor) animTargets.push({ obj:p.actor, baseY:typeof p.actorBaseY==='number'?p.actorBaseY:(p.shop.y||0), arm:p.arm });
-      if(p.marker) animTargets.push({ obj:p.marker, baseY:p.marker.userData._animBaseY!=null?p.marker.userData._animBaseY:(p.marker.userData._animBaseY=p.marker.position.y) });
-      (p.towns||[]).forEach(function(tw){ if(tw && tw.object) animTargets.push({ obj:tw.object, baseY:tw.object.userData._animBaseY!=null?tw.object.userData._animBaseY:(tw.object.userData._animBaseY=tw.object.position.y) }); });
-      animTargets.forEach(function(at, idx){
-        if(glbSet.has(at.obj) || !at.obj.visible) return;
-        var ph=idx*1.37+(at.obj.position.x*.4), bs=at.obj.userData._animBaseScale || (at.obj.userData._animBaseScale=at.obj.scale.y || 1);
+      function animProc(obj, baseY, arm, idx){
+        if(!obj || !obj.visible || (obj.userData && obj.userData.hasResidentGlb)) return;
+        var ph=idx*1.37+(obj.position.x*.4), bs=obj.userData._animBaseScale || (obj.userData._animBaseScale=obj.scale.y || 1);
         var br=Math.sin(tL*2.5+ph), sw=Math.sin(tL*1.45+ph);
-        at.obj.position.y=at.baseY+Math.max(0, Math.sin(tL*1.8+ph)*.055);
-        at.obj.rotation.z=sw*.048;
-        at.obj.scale.set(bs*(1-.024*br), bs*(1+.032*br), bs*(1-.024*br));
-        if(at.arm) at.arm.rotation.z=Math.sin(tL*2.2+ph)*.18;
-      });
+        obj.position.y=baseY+Math.max(0, Math.sin(tL*1.8+ph)*.055);
+        obj.rotation.z=sw*.048;
+        obj.scale.set(bs*(1-.024*br), bs*(1+.032*br), bs*(1-.024*br));
+        if(arm) arm.rotation.z=Math.sin(tL*2.2+ph)*.18;
+      }
+      var idxA=0;
+      if(p.actor) animProc(p.actor, typeof p.actorBaseY==='number'?p.actorBaseY:(p.shop.y||0), p.arm, idxA++);
+      if(p.marker) animProc(p.marker, p.marker.userData._animBaseY!=null?p.marker.userData._animBaseY:(p.marker.userData._animBaseY=p.marker.position.y), null, idxA++);
+      if(p.towns){
+        for(var twi=0; twi<p.towns.length; twi++){
+          var tw=p.towns[twi];
+          if(tw && tw.object) animProc(tw.object, tw.object.userData._animBaseY!=null?tw.object.userData._animBaseY:(tw.object.userData._animBaseY=tw.object.position.y), null, idxA++);
+        }
+      }
     }
   }
   function regionPeopleApproach(view,person){

@@ -1374,14 +1374,19 @@ var JamboreeRegions = (function(){
     for(var i = 0; i < items.length; i++){
       var cx = null, cz = null;
       if(Array.isArray(view.spaces) && view.spaces.length > 6){
-        // Place each night-market cart along the open promenade near mid/far loop spaces (strictly clear of pergola & obstacles!)
+        var cxLoop = 0, czLoop = 0;
+        for(var li0 = 0; li0 < view.spaces.length; li0++){ cxLoop += view.spaces[li0].x; czLoop += view.spaces[li0].z; }
+        cxLoop /= view.spaces.length; czLoop /= view.spaces.length;
+        // Place each night-market cart along the outer building promenade (strictly away from the inner harbor canal!)
         for(var ci = 4 + i * 3; ci < view.spaces.length && cx === null; ci++){
           var sA = view.spaces[ci], sB = view.spaces[(ci + 1) % view.spaces.length];
           if(!sA || !sB) continue;
           var tdx = sB.x - sA.x, tdz = sB.z - sA.z, tL = Math.hypot(tdx, tdz) || 1;
           var rnx = -tdz / tL, rnz = tdx / tL;
+          var dA = Math.hypot(sA.x - cxLoop, sA.z - czLoop);
           for(var sd = 1; sd >= -1; sd -= 2){
             var tx = sA.x + rnx * sd * 3.4, tz = sA.z + rnz * sd * 3.4;
+            if(Math.hypot(tx - cxLoop, tz - czLoop) <= dA + 1.5) continue;
             if(townSpotClear(tx, tz, 2.55, 1.35) && placedCarts.every(function(p){ return Math.hypot(p[0] - tx, p[1] - tz) >= 2.2; })){
               cx = tx; cz = tz; break;
             }

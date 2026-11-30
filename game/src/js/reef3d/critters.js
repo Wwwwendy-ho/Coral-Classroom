@@ -209,6 +209,18 @@
       g.userData.has3D = true;
       g.userData.modelRoot = clone;
       g.userData.lastAnimT = 0;
+      var rigBones = { body: null, head: null, claws: [], legs: [], antennae: [] };
+      clone.traverse(function(o){
+        var nm = o && o.name;
+        if(!nm) return;
+        if(nm === 'Body') rigBones.body = o;
+        else if(nm === 'Head') rigBones.head = o;
+        else if(/^Claw\.[LR]$/i.test(nm)) rigBones.claws.push({ bone: o, sd: /\.L$/i.test(nm) ? 1 : -1 });
+        else if(/^Leg\d+\.[LR]$/i.test(nm)) rigBones.legs.push({ bone: o, sd: /\.L$/i.test(nm) ? 1 : -1, idx: parseInt(nm.replace(/\D/g, ''), 10) || 1 });
+        else if(/^Antenna\.[LR]$/i.test(nm)) rigBones.antennae.push({ bone: o, sd: /\.L$/i.test(nm) ? 1 : -1 });
+      });
+      g.userData.rigBones = rigBones;
+      g.userData.rigSlots = {};
       if(gltf.animations && gltf.animations.length){
         var mixer = new T.AnimationMixer(clone), clips = {};
         ['Idle', 'Listen', 'React'].forEach(function(clipName){
@@ -278,7 +290,7 @@
       if(u.onDone){ var f = u.onDone; u.onDone = null; f(); }
     }
     var by = 0, bry = 0, brz = 0, up = 0, wave = .06, waveSp = 1.6, swing = .05, legSp = 2;
-    if(a.name === 'Walk'){ swing = .55; legSp = 18; by = Math.abs(Math.sin(t * 18)) * .035; brz = Math.sin(t * 9) * .06; wave = .1; waveSp = 9; }
+    if(a.name === 'Walk'){ swing = .55; legSp = 18; by = Math.abs(Math.sin(t * 16)) * .08; brz = Math.sin(t * 8) * .11; wave = .18; waveSp = 11; }
     else if(a.name === 'Dance'){ by = Math.abs(Math.sin(p * Math.PI * 4)) * .28; bry = p * Math.PI * 2; up = .9; wave = .35; waveSp = 14; swing = .4; legSp = 14; }
     else if(a.name === 'Yes'){ by = Math.sin(p * Math.PI) * .22; up = .7 * Math.sin(p * Math.PI); }
     else if(a.name === 'Happy'){ brz = Math.sin(p * Math.PI * 6) * .18 * (1 - p); up = .5 * Math.sin(p * Math.PI); wave = .25; waveSp = 14; }
@@ -291,6 +303,36 @@
         var dt = elapsed > 0 && elapsed < .25 ? Math.min(.05, elapsed) : 0;
         u.lastAnimT = nowMs;
         u.mixer.update(dt);
+        if(u.rigBones && window.THREE){
+          var T3 = window.THREE, rb = u.rigBones, slots = u.rigSlots || (u.rigSlots = {});
+          var applyCrabAdd = function(key, bone, rx, ry, rz){
+            if(!bone || !bone.quaternion) return;
+            var sl = slots[key] || (slots[key] = { baseQ: new T3.Quaternion(), lastQ: null, tmpQ: new T3.Quaternion(), tmpE: new T3.Euler(0, 0, 0, 'YXZ') });
+            if(sl.lastQ && Math.abs(bone.quaternion.dot(sl.lastQ)) > 0.999998) bone.quaternion.copy(sl.baseQ);
+            else sl.baseQ.copy(bone.quaternion);
+            if(rx || ry || rz){
+              sl.tmpE.set(rx, ry, rz, 'YXZ');
+              sl.tmpQ.setFromEuler(sl.tmpE);
+              bone.quaternion.multiply(sl.tmpQ);
+            }
+            if(!sl.lastQ) sl.lastQ = new T3.Quaternion();
+            sl.lastQ.copy(bone.quaternion);
+          };
+          var isWalk = a.name === 'Walk', isDance = a.name === 'Dance' || a.name === 'Happy' || a.name === 'Yes';
+          var legAmp = isWalk ? 0.36 : (isDance ? 0.24 : 0.04);
+          var legFreq = isWalk ? 18 : 12;
+          for(var li = 0; li < rb.legs.length; li++){
+            var lg = rb.legs[li];
+            var lph = (lg.idx * 1.4) + (lg.sd > 0 ? 0 : Math.PI);
+            applyCrabAdd('leg' + li, lg.bone, Math.sin(t * legFreq + lph) * legAmp, 0, Math.cos(t * legFreq + lph) * legAmp * 0.45);
+          }
+          var clawAmp = isWalk ? 0.20 : (isDance ? 0.42 : 0.06);
+          for(var ci = 0; ci < rb.claws.length; ci++){
+            var cl = rb.claws[ci];
+            applyCrabAdd('claw' + ci, cl.bone, Math.sin(t * (isWalk ? 11 : 10) + ci * 1.5) * clawAmp, 0, cl.sd * (up * 0.45 + Math.sin(t * 8 + ci) * clawAmp * 0.4));
+          }
+          if(rb.head) applyCrabAdd('head', rb.head, isWalk ? 0.06 * Math.sin(t * 16) : 0, Math.sin(t * 2.2) * 0.08, 0);
+        }
       }
       return;
     }

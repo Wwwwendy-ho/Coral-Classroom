@@ -63,7 +63,11 @@
      below CSS resolution on a large screen to respect their pixel budget. */
   var R3Q_KEY = 'cc-3dq4', R3Q_MAX = 3;
   var R3Q_BUDGET = [1.6e6, 1.05e6, .7e6, .45e6];
-  var R3Q_TOUCH = (navigator.maxTouchPoints || 0) > 0;
+  var R3Q_TOUCH = (navigator.maxTouchPoints || 0) > 0 && (
+    typeof window === 'undefined' || !window.matchMedia ||
+    window.matchMedia('(pointer: coarse)').matches ||
+    (typeof innerWidth === 'number' && Math.min(innerWidth, typeof innerHeight === 'number' ? innerHeight : innerWidth) <= 900)
+  );
   R3.qMin = R3Q_TOUCH ? 2 : 0;
   R3.q = (function(){ try { var n = parseInt(localStorage.getItem(R3Q_KEY), 10); return n >= 0 && n <= R3Q_MAX ? Math.max(R3.qMin, n) : R3.qMin; } catch(e){ return R3.qMin; } })();
   function reef3dQRatio(q, encounter, pressure){
@@ -75,7 +79,9 @@
   function reef3dQEncounter(view, active){
     view.renderer.setPixelRatio(reef3dQRatio(R3.q,active,!!(view.encounter && view.encounter.pixelPressure)));
     if(view.renderer && view.renderer.shadowMap){
-      var shE = !!(active && view.encounter && view.encounter.interior) || (R3.q < 2 && !!view.shadowCatcher);
+      var inInt = !!(active && view.encounter && view.encounter.interior);
+      var shE = inInt || (R3.q === 0 && !!view.shadowCatcher);
+      view.renderer.shadowMap.type = inInt ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
       if(view.renderer.shadowMap.enabled !== shE){
         view.renderer.shadowMap.enabled = shE;
         view.scene.traverse(function(o){ if(o.material) [].concat(o.material).forEach(function(m){ m.needsUpdate = true; }); });
@@ -89,17 +95,19 @@
     if(!R3.qualityProbed){
       R3.qualityProbed = true;
       var gl = r.getContext(), debug = gl.getExtension('WEBGL_debug_renderer_info');
-      if(debug && /swiftshader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))){ R3.qMin = R3.q = q = 3; }
+      if(debug && /swiftshader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))){ R3.isSoftware = true; R3.qMin = R3.q = q = 3; }
     }
     r.setPixelRatio(reef3dQRatio(q,!!view.encounter,!!(view.encounter && view.encounter.pixelPressure)));
-    var sh = !!(view.encounter && view.encounter.interior) || (q < 2 && (!!view.shadowCatcher || !view.baked));
+    var inInt = !!(view.encounter && view.encounter.interior);
+    var sh = inInt || (q === 0 && (!!view.shadowCatcher || !view.baked));
+    r.shadowMap.type = inInt ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     if(r.shadowMap.enabled !== sh){
       r.shadowMap.enabled = sh; if(sh) r.shadowMap.needsUpdate = true;
       view.scene.traverse(function(o){ if(o.material) [].concat(o.material).forEach(function(m){ m.needsUpdate = true; }); });
     }
-    if(view.shadowCatcher) view.shadowCatcher.visible = sh && !(view.encounter && view.encounter.interior);
-    (view.rayList || view.rays || []).forEach(function(rm){ rm.visible = q < 2; });
-    view.every = q >= 3 ? 2 : 1; view.w = 0; view.qs = null; view.drawNext = null;
+    if(view.shadowCatcher) view.shadowCatcher.visible = sh && !inInt;
+    (view.rayList || view.rays || []).forEach(function(rm){ rm.visible = q < 1; });
+    view.every = (q >= 3 && (R3.isSoftware || R3Q_TOUCH)) ? 2 : 1; view.w = 0; view.qs = null; view.drawNext = null;
     if(view.post) view.post.on = q < 1 && reef3dPostWanted(q);
     reef3dShellyQuality(view);
   }
@@ -2160,7 +2168,7 @@
     })();
     scene.add(new THREE.HemisphereLight(lightCfg.hTop, lightCfg.hBot, lightCfg.hInt));
     var sun = new THREE.DirectionalLight(lightCfg.sCol, lightCfg.sInt);
-    var smSz = (typeof innerWidth === 'number' && innerWidth < 768) ? 512 : 1024;
+    var smSz = 512;
     sun.castShadow = true; sun.shadow.mapSize.set(smSz, smSz);
     var sc = sun.shadow.camera, scHalf = ridFog === 'light' ? 9 : 16;
     sc.left = -scHalf; sc.right = scHalf; sc.top = scHalf; sc.bottom = -scHalf; sc.near = 2; sc.far = 52;
@@ -2188,9 +2196,9 @@
       scene.add(interiorPointLight);
     }
     var rig = reef3dRig(scene), bake = {};
-    // Enable crisp PCFSoftShadowMap for dynamic hero cast shadows (Shelly, Kiko, residents, ?-cubes) onto
+    // Enable crisp PCFShadowMap for dynamic hero cast shadows (Shelly, Kiko, residents, ?-cubes) onto
     // a lightweight tinted ShadowMaterial floor catcher (updated throttled in reef3dFrame for 60 FPS!).
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
     sun.castShadow = true;
     var shSize = spaces.lighthouse ? 9 : (region && region.id === 'lagoon' ? 14 : 34);
     var shMat = new THREE.ShadowMaterial({ color: night ? '#0a2038' : '#183a60', opacity: night ? .16 : (region && region.id === 'lagoon' ? .20 : .22), transparent: true, depthWrite: false });
@@ -2615,7 +2623,7 @@
         return c;
       })());
       var rayTex = new THREE.CanvasTexture(rayCanvas);
-      for(var ri = 0; ri < 7; ri++){
+      for(var ri = 0; ri < 4; ri++){
         var rm = new THREE.Mesh(new THREE.PlaneGeometry(2.2 + r() * 2.0, 18), new THREE.MeshBasicMaterial({ map: rayTex, color: night ? '#7fe0d6' : '#e6f9f0', transparent: true, opacity: night ? .05 : .11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
         rm.position.set((r() - .5) * 20, 6.5, -4 - r() * 14); rm.rotation.set(0, (r() - .5) * .8, .32 + (r() - .5) * .1);
         rm.userData.base = rm.material.opacity; rm.userData.ph = r() * 6; rays.add(rm); rayList.push(rm);
@@ -2635,10 +2643,10 @@
     var fishMixers = [], schools = [], schoolCols = night
       ? ['#4cf4ec', '#a282ff', '#ff78b4', '#58c4ff', '#ffd666', '#66f4b8', '#e688ff', '#54e8f8']
       : ['#ff6e42', '#ffd146', '#46c6f8', '#ff5488', '#ff9e44', '#5ef0d6', '#ffd670', '#84a8ff'];
-    var mobFish = R3.q >= 2, maxSchools = mobFish ? 3 : 8, maxGlbSchools = mobFish ? 1 : 3;
+    var mobFish = R3.q >= 2, maxSchools = mobFish ? 3 : 4, maxGlbSchools = mobFish ? 1 : 2;
     for(var sI = 0; !region && sI < maxSchools; sI++){
       var sch = { fish: [], ph: r() * 6, rad: 4.0 + r() * 3.8, h: 1.55 + (sI % 3) * 0.95 + r() * 0.55, spd: (.18 + r() * .12) * (sI % 2 ? -1 : 1), off: (r() - .5) * 14, hx: null, hz: null };
-      var perSchool = (models.fish1 && sI < maxGlbSchools) ? (mobFish ? 3 : 4) : (mobFish ? 4 : 6);
+      var perSchool = (models.fish1 && sI < maxGlbSchools) ? (mobFish ? 3 : 4) : (mobFish ? 4 : 4);
       for(var fI = 0; fI < perSchool; fI++){
         var fm = (sI < maxGlbSchools) ? reef3dModel(models, ['fish1', 'fish2', 'fish1'][sI], .36, kit.grad, schoolCols[sI]) : null, mx = null;
         if(fm){ // a real swimming fish: its own copy of the swim animation, started at a random point
@@ -2785,7 +2793,7 @@
       pedMerged.userData.noFootprint = true;
       scene.add(pedMerged);
     }
-    deckObjs.forEach(function(o){ reef3dFootprint(o, blobList); if(o !== chestModel){ reef3dBakeObject(o, rig, bake); reef3dCompact(o); } });
+    deckObjs.forEach(function(o){ reef3dFootprint(o, blobList); if(o !== chestModel){ reef3dBakeObject(o, rig, bake); reef3dCompact(o); } o.traverse(function(c){ if(c.isMesh){ c.castShadow = false; c.receiveShadow = false; } }); });
     var blobs = reef3dBlobs(blobList, blobMat, groundY); if(blobs) scene.add(blobs);
     if(!crafted && !night && !region) reef3dCoveDetail(dress);
     scene.add(reef3dMerge(statics, rig, bake, (R3.q >= 2 && !region) ? 1200 : undefined));
@@ -4447,7 +4455,7 @@
   function reef3dQBlockEffectivePos(view, s, projCam, out){
     var used = !!(s.qb && s.qb.userData && s.qb.userData.used);
     var qy0 = (used ? (REEF3D_QY - .12) : REEF3D_QY) + (s.y || 0), qx = s.x, qy = qy0, qz = s.z, qScale = 1;
-    if(view.at === s.i) qy += 1.06;
+    if(view.at === s.i) qy += 1.55;
     if(view.crab && view._crabTile === s.i) qy += 0.95;
     if(view && view.regionPeople && !view.regionPeople.disposed && view.regionPeople.stall && view.at !== s.i){
       var stSh = reef3dQBlockStallShift(view, s, projCam, qx, qy, qz, qScale, view._qbStOut || (view._qbStOut = {}));
@@ -5225,7 +5233,9 @@
           }
         }
       }
-      cp.y += (crabY - cp.y) * (calm ? 1 : Math.min(1, dt * 10));   // the crab keeps to her level (stairs, the hold, sand curb)
+      var kikoHop = (!entering && !calm && dist > .25) ? Math.min(.28, dist * .12) * Math.abs(Math.sin(t * 12)) : 0;
+      var targetCrabY = crabY + kikoHop;
+      cp.y += (targetCrabY - cp.y) * (calm ? 1 : Math.min(1, dt * 12));   // the crab keeps to her level and hops cleanly over tile rims
       if(entering && dist < .3){ view.crab.userData.entering = false; view.crabBusy = false; reef3dCrabAct(view, 'Dance', true); }
       var walking = dist > .25 && !calm;
       if(walking){
@@ -5275,8 +5285,13 @@
       var qBaseY = ((s.qb.userData && s.qb.userData.used) ? (REEF3D_QY - .12) : REEF3D_QY) + (s.y || 0);
       if(calm) s.qb.position.y = qBaseY;
       var onHere = view.at === s.i, crabHere = !onHere && crabSpot && crabSpot.onTile && crabSpot.tileIndex === s.i;
-      var want = onHere ? 1.06 : (crabHere ? 0.42 : 0);
-      s.qLift = s.qLift == null || calm ? want : s.qLift + (want - s.qLift) * Math.min(1, (dt || .016) * 6);
+      var dShQ = Math.hypot(g.x - s.x, g.z - s.z);
+      var msQ = view._moveState;
+      var onRouteQ = !!(msQ && msQ.active && (msQ.fromIdx === s.i || msQ.toIdx === s.i));
+      var nearShelly = !onHere && (dShQ < 2.65 || onRouteQ);
+      var want = onHere ? 1.55 : (nearShelly ? 1.85 : (crabHere ? 0.95 : 0));
+      var qRate = (s.qLift != null && want > s.qLift) ? 18 : 6;
+      s.qLift = s.qLift == null || calm ? want : s.qLift + (want - s.qLift) * Math.min(1, (dt || .016) * qRate);
       if(Math.abs(want - s.qLift) < .002) s.qLift = want;
       // Anchor every Coral Cove & region "?" / star cube strictly centered over its tile center (maxXZShift = 0.00).
       s.qb.position.x = s.x;
@@ -5285,10 +5300,16 @@
       var occludes = false;
       // Keep every "?" block cleanly clear of Bok's stall awning/roof with vertical-only lift (dx = dz = 0).
       if(hasStallQB && !onHere){
-        if(view.moving || ((view.frameN || 0) % 4 === 0) || s.qStDy == null) reef3dQBlockStallShift(view, s, coveCam, s.x, qBaseY + s.qLift, s.z, 1, stShiftOut);
+        var stObj = view.regionPeople.stall, stP = stObj.position;
+        var stCacheKey = view.at + '|' + stP.x.toFixed(1) + ',' + stP.z.toFixed(1);
+        if(s._qStallCacheKey !== stCacheKey || s.qStDy == null){
+          s._qStallCacheKey = stCacheKey;
+          reef3dQBlockStallShift(view, s, coveCam, s.x, qBaseY + s.qLift, s.z, 1, stShiftOut);
+          s._qStallTargetDy = stShiftOut.dy;
+        }
         var stEase = s.qStDy == null || calm ? 1 : Math.min(1, (dt || .016) * 10);
         s.qStDx = 0;
-        s.qStDy = s.qStDy == null ? stShiftOut.dy : s.qStDy + (stShiftOut.dy - s.qStDy) * stEase;
+        s.qStDy = s.qStDy == null ? (s._qStallTargetDy || 0) : s.qStDy + ((s._qStallTargetDy || 0) - s.qStDy) * stEase;
         s.qStDz = 0;
         s.qb.position.y += s.qStDy;
       } else if(s.qStDx || s.qStDy || s.qStDz){
@@ -5308,8 +5329,8 @@
     // Keep it light on the iPad: full speed while something is moving, half speed when it's calm,
     // and shadows recalculated only while Shelly moves or now and then for the fish.
     view.frameN = (view.frameN || 0) + 1;
-    var shBusy = view.moving || !!view.emote || !!view.dice;
-    if(view.renderer.shadowMap.enabled && (view.frameN === 2 || (shBusy && view.frameN % 3 === 0) || view.frameN % 24 === 0)) view.renderer.shadowMap.needsUpdate = true;
+    var shBusy = view.moving || !!view.dice;
+    if(view.renderer.shadowMap.enabled && (view.frameN === 2 || (shBusy && view.frameN % 6 === 0) || view.frameN % 48 === 0)) view.renderer.shadowMap.needsUpdate = true;
     if(view.camPan && !calm){
       var cp0 = view.camPan, cpk = Math.min(1, (now - cp0.t0) / cp0.dur);
       if(cpk >= 1){ view.camPan = null; }
@@ -5469,7 +5490,7 @@
       view.tick = (view.tick || 0) + 1;
       if(window.__reefTx && !window.__reefTxLive){ if(view.qs) view.qs.hold = now + 800; view.drawNext = null; }
       else {
-        var fps = view.every === 2 || (view.idle && R3.q >= 2) ? 30 : 60;
+        var fps = (view.moving || view.dice || view.emote || !view.idle) ? 60 : (view.every === 2 ? 30 : 60);
         if(reef3dDrawDue(view, now, fps)){ reef3dFrame(view, now); reef3dQTick(view, now); }
       }
       view.raf = requestAnimationFrame(tick);

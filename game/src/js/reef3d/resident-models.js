@@ -552,6 +552,16 @@
     if(typeof player.root.getWorldQuaternion!=='function') return;
     var actor=state && state.target && state.target.object;
     if(!actor) return;
+    if(!inEncounter && view){
+      var fN = view.frameN || 0;
+      if(state._gazeIdx == null) state._gazeIdx = (Math.abs(Math.round((actor.position.x || 0) * 3 + (actor.position.z || 0) * 5))) & 1;
+      if((fN & 1) !== state._gazeIdx && player._gazeSettled) return;
+      var camP0 = view.cam && view.cam.position;
+      if(camP0){
+        var cdx = camP0.x - actor.position.x, cdz = camP0.z - actor.position.z;
+        if(cdx * cdx + cdz * cdz > 22 * 22 && player._gazeSettled) return;
+      }
+    }
     if(!player._gazeResolved){
       player._gazeBone=regionResidentFindGazeBone(player.root);
       player._rigBones=regionResidentFindRigBones(player.root);
@@ -690,7 +700,7 @@
     }
     // 2. Apply active 3D Eyeball tracking + natural periodic blinking on Eye.L / Eye.R!
     if(eyeBones.length){
-      actor.updateMatrixWorld(true);
+      if(bone) bone.updateMatrixWorld(false);
       var blinkPeriod=4.1+(Math.abs(phase)*0.65);
       var blinkPhase=(tSec+phase*1.3)%blinkPeriod;
       var blinkAmt=(!calmNow && blinkPhase<.14) ? Math.sin((blinkPhase/.14)*Math.PI) : 0;
@@ -796,14 +806,22 @@
   }
   function regionResidentTick(view,now){
     var states=regionResidentStates(view);
+    if(!states.length) return;
     // Give the current encounter its close asset before another near-board
     // resident claims the single global fetch/parse transaction.
-    states.forEach(function(state){
-      if(regionResidentAlive(view,state) && view.encounter && view.encounter.actor===state.target.object &&
-         !view.parked && view.wrap.isConnected && !document.hidden) regionResidentCloseRequest(view,state);
-    });
-    // Prioritize region hosts ahead of the shopkeeper so hosts claim the
-    // single global fetch/parse slot first on regions like Lighthouse.
+    for(var si=0;si<states.length;si++){
+      var st0=states[si];
+      if(regionResidentAlive(view,st0) && view.encounter && view.encounter.actor===st0.target.object &&
+         !view.parked && view.wrap.isConnected && !document.hidden) regionResidentCloseRequest(view,st0);
+    }
+    var anyPending=false;
+    for(var pi=0;pi<states.length;pi++){
+      if(!states[pi].root && !states[pi].failed){ anyPending=true; break; }
+    }
+    if(!anyPending){
+      for(var ai=0;ai<states.length;ai++) regionResidentTickOne(view,states[ai],now,null);
+      return;
+    }
     // Visibility-first: on-screen residents claim the slot before off-screen
     // ones, then nearest to the guide, then hosts ahead of shopkeepers.
     var gp=view.guide && view.guide.position;

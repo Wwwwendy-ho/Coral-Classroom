@@ -1067,13 +1067,15 @@
     }
     if(!show) return;
     var parcel = new window.THREE.Group();
+    parcel.add(jpMesh(new window.THREE.BoxGeometry(0.30, 0.04, 0.34), jpMat('#7f5539'), 0, -0.10, 0));
     parcel.add(jpMesh(new window.THREE.BoxGeometry(0.28, 0.22, 0.28), jpMat('#f4a261', { emissive: '#f4a261', emissiveIntensity: 0.14 }), 0, 0, 0));
     parcel.add(jpMesh(new window.THREE.BoxGeometry(0.3, 0.05, 0.08), jpMat('#e63946'), 0, 0, 0));
     parcel.add(jpMesh(new window.THREE.BoxGeometry(0.08, 0.05, 0.3), jpMat('#e63946'), 0, 0, 0));
     parcel.add(jpMesh(new window.THREE.SphereGeometry(0.06, 8, 6), jpMat('#ffd166', { emissive: '#ffd166', emissiveIntensity: 0.35 }), 0, 0.14, 0));
-    parcel.position.set(0.58, 0.72, -0.35);
-    parcel.userData.baseY = 0.72;
-    view.guide.add(parcel);
+    var mount = (view.guide.userData && view.guide.userData.body) || view.guide;
+    parcel.position.set(0, 1.12, -0.06);
+    parcel.userData.baseY = 1.12;
+    mount.add(parcel);
     ctx.parcelGroup = parcel;
   }
 
@@ -1475,8 +1477,7 @@
       lan.position.y = lan.userData.baseY + (calm ? 0.1 : Math.sin(t * 1.4 + lan.userData.phase) * 0.25 + (t % 4) * 0.15);
     });
     if(ctx.parcelGroup && !calm){
-      ctx.parcelGroup.position.y = (ctx.parcelGroup.userData.baseY || 0.72) + Math.sin(t * 3.1) * 0.06;
-      ctx.parcelGroup.rotation.y += step * 0.9;
+      ctx.parcelGroup.position.y = (ctx.parcelGroup.userData.baseY || 1.12) + Math.sin(t * 2.6) * 0.015;
     }
   }
 

@@ -196,8 +196,22 @@
         : crafted ? Math.min(1.48 / size.y, 2.05 / size.x, 2.2 / size.z)
         : 1.48 / size.y;
       root.scale.setScalar(scale);
-      root.position.set(-(box.min.x + size.x / 2) * scale, -box.min.y * scale + (isLumi ? .18 : 0), -(box.min.z + size.z / 2) * scale);
+      root.position.set(-(box.min.x + size.x / 2) * scale, -box.min.y * scale + (isLumi ? .22 : .10), -(box.min.z + size.z / 2) * scale);
       hat.userData.size = .34 / scale;
+      var bones = { body: null, neck: null, head: head, tail: null, tailTip: null, fl: null, fr: null, rl: null, rr: null, lureStem: null };
+      root.traverse(function(obj){
+        var nm = obj && obj.name;
+        if(!nm) return;
+        if(nm === 'Body') bones.body = obj;
+        else if(nm === 'Neck') bones.neck = obj;
+        else if(nm === 'Tail') bones.tail = obj;
+        else if(nm === 'TailTip') bones.tailTip = obj;
+        else if(nm === 'FlipperFL' || nm === 'FinL') bones.fl = obj;
+        else if(nm === 'FlipperFR' || nm === 'FinR') bones.fr = obj;
+        else if(nm === 'FlipperRL') bones.rl = obj;
+        else if(nm === 'FlipperRR') bones.rr = obj;
+        else if(nm === 'LureStem') bones.lureStem = obj;
+      });
       var mixer = new THREE.AnimationMixer(root), actions = {};
       REEF3D_SHELLY_CLIPS.forEach(function(name){
         var action = mixer.clipAction(clips[name]);
@@ -208,7 +222,8 @@
         actions[name] = action;
       });
       var state = {
-        root: root, mixer: mixer, actions: actions, clips: clips, materials: mats, maps: maps,
+        root: root, mixer: mixer, actions: actions, clips: clips, materials: mats, maps: maps, bones: bones,
+        isLumi: isLumi, boneSlots: {},
         variant: isLumi ? 'crafted-lumi-1' : crafted ? 'crafted-organic-3' : 'natural-1',
         current: null, action: null, calm: false, lastX: view.guide.position.x,
         lastZ: view.guide.position.z, lastYaw: view.guide.rotation.y, turnUntil: 0,
@@ -217,9 +232,10 @@
           var next = actions[name] || actions.Idle;
           if(this.action === next) return;
           var prev = this.action;
+          var fade = name === 'Swim' ? .08 : .20;
           next.reset().play();
-          if(prev) prev.crossFadeTo(next, .22, false);
-          else next.fadeIn(.22);
+          if(prev) prev.crossFadeTo(next, fade, false);
+          else next.fadeIn(fade);
           this.action = next;
           this.current = name;
         }
@@ -313,13 +329,64 @@
     if(wanted === 'Swim') state.action.timeScale = view.moving ? 2.4 / REEF3D_HOP_TIME_SCALE : Math.max(.75, Math.min(1.7, speed / 6));
     else state.action.timeScale = 1;
     state.mixer.update(Math.max(0, elapsed || 0));
+    // Post-mixer expressive skeletal mobility (non-accumulating additive Euler offsets so shell never distorts).
+    if(state.bones){
+      var T3 = window.THREE;
+      var tMob = now * .001;
+      var applyBoneAdd = function(key, bone, rx, ry, rz){
+        if(!bone || !bone.quaternion || !T3) return;
+        var slot = state.boneSlots[key] || (state.boneSlots[key] = { baseQ: new T3.Quaternion(), lastQ: null, tmpQ: new T3.Quaternion(), tmpE: new T3.Euler(0, 0, 0, 'YXZ') });
+        if(slot.lastQ && Math.abs(bone.quaternion.dot(slot.lastQ)) > 0.999998) bone.quaternion.copy(slot.baseQ);
+        else slot.baseQ.copy(bone.quaternion);
+        if(rx || ry || rz){
+          slot.tmpE.set(rx, ry, rz, 'YXZ');
+          slot.tmpQ.setFromEuler(slot.tmpE);
+          bone.quaternion.multiply(slot.tmpQ);
+        }
+        if(!slot.lastQ) slot.lastQ = new T3.Quaternion();
+        slot.lastQ.copy(bone.quaternion);
+      };
+      var ms = view._moveState;
+      var B = state.bones;
+      if(view.moving && ms && ms.active){
+        var air = ms.air || 0;
+        var ant = ms.anticipation || 0;
+        var lnd = ms.landing || 0;
+        var sweep = Math.sin(tMob * 16.0);
+        var stroke = Math.sin(air * Math.PI * 2.0);
+        var flLift = -0.18 * ant + 0.34 * stroke + 0.14 * sweep;
+        var frLift = -0.18 * ant + 0.34 * stroke - 0.14 * sweep;
+        applyBoneAdd('fl', B.fl, flLift * 0.65, 0.28 * sweep, flLift * 0.55);
+        applyBoneAdd('fr', B.fr, frLift * 0.65, -0.28 * sweep, -frLift * 0.55);
+        applyBoneAdd('rl', B.rl, 0.24 * Math.sin(tMob * 14.0), 0.16 * sweep, 0);
+        applyBoneAdd('rr', B.rr, -0.24 * Math.sin(tMob * 14.0), -0.16 * sweep, 0);
+        var lookTurn = Math.max(-0.42, Math.min(0.42, (ms.turnDelta || 0) * 0.45));
+        var neckPitch = -0.20 * ant - 0.22 * Math.sin(air * Math.PI) + 0.18 * lnd;
+        applyBoneAdd('neck', B.neck, neckPitch * 0.55, lookTurn * 0.45, 0);
+        applyBoneAdd('head', B.head, neckPitch * 0.45, lookTurn * 0.55, Math.sin(tMob * 8.0) * 0.05);
+        applyBoneAdd('body', B.body, 0.07 * Math.sin(air * Math.PI * 2.0), 0, Math.sin(tMob * 11.0) * 0.06);
+        applyBoneAdd('tail', B.tail, 0.08 * stroke, Math.sin(tMob * 14.0) * (state.isLumi ? 0.42 : 0.26), 0);
+        applyBoneAdd('tailTip', B.tailTip, 0, Math.sin(tMob * 14.0 - 0.7) * 0.36, 0);
+      } else {
+        var tread = Math.sin(tMob * 2.6);
+        applyBoneAdd('fl', B.fl, tread * 0.08, tread * 0.06, tread * 0.08);
+        applyBoneAdd('fr', B.fr, -tread * 0.08, -tread * 0.06, -tread * 0.08);
+        applyBoneAdd('rl', B.rl, -tread * 0.05, 0, 0);
+        applyBoneAdd('rr', B.rr, tread * 0.05, 0, 0);
+        applyBoneAdd('neck', B.neck, Math.sin(tMob * 1.9) * 0.05, 0, 0);
+        applyBoneAdd('head', B.head, Math.sin(tMob * 1.9 + 0.4) * 0.04, 0, Math.sin(tMob * 1.1) * 0.05);
+        applyBoneAdd('body', B.body, 0, 0, Math.sin(tMob * 1.2) * 0.025);
+        applyBoneAdd('tail', B.tail, 0, Math.sin(tMob * 2.8) * 0.12, 0);
+        applyBoneAdd('tailTip', B.tailTip, 0, Math.sin(tMob * 2.8 - 0.6) * 0.14, 0);
+      }
+    }
     // Living Eye Contact & Natural Blinks on Shelly's EyeL / EyeR bones!
     if(!state.eyes){
       state.eyes = [];
       state.root.traverse(function(o){ if(o && /^Eye[LR]$/i.test(o.name || '')) state.eyes.push({ bone: o, baseQ: null, lastQ: null, baseScale: null }); });
       state._eyeYaw = 0; state._eyePitch = 0;
     }
-    if(state.eyes.length && view && view.cam && view.cam.position){
+    if(!view.moving && ((view.frameN || 0) & 1) === 0 && state.eyes.length && view && view.cam && view.cam.position){
       var T = window.THREE;
       var sc = state._eyeSc || (state._eyeSc = {
         up: new T.Vector3(0, 1, 0), eyeP: new T.Vector3(), tgtP: new T.Vector3(), toTgt: new T.Vector3(),

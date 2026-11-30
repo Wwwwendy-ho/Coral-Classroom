@@ -309,14 +309,14 @@ var JamboreeVisuals = (function(){
     caus1.position.set(center.x, 0.05, center.z);
     caus2.position.set(center.x, 0.06, center.z);
     caus2.rotation.y = 0.65;
+    caus2.visible = false;
     var initRid = view && view.region && view.region.id;
     if(initRid === 'captain' || initRid === 'light' || initRid === 'town' || initRid === 'beach' || initRid === 'caves'){
       caus1.visible = false;
-      caus2.visible = false;
       foam.visible = false;
       if(initRid === 'captain' || initRid === 'light' || initRid === 'town' || initRid === 'caves') glints.visible = false;
     }
-    group.add(caus1, caus2);
+    group.add(caus1);
 
     st.root.add(group);
     st.ocean = {
@@ -428,8 +428,8 @@ var JamboreeVisuals = (function(){
     var beamTex = makeBeamTex(THREE, st);
     var glowTex = makeSoftGlowTex(THREE, st);
 
-    var isMobJv = typeof R3 !== 'undefined' && R3.q >= 2;
-    // 1. Soft additive diagonal sunbeams (6 meshes on desktop; hidden on mobile GPU to save fill-rate & draw calls)
+    var isMobJv = typeof R3 !== 'undefined' && R3.q >= 1;
+    // 1. Soft additive diagonal sunbeams (3 meshes on top-tier desktop; hidden on q >= 1 to save fill-rate & draw calls)
     var rayGroup = new THREE.Group();
     rayGroup.name = 'jv-godrays';
     if(!isMobJv){
@@ -439,7 +439,7 @@ var JamboreeVisuals = (function(){
         depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false
       }));
       var rayOffsets = [
-        [-8, -6], [6, -10], [-14, 4], [12, 6], [0, -16], [16, -2]
+        [-8, -6], [6, -10], [12, 6]
       ];
       for(var r = 0; r < rayOffsets.length; r++){
         var rm = makeNoRaycast(new THREE.Mesh(rayGeo, rayMat));
@@ -559,6 +559,8 @@ var JamboreeVisuals = (function(){
     beaconGroup.add(coneMesh, coreSprite);
     beaconGroup.position.set(center.x - 14, 14.5, center.z - 18);
     beaconGroup.rotation.x = 0.16;
+    var showBeaconInit = (initRid === 'light') || (!initRid && !!(view && view.night));
+    beaconGroup.visible = showBeaconInit;
     st.root.add(beaconGroup);
 
     // 7. Subtle aurora / sky-glow ribbon dome (1 mesh)
@@ -569,6 +571,7 @@ var JamboreeVisuals = (function(){
     }));
     var skyRibbon = makeNoRaycast(new THREE.Mesh(skyRibbonGeo, skyRibbonMat));
     skyRibbon.position.set(center.x, 22, center.z);
+    skyRibbon.visible = false;
     st.root.add(skyRibbon);
 
     st.rays = { group: rayGroup, mat: rayMat };
@@ -898,14 +901,21 @@ var JamboreeVisuals = (function(){
         st.tmpColor.setHex(wt.skyGlow);
         st.skyRibbon.mat.color.lerp(st.tmpColor, lerpK);
         st.skyRibbon.mat.opacity += (wt.auroraOp - st.skyRibbon.mat.opacity) * lerpK;
-        if(!calm && st.skyRibbon.mesh) st.skyRibbon.mesh.rotation.y = t * 0.03;
+        if(st.skyRibbon.mesh){
+          st.skyRibbon.mesh.visible = st.skyRibbon.mat.opacity > 0.015;
+          if(st.skyRibbon.mesh.visible && !calm) st.skyRibbon.mesh.rotation.y = t * 0.03;
+        }
       }
       if(st.constellations && st.constellations.starMat){
         var sop = wt.starOp * (calm ? 1.0 : (0.85 + 0.15 * Math.sin(t * 1.4)));
         st.constellations.starMat.opacity += (sop - st.constellations.starMat.opacity) * lerpK;
-        if(st.constellations.lineMat) st.constellations.lineMat.opacity += (sop * 0.55 - st.constellations.lineMat.opacity) * lerpK;
-        for(var gi = 0; gi < (st.constellations.glyphMats || []).length; gi++){
-          st.constellations.glyphMats[gi].opacity += (sop * 0.85 - st.constellations.glyphMats[gi].opacity) * lerpK;
+        var showConst = st.constellations.starMat.opacity > 0.015;
+        if(st.constellations.group) st.constellations.group.visible = showConst;
+        if(showConst){
+          if(st.constellations.lineMat) st.constellations.lineMat.opacity += (sop * 0.55 - st.constellations.lineMat.opacity) * lerpK;
+          for(var gi = 0; gi < (st.constellations.glyphMats || []).length; gi++){
+            st.constellations.glyphMats[gi].opacity += (sop * 0.85 - st.constellations.glyphMats[gi].opacity) * lerpK;
+          }
         }
       }
     }
@@ -1063,9 +1073,13 @@ var JamboreeVisuals = (function(){
       }
     }
 
-    // 8. Slowly sweeping Lighthouse Fresnel light beam
-    if(st.beacon && !calm){
-      st.beacon.group.rotation.y = t * 0.22;
+    // 8. Slowly sweeping Lighthouse Fresnel light beam (only visible on Lighthouse or Midnight Reef)
+    if(st.beacon && st.beacon.group){
+      var bRid = view && view.region && view.region.id;
+      st.beacon.group.visible = (bRid === 'light') || (!bRid && !!(view && view.night));
+      if(st.beacon.group.visible && !calm){
+        st.beacon.group.rotation.y = t * 0.22;
+      }
     }
   }
 

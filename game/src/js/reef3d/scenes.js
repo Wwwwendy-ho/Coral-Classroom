@@ -236,7 +236,7 @@
     // bonk: crouch, jump straight up into the ? block, drop back down and land
     bonk: { dur: 950, pose: function(p, q){
       var a = reef3dSeg(p, 0, .16), j = reef3dSeg(p, .16, .42), f = reef3dSeg(p, .46, .78), l = reef3dSeg(p, .78, 1);
-      var top = Math.max(.55, REEF3D_QY + 1.06 - 1.15);   // the height where her head meets the lifted block
+      var top = Math.max(.55, REEF3D_QY + 1.55 - 1.35);   // the height where her head meets the lifted block
       q.y = p < .42 ? top * (1 - Math.pow(1 - j, 2)) : p < .46 ? top : top * (1 - f * f);
       q.sy = 1 - .24 * reef3dBounce(a) + .2 * reef3dBounce(j) - .14 * reef3dBounce(reef3dSeg(p, .42, .5)) - .2 * reef3dBounce(l);
       q.rx = -.3 * reef3dBounce(j); q.flap = p > .16 && p < .8 ? 1 : 0; q.eyes = p > .44 ? .4 : 1;
@@ -278,11 +278,12 @@
     var body = view.guide.userData.body, g = view.guide, shelly = !!g.userData.shelly;
     function angTo(a, b){ return Math.atan2(Math.sin(b - a), Math.cos(b - a)); }
     function hop(){
-      var a = view.spaces[i ? route[i - 1] : from], b = view.spaces[route[i]], t0 = performance.now();
+      var fromIdx = i ? route[i - 1] : from, toIdx = route[i];
+      var a = view.spaces[fromIdx], b = view.spaces[toIdx], t0 = performance.now();
       var distance = Math.hypot(b.x - a.x, b.z - a.z);
-      var dur = Math.max(590, Math.min(860, 540 + distance * 66));
-      // Buoyant Lighthouse-inspired leaping arc so flat-board hops feel lively & sweeping instead of stiff!
-      var hgt = shelly ? Math.max(.88, Math.min(1.18, .78 + distance * .055)) : .92;
+      var dur = Math.max(590, Math.min(860, 540 + distance * 65));
+      // Buoyant leaping arc so Shelly/Lumi clear tiles, terrain, and nearby objects cleanly
+      var hgt = shelly ? Math.max(1.08, Math.min(1.42, .96 + distance * .065)) : 1.05;
       var ship = view.spaces.ship;
       if(ship && (Math.abs(a.x) < ship.half) !== (Math.abs(b.x) < ship.half)){
         // At the crossing, horizontal progress is u, so the arc must clear
@@ -297,16 +298,17 @@
       try { Sound.bloop(400 + Math.min(i, 8) * 45, 0, .035); } catch(e){}
       (function step(now){
         // A removed or replaced board cannot receive another landing callback.
-        if(R3.view !== view || (view.wrap && !view.wrap.isConnected)){ view.moving = false; return; }
+        if(R3.view !== view || (view.wrap && !view.wrap.isConnected)){ view.moving = false; view._moveState = null; return; }
         var p = Math.max(0, Math.min(1, (now - t0) / dur));
         var c = .15, l = .84;
         var air = p < c ? 0 : p < l ? (p - c) / (l - c) : 1;
         // Snappy horizontal launch with smooth cushioned arrival
         var travel = air * air * (3 - 2 * air);
         var arc = Math.pow(Math.sin(Math.PI * air), .86);
-        g.position.set(a.x + (b.x - a.x) * travel, .3 + (a.y || 0) + ((b.y || 0) - (a.y || 0)) * travel, a.z + (b.z - a.z) * travel);
+        var gx = a.x + (b.x - a.x) * travel, gz = a.z + (b.z - a.z) * travel;
+        var gy = .3 + (a.y || 0) + ((b.y || 0) - (a.y || 0)) * travel;
+        g.position.set(gx, gy, gz);
         g.rotation.y = ry0 + turnDelta * reef3dEase(Math.min(1, p / .48));
-        body.position.y = hgt * arc;
         // Full-body Nintendo-style 4-phase choreography: eager crouch -> nose-up swim-leap & turn bank -> graceful dive-in -> springy cushioned landing!
         var anticipation = p < c ? Math.sin(Math.PI * (p / c)) : 0;
         var landP = p > l ? (p - l) / (1 - l) : 0;
@@ -318,13 +320,23 @@
         var bankTurn = Math.max(-0.28, Math.min(0.28, -0.24 * turnDelta)) * airPulse;
         var swimSway = (p >= c && p <= l) ? (0.09 * Math.sin(air * Math.PI * 2)) : 0;
         body.rotation.z = bankTurn + swimSway;
-        var sqY = -0.14 * anticipation + 0.11 * airPulse - 0.15 * landing + 0.045 * landRebound;
-        var sqXZ = 1 - sqY * 0.54;
-        body.scale.set(sqXZ, 1 + sqY, sqXZ);
-        var headBone = view.guide.userData.parts && view.guide.userData.parts.neck;
-        if(headBone && shelly){
-          headBone.rotation.x = -0.18 * anticipation - 0.12 * airPulse + 0.14 * landing;
+        var bodyY = hgt * arc;
+        if(p >= c && p <= l){
+          // Pitch/bank ground-clearance lift so nose/flippers never dip into tiles or terrain
+          bodyY += Math.max(0, body.rotation.x) * .28 + Math.abs(body.rotation.z) * .16;
+          if(typeof view.groundY === 'function' && !(view.spaces && view.spaces.lighthouse)){
+            var midFloor = view.groundY(gx, gz) + .38;
+            var minWorldY = Math.max((a.y || 0) + .30, (b.y || 0) + .30, midFloor) + .35 * arc;
+            if(gy + bodyY < minWorldY) bodyY = minWorldY - gy;
+          }
+          body.scale.set(1, 1, 1);
+        } else {
+          var sqY = -0.14 * anticipation - 0.15 * landing + 0.045 * landRebound;
+          var sqXZ = 1 - sqY * 0.54;
+          body.scale.set(sqXZ, 1 + sqY, sqXZ);
         }
+        body.position.y = bodyY;
+        view._moveState = { active: true, fromIdx: fromIdx, toIdx: toIdx, p: p, air: air, travel: travel, arc: arc, turnDelta: turnDelta, anticipation: anticipation, landing: landing, stepIdx: i, steps: steps };
         if(p < 1) return requestAnimationFrame(step);
         body.position.y = 0; body.rotation.x = 0; body.rotation.z = 0; body.scale.set(1, 1, 1); g.rotation.y = ry1;
         i++; view.at = route[i - 1];
@@ -332,8 +344,8 @@
         else if(!shelly) reef3dPuff(view, b);
         if(onHop) try { onHop(steps - i); } catch(e){}
         // A landing callback can itself remove the board.
-        if(R3.view !== view || (view.wrap && !view.wrap.isConnected)){ view.moving = false; return; }
-        if(i < steps) hop(); else { view.moving = false; done(); }
+        if(R3.view !== view || (view.wrap && !view.wrap.isConnected)){ view.moving = false; view._moveState = null; return; }
+        if(i < steps) hop(); else { view.moving = false; view._moveState = null; done(); }
       })(t0);
     }
     hop();

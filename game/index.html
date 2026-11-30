@@ -34145,6 +34145,18 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       g.userData.has3D = true;
       g.userData.modelRoot = clone;
       g.userData.lastAnimT = 0;
+      var rigBones = { body: null, head: null, claws: [], legs: [], antennae: [] };
+      clone.traverse(function(o){
+        var nm = o && o.name;
+        if(!nm) return;
+        if(nm === 'Body') rigBones.body = o;
+        else if(nm === 'Head') rigBones.head = o;
+        else if(/^Claw\.[LR]$/i.test(nm)) rigBones.claws.push({ bone: o, sd: /\.L$/i.test(nm) ? 1 : -1 });
+        else if(/^Leg\d+\.[LR]$/i.test(nm)) rigBones.legs.push({ bone: o, sd: /\.L$/i.test(nm) ? 1 : -1, idx: parseInt(nm.replace(/\D/g, ''), 10) || 1 });
+        else if(/^Antenna\.[LR]$/i.test(nm)) rigBones.antennae.push({ bone: o, sd: /\.L$/i.test(nm) ? 1 : -1 });
+      });
+      g.userData.rigBones = rigBones;
+      g.userData.rigSlots = {};
       if(gltf.animations && gltf.animations.length){
         var mixer = new T.AnimationMixer(clone), clips = {};
         ['Idle', 'Listen', 'React'].forEach(function(clipName){
@@ -34214,7 +34226,7 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
       if(u.onDone){ var f = u.onDone; u.onDone = null; f(); }
     }
     var by = 0, bry = 0, brz = 0, up = 0, wave = .06, waveSp = 1.6, swing = .05, legSp = 2;
-    if(a.name === 'Walk'){ swing = .55; legSp = 18; by = Math.abs(Math.sin(t * 18)) * .035; brz = Math.sin(t * 9) * .06; wave = .1; waveSp = 9; }
+    if(a.name === 'Walk'){ swing = .55; legSp = 18; by = Math.abs(Math.sin(t * 16)) * .08; brz = Math.sin(t * 8) * .11; wave = .18; waveSp = 11; }
     else if(a.name === 'Dance'){ by = Math.abs(Math.sin(p * Math.PI * 4)) * .28; bry = p * Math.PI * 2; up = .9; wave = .35; waveSp = 14; swing = .4; legSp = 14; }
     else if(a.name === 'Yes'){ by = Math.sin(p * Math.PI) * .22; up = .7 * Math.sin(p * Math.PI); }
     else if(a.name === 'Happy'){ brz = Math.sin(p * Math.PI * 6) * .18 * (1 - p); up = .5 * Math.sin(p * Math.PI); wave = .25; waveSp = 14; }
@@ -34227,6 +34239,36 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
         var dt = elapsed > 0 && elapsed < .25 ? Math.min(.05, elapsed) : 0;
         u.lastAnimT = nowMs;
         u.mixer.update(dt);
+        if(u.rigBones && window.THREE){
+          var T3 = window.THREE, rb = u.rigBones, slots = u.rigSlots || (u.rigSlots = {});
+          var applyCrabAdd = function(key, bone, rx, ry, rz){
+            if(!bone || !bone.quaternion) return;
+            var sl = slots[key] || (slots[key] = { baseQ: new T3.Quaternion(), lastQ: null, tmpQ: new T3.Quaternion(), tmpE: new T3.Euler(0, 0, 0, 'YXZ') });
+            if(sl.lastQ && Math.abs(bone.quaternion.dot(sl.lastQ)) > 0.999998) bone.quaternion.copy(sl.baseQ);
+            else sl.baseQ.copy(bone.quaternion);
+            if(rx || ry || rz){
+              sl.tmpE.set(rx, ry, rz, 'YXZ');
+              sl.tmpQ.setFromEuler(sl.tmpE);
+              bone.quaternion.multiply(sl.tmpQ);
+            }
+            if(!sl.lastQ) sl.lastQ = new T3.Quaternion();
+            sl.lastQ.copy(bone.quaternion);
+          };
+          var isWalk = a.name === 'Walk', isDance = a.name === 'Dance' || a.name === 'Happy' || a.name === 'Yes';
+          var legAmp = isWalk ? 0.36 : (isDance ? 0.24 : 0.04);
+          var legFreq = isWalk ? 18 : 12;
+          for(var li = 0; li < rb.legs.length; li++){
+            var lg = rb.legs[li];
+            var lph = (lg.idx * 1.4) + (lg.sd > 0 ? 0 : Math.PI);
+            applyCrabAdd('leg' + li, lg.bone, Math.sin(t * legFreq + lph) * legAmp, 0, Math.cos(t * legFreq + lph) * legAmp * 0.45);
+          }
+          var clawAmp = isWalk ? 0.20 : (isDance ? 0.42 : 0.06);
+          for(var ci = 0; ci < rb.claws.length; ci++){
+            var cl = rb.claws[ci];
+            applyCrabAdd('claw' + ci, cl.bone, Math.sin(t * (isWalk ? 11 : 10) + ci * 1.5) * clawAmp, 0, cl.sd * (up * 0.45 + Math.sin(t * 8 + ci) * clawAmp * 0.4));
+          }
+          if(rb.head) applyCrabAdd('head', rb.head, isWalk ? 0.06 * Math.sin(t * 16) : 0, Math.sin(t * 2.2) * 0.08, 0);
+        }
       }
       return;
     }
@@ -34652,8 +34694,22 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
         : crafted ? Math.min(1.48 / size.y, 2.05 / size.x, 2.2 / size.z)
         : 1.48 / size.y;
       root.scale.setScalar(scale);
-      root.position.set(-(box.min.x + size.x / 2) * scale, -box.min.y * scale + (isLumi ? .18 : 0), -(box.min.z + size.z / 2) * scale);
+      root.position.set(-(box.min.x + size.x / 2) * scale, -box.min.y * scale + (isLumi ? .22 : .10), -(box.min.z + size.z / 2) * scale);
       hat.userData.size = .34 / scale;
+      var bones = { body: null, neck: null, head: head, tail: null, tailTip: null, fl: null, fr: null, rl: null, rr: null, lureStem: null };
+      root.traverse(function(obj){
+        var nm = obj && obj.name;
+        if(!nm) return;
+        if(nm === 'Body') bones.body = obj;
+        else if(nm === 'Neck') bones.neck = obj;
+        else if(nm === 'Tail') bones.tail = obj;
+        else if(nm === 'TailTip') bones.tailTip = obj;
+        else if(nm === 'FlipperFL' || nm === 'FinL') bones.fl = obj;
+        else if(nm === 'FlipperFR' || nm === 'FinR') bones.fr = obj;
+        else if(nm === 'FlipperRL') bones.rl = obj;
+        else if(nm === 'FlipperRR') bones.rr = obj;
+        else if(nm === 'LureStem') bones.lureStem = obj;
+      });
       var mixer = new THREE.AnimationMixer(root), actions = {};
       REEF3D_SHELLY_CLIPS.forEach(function(name){
         var action = mixer.clipAction(clips[name]);
@@ -34664,7 +34720,8 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
         actions[name] = action;
       });
       var state = {
-        root: root, mixer: mixer, actions: actions, clips: clips, materials: mats, maps: maps,
+        root: root, mixer: mixer, actions: actions, clips: clips, materials: mats, maps: maps, bones: bones,
+        isLumi: isLumi, boneSlots: {},
         variant: isLumi ? 'crafted-lumi-1' : crafted ? 'crafted-organic-3' : 'natural-1',
         current: null, action: null, calm: false, lastX: view.guide.position.x,
         lastZ: view.guide.position.z, lastYaw: view.guide.rotation.y, turnUntil: 0,
@@ -34673,9 +34730,10 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
           var next = actions[name] || actions.Idle;
           if(this.action === next) return;
           var prev = this.action;
+          var fade = name === 'Swim' ? .08 : .20;
           next.reset().play();
-          if(prev) prev.crossFadeTo(next, .22, false);
-          else next.fadeIn(.22);
+          if(prev) prev.crossFadeTo(next, fade, false);
+          else next.fadeIn(fade);
           this.action = next;
           this.current = name;
         }
@@ -34769,13 +34827,64 @@ function coveSwimCalm(){if(SW.el&&SW.T&&SW.ex){try{swExSet(null);}catch(e){}}}
     if(wanted === 'Swim') state.action.timeScale = view.moving ? 2.4 / REEF3D_HOP_TIME_SCALE : Math.max(.75, Math.min(1.7, speed / 6));
     else state.action.timeScale = 1;
     state.mixer.update(Math.max(0, elapsed || 0));
+    // Post-mixer expressive skeletal mobility (non-accumulating additive Euler offsets so shell never distorts).
+    if(state.bones){
+      var T3 = window.THREE;
+      var tMob = now * .001;
+      var applyBoneAdd = function(key, bone, rx, ry, rz){
+        if(!bone || !bone.quaternion || !T3) return;
+        var slot = state.boneSlots[key] || (state.boneSlots[key] = { baseQ: new T3.Quaternion(), lastQ: null, tmpQ: new T3.Quaternion(), tmpE: new T3.Euler(0, 0, 0, 'YXZ') });
+        if(slot.lastQ && Math.abs(bone.quaternion.dot(slot.lastQ)) > 0.999998) bone.quaternion.copy(slot.baseQ);
+        else slot.baseQ.copy(bone.quaternion);
+        if(rx || ry || rz){
+          slot.tmpE.set(rx, ry, rz, 'YXZ');
+          slot.tmpQ.setFromEuler(slot.tmpE);
+          bone.quaternion.multiply(slot.tmpQ);
+        }
+        if(!slot.lastQ) slot.lastQ = new T3.Quaternion();
+        slot.lastQ.copy(bone.quaternion);
+      };
+      var ms = view._moveState;
+      var B = state.bones;
+      if(view.moving && ms && ms.active){
+        var air = ms.air || 0;
+        var ant = ms.anticipation || 0;
+        var lnd = ms.landing || 0;
+        var sweep = Math.sin(tMob * 16.0);
+        var stroke = Math.sin(air * Math.PI * 2.0);
+        var flLift = -0.18 * ant + 0.34 * stroke + 0.14 * sweep;
+        var frLift = -0.18 * ant + 0.34 * stroke - 0.14 * sweep;
+        applyBoneAdd('fl', B.fl, flLift * 0.65, 0.28 * sweep, flLift * 0.55);
+        applyBoneAdd('fr', B.fr, frLift * 0.65, -0.28 * sweep, -frLift * 0.55);
+        applyBoneAdd('rl', B.rl, 0.24 * Math.sin(tMob * 14.0), 0.16 * sweep, 0);
+        applyBoneAdd('rr', B.rr, -0.24 * Math.sin(tMob * 14.0), -0.16 * sweep, 0);
+        var lookTurn = Math.max(-0.42, Math.min(0.42, (ms.turnDelta || 0) * 0.45));
+        var neckPitch = -0.20 * ant - 0.22 * Math.sin(air * Math.PI) + 0.18 * lnd;
+        applyBoneAdd('neck', B.neck, neckPitch * 0.55, lookTurn * 0.45, 0);
+        applyBoneAdd('head', B.head, neckPitch * 0.45, lookTurn * 0.55, Math.sin(tMob * 8.0) * 0.05);
+        applyBoneAdd('body', B.body, 0.07 * Math.sin(air * Math.PI * 2.0), 0, Math.sin(tMob * 11.0) * 0.06);
+        applyBoneAdd('tail', B.tail, 0.08 * stroke, Math.sin(tMob * 14.0) * (state.isLumi ? 0.42 : 0.26), 0);
+        applyBoneAdd('tailTip', B.tailTip, 0, Math.sin(tMob * 14.0 - 0.7) * 0.36, 0);
+      } else {
+        var tread = Math.sin(tMob * 2.6);
+        applyBoneAdd('fl', B.fl, tread * 0.08, tread * 0.06, tread * 0.08);
+        applyBoneAdd('fr', B.fr, -tread * 0.08, -tread * 0.06, -tread * 0.08);
+        applyBoneAdd('rl', B.rl, -tread * 0.05, 0, 0);
+        applyBoneAdd('rr', B.rr, tread * 0.05, 0, 0);
+        applyBoneAdd('neck', B.neck, Math.sin(tMob * 1.9) * 0.05, 0, 0);
+        applyBoneAdd('head', B.head, Math.sin(tMob * 1.9 + 0.4) * 0.04, 0, Math.sin(tMob * 1.1) * 0.05);
+        applyBoneAdd('body', B.body, 0, 0, Math.sin(tMob * 1.2) * 0.025);
+        applyBoneAdd('tail', B.tail, 0, Math.sin(tMob * 2.8) * 0.12, 0);
+        applyBoneAdd('tailTip', B.tailTip, 0, Math.sin(tMob * 2.8 - 0.6) * 0.14, 0);
+      }
+    }
     // Living Eye Contact & Natural Blinks on Shelly's EyeL / EyeR bones!
     if(!state.eyes){
       state.eyes = [];
       state.root.traverse(function(o){ if(o && /^Eye[LR]$/i.test(o.name || '')) state.eyes.push({ bone: o, baseQ: null, lastQ: null, baseScale: null }); });
       state._eyeYaw = 0; state._eyePitch = 0;
     }
-    if(state.eyes.length && view && view.cam && view.cam.position){
+    if(!view.moving && ((view.frameN || 0) & 1) === 0 && state.eyes.length && view && view.cam && view.cam.position){
       var T = window.THREE;
       var sc = state._eyeSc || (state._eyeSc = {
         up: new T.Vector3(0, 1, 0), eyeP: new T.Vector3(), tgtP: new T.Vector3(), toTgt: new T.Vector3(),
@@ -38297,7 +38406,11 @@ var ReefCraftedWorld = (function(){
      below CSS resolution on a large screen to respect their pixel budget. */
   var R3Q_KEY = 'cc-3dq4', R3Q_MAX = 3;
   var R3Q_BUDGET = [1.6e6, 1.05e6, .7e6, .45e6];
-  var R3Q_TOUCH = (navigator.maxTouchPoints || 0) > 0;
+  var R3Q_TOUCH = (navigator.maxTouchPoints || 0) > 0 && (
+    typeof window === 'undefined' || !window.matchMedia ||
+    window.matchMedia('(pointer: coarse)').matches ||
+    (typeof innerWidth === 'number' && Math.min(innerWidth, typeof innerHeight === 'number' ? innerHeight : innerWidth) <= 900)
+  );
   R3.qMin = R3Q_TOUCH ? 2 : 0;
   R3.q = (function(){ try { var n = parseInt(localStorage.getItem(R3Q_KEY), 10); return n >= 0 && n <= R3Q_MAX ? Math.max(R3.qMin, n) : R3.qMin; } catch(e){ return R3.qMin; } })();
   function reef3dQRatio(q, encounter, pressure){
@@ -38309,7 +38422,9 @@ var ReefCraftedWorld = (function(){
   function reef3dQEncounter(view, active){
     view.renderer.setPixelRatio(reef3dQRatio(R3.q,active,!!(view.encounter && view.encounter.pixelPressure)));
     if(view.renderer && view.renderer.shadowMap){
-      var shE = !!(active && view.encounter && view.encounter.interior) || (R3.q < 2 && !!view.shadowCatcher);
+      var inInt = !!(active && view.encounter && view.encounter.interior);
+      var shE = inInt || (R3.q === 0 && !!view.shadowCatcher);
+      view.renderer.shadowMap.type = inInt ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
       if(view.renderer.shadowMap.enabled !== shE){
         view.renderer.shadowMap.enabled = shE;
         view.scene.traverse(function(o){ if(o.material) [].concat(o.material).forEach(function(m){ m.needsUpdate = true; }); });
@@ -38323,17 +38438,19 @@ var ReefCraftedWorld = (function(){
     if(!R3.qualityProbed){
       R3.qualityProbed = true;
       var gl = r.getContext(), debug = gl.getExtension('WEBGL_debug_renderer_info');
-      if(debug && /swiftshader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))){ R3.qMin = R3.q = q = 3; }
+      if(debug && /swiftshader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))){ R3.isSoftware = true; R3.qMin = R3.q = q = 3; }
     }
     r.setPixelRatio(reef3dQRatio(q,!!view.encounter,!!(view.encounter && view.encounter.pixelPressure)));
-    var sh = !!(view.encounter && view.encounter.interior) || (q < 2 && (!!view.shadowCatcher || !view.baked));
+    var inInt = !!(view.encounter && view.encounter.interior);
+    var sh = inInt || (q === 0 && (!!view.shadowCatcher || !view.baked));
+    r.shadowMap.type = inInt ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     if(r.shadowMap.enabled !== sh){
       r.shadowMap.enabled = sh; if(sh) r.shadowMap.needsUpdate = true;
       view.scene.traverse(function(o){ if(o.material) [].concat(o.material).forEach(function(m){ m.needsUpdate = true; }); });
     }
-    if(view.shadowCatcher) view.shadowCatcher.visible = sh && !(view.encounter && view.encounter.interior);
-    (view.rayList || view.rays || []).forEach(function(rm){ rm.visible = q < 2; });
-    view.every = q >= 3 ? 2 : 1; view.w = 0; view.qs = null; view.drawNext = null;
+    if(view.shadowCatcher) view.shadowCatcher.visible = sh && !inInt;
+    (view.rayList || view.rays || []).forEach(function(rm){ rm.visible = q < 1; });
+    view.every = (q >= 3 && (R3.isSoftware || R3Q_TOUCH)) ? 2 : 1; view.w = 0; view.qs = null; view.drawNext = null;
     if(view.post) view.post.on = q < 1 && reef3dPostWanted(q);
     reef3dShellyQuality(view);
   }
@@ -40394,7 +40511,7 @@ var ReefCraftedWorld = (function(){
     })();
     scene.add(new THREE.HemisphereLight(lightCfg.hTop, lightCfg.hBot, lightCfg.hInt));
     var sun = new THREE.DirectionalLight(lightCfg.sCol, lightCfg.sInt);
-    var smSz = (typeof innerWidth === 'number' && innerWidth < 768) ? 512 : 1024;
+    var smSz = 512;
     sun.castShadow = true; sun.shadow.mapSize.set(smSz, smSz);
     var sc = sun.shadow.camera, scHalf = ridFog === 'light' ? 9 : 16;
     sc.left = -scHalf; sc.right = scHalf; sc.top = scHalf; sc.bottom = -scHalf; sc.near = 2; sc.far = 52;
@@ -40422,9 +40539,9 @@ var ReefCraftedWorld = (function(){
       scene.add(interiorPointLight);
     }
     var rig = reef3dRig(scene), bake = {};
-    // Enable crisp PCFSoftShadowMap for dynamic hero cast shadows (Shelly, Kiko, residents, ?-cubes) onto
+    // Enable crisp PCFShadowMap for dynamic hero cast shadows (Shelly, Kiko, residents, ?-cubes) onto
     // a lightweight tinted ShadowMaterial floor catcher (updated throttled in reef3dFrame for 60 FPS!).
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
     sun.castShadow = true;
     var shSize = spaces.lighthouse ? 9 : (region && region.id === 'lagoon' ? 14 : 34);
     var shMat = new THREE.ShadowMaterial({ color: night ? '#0a2038' : '#183a60', opacity: night ? .16 : (region && region.id === 'lagoon' ? .20 : .22), transparent: true, depthWrite: false });
@@ -40849,7 +40966,7 @@ var ReefCraftedWorld = (function(){
         return c;
       })());
       var rayTex = new THREE.CanvasTexture(rayCanvas);
-      for(var ri = 0; ri < 7; ri++){
+      for(var ri = 0; ri < 4; ri++){
         var rm = new THREE.Mesh(new THREE.PlaneGeometry(2.2 + r() * 2.0, 18), new THREE.MeshBasicMaterial({ map: rayTex, color: night ? '#7fe0d6' : '#e6f9f0', transparent: true, opacity: night ? .05 : .11, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
         rm.position.set((r() - .5) * 20, 6.5, -4 - r() * 14); rm.rotation.set(0, (r() - .5) * .8, .32 + (r() - .5) * .1);
         rm.userData.base = rm.material.opacity; rm.userData.ph = r() * 6; rays.add(rm); rayList.push(rm);
@@ -40869,10 +40986,10 @@ var ReefCraftedWorld = (function(){
     var fishMixers = [], schools = [], schoolCols = night
       ? ['#4cf4ec', '#a282ff', '#ff78b4', '#58c4ff', '#ffd666', '#66f4b8', '#e688ff', '#54e8f8']
       : ['#ff6e42', '#ffd146', '#46c6f8', '#ff5488', '#ff9e44', '#5ef0d6', '#ffd670', '#84a8ff'];
-    var mobFish = R3.q >= 2, maxSchools = mobFish ? 3 : 8, maxGlbSchools = mobFish ? 1 : 3;
+    var mobFish = R3.q >= 2, maxSchools = mobFish ? 3 : 4, maxGlbSchools = mobFish ? 1 : 2;
     for(var sI = 0; !region && sI < maxSchools; sI++){
       var sch = { fish: [], ph: r() * 6, rad: 4.0 + r() * 3.8, h: 1.55 + (sI % 3) * 0.95 + r() * 0.55, spd: (.18 + r() * .12) * (sI % 2 ? -1 : 1), off: (r() - .5) * 14, hx: null, hz: null };
-      var perSchool = (models.fish1 && sI < maxGlbSchools) ? (mobFish ? 3 : 4) : (mobFish ? 4 : 6);
+      var perSchool = (models.fish1 && sI < maxGlbSchools) ? (mobFish ? 3 : 4) : (mobFish ? 4 : 4);
       for(var fI = 0; fI < perSchool; fI++){
         var fm = (sI < maxGlbSchools) ? reef3dModel(models, ['fish1', 'fish2', 'fish1'][sI], .36, kit.grad, schoolCols[sI]) : null, mx = null;
         if(fm){ // a real swimming fish: its own copy of the swim animation, started at a random point
@@ -41019,7 +41136,7 @@ var ReefCraftedWorld = (function(){
       pedMerged.userData.noFootprint = true;
       scene.add(pedMerged);
     }
-    deckObjs.forEach(function(o){ reef3dFootprint(o, blobList); if(o !== chestModel){ reef3dBakeObject(o, rig, bake); reef3dCompact(o); } });
+    deckObjs.forEach(function(o){ reef3dFootprint(o, blobList); if(o !== chestModel){ reef3dBakeObject(o, rig, bake); reef3dCompact(o); } o.traverse(function(c){ if(c.isMesh){ c.castShadow = false; c.receiveShadow = false; } }); });
     var blobs = reef3dBlobs(blobList, blobMat, groundY); if(blobs) scene.add(blobs);
     if(!crafted && !night && !region) reef3dCoveDetail(dress);
     scene.add(reef3dMerge(statics, rig, bake, (R3.q >= 2 && !region) ? 1200 : undefined));
@@ -42681,7 +42798,7 @@ var ReefCraftedWorld = (function(){
   function reef3dQBlockEffectivePos(view, s, projCam, out){
     var used = !!(s.qb && s.qb.userData && s.qb.userData.used);
     var qy0 = (used ? (REEF3D_QY - .12) : REEF3D_QY) + (s.y || 0), qx = s.x, qy = qy0, qz = s.z, qScale = 1;
-    if(view.at === s.i) qy += 1.06;
+    if(view.at === s.i) qy += 1.55;
     if(view.crab && view._crabTile === s.i) qy += 0.95;
     if(view && view.regionPeople && !view.regionPeople.disposed && view.regionPeople.stall && view.at !== s.i){
       var stSh = reef3dQBlockStallShift(view, s, projCam, qx, qy, qz, qScale, view._qbStOut || (view._qbStOut = {}));
@@ -43459,7 +43576,9 @@ var ReefCraftedWorld = (function(){
           }
         }
       }
-      cp.y += (crabY - cp.y) * (calm ? 1 : Math.min(1, dt * 10));   // the crab keeps to her level (stairs, the hold, sand curb)
+      var kikoHop = (!entering && !calm && dist > .25) ? Math.min(.28, dist * .12) * Math.abs(Math.sin(t * 12)) : 0;
+      var targetCrabY = crabY + kikoHop;
+      cp.y += (targetCrabY - cp.y) * (calm ? 1 : Math.min(1, dt * 12));   // the crab keeps to her level and hops cleanly over tile rims
       if(entering && dist < .3){ view.crab.userData.entering = false; view.crabBusy = false; reef3dCrabAct(view, 'Dance', true); }
       var walking = dist > .25 && !calm;
       if(walking){
@@ -43509,8 +43628,13 @@ var ReefCraftedWorld = (function(){
       var qBaseY = ((s.qb.userData && s.qb.userData.used) ? (REEF3D_QY - .12) : REEF3D_QY) + (s.y || 0);
       if(calm) s.qb.position.y = qBaseY;
       var onHere = view.at === s.i, crabHere = !onHere && crabSpot && crabSpot.onTile && crabSpot.tileIndex === s.i;
-      var want = onHere ? 1.06 : (crabHere ? 0.42 : 0);
-      s.qLift = s.qLift == null || calm ? want : s.qLift + (want - s.qLift) * Math.min(1, (dt || .016) * 6);
+      var dShQ = Math.hypot(g.x - s.x, g.z - s.z);
+      var msQ = view._moveState;
+      var onRouteQ = !!(msQ && msQ.active && (msQ.fromIdx === s.i || msQ.toIdx === s.i));
+      var nearShelly = !onHere && (dShQ < 2.65 || onRouteQ);
+      var want = onHere ? 1.55 : (nearShelly ? 1.85 : (crabHere ? 0.95 : 0));
+      var qRate = (s.qLift != null && want > s.qLift) ? 18 : 6;
+      s.qLift = s.qLift == null || calm ? want : s.qLift + (want - s.qLift) * Math.min(1, (dt || .016) * qRate);
       if(Math.abs(want - s.qLift) < .002) s.qLift = want;
       // Anchor every Coral Cove & region "?" / star cube strictly centered over its tile center (maxXZShift = 0.00).
       s.qb.position.x = s.x;
@@ -43519,10 +43643,16 @@ var ReefCraftedWorld = (function(){
       var occludes = false;
       // Keep every "?" block cleanly clear of Bok's stall awning/roof with vertical-only lift (dx = dz = 0).
       if(hasStallQB && !onHere){
-        if(view.moving || ((view.frameN || 0) % 4 === 0) || s.qStDy == null) reef3dQBlockStallShift(view, s, coveCam, s.x, qBaseY + s.qLift, s.z, 1, stShiftOut);
+        var stObj = view.regionPeople.stall, stP = stObj.position;
+        var stCacheKey = view.at + '|' + stP.x.toFixed(1) + ',' + stP.z.toFixed(1);
+        if(s._qStallCacheKey !== stCacheKey || s.qStDy == null){
+          s._qStallCacheKey = stCacheKey;
+          reef3dQBlockStallShift(view, s, coveCam, s.x, qBaseY + s.qLift, s.z, 1, stShiftOut);
+          s._qStallTargetDy = stShiftOut.dy;
+        }
         var stEase = s.qStDy == null || calm ? 1 : Math.min(1, (dt || .016) * 10);
         s.qStDx = 0;
-        s.qStDy = s.qStDy == null ? stShiftOut.dy : s.qStDy + (stShiftOut.dy - s.qStDy) * stEase;
+        s.qStDy = s.qStDy == null ? (s._qStallTargetDy || 0) : s.qStDy + ((s._qStallTargetDy || 0) - s.qStDy) * stEase;
         s.qStDz = 0;
         s.qb.position.y += s.qStDy;
       } else if(s.qStDx || s.qStDy || s.qStDz){
@@ -43542,8 +43672,8 @@ var ReefCraftedWorld = (function(){
     // Keep it light on the iPad: full speed while something is moving, half speed when it's calm,
     // and shadows recalculated only while Shelly moves or now and then for the fish.
     view.frameN = (view.frameN || 0) + 1;
-    var shBusy = view.moving || !!view.emote || !!view.dice;
-    if(view.renderer.shadowMap.enabled && (view.frameN === 2 || (shBusy && view.frameN % 3 === 0) || view.frameN % 24 === 0)) view.renderer.shadowMap.needsUpdate = true;
+    var shBusy = view.moving || !!view.dice;
+    if(view.renderer.shadowMap.enabled && (view.frameN === 2 || (shBusy && view.frameN % 6 === 0) || view.frameN % 48 === 0)) view.renderer.shadowMap.needsUpdate = true;
     if(view.camPan && !calm){
       var cp0 = view.camPan, cpk = Math.min(1, (now - cp0.t0) / cp0.dur);
       if(cpk >= 1){ view.camPan = null; }
@@ -43703,7 +43833,7 @@ var ReefCraftedWorld = (function(){
       view.tick = (view.tick || 0) + 1;
       if(window.__reefTx && !window.__reefTxLive){ if(view.qs) view.qs.hold = now + 800; view.drawNext = null; }
       else {
-        var fps = view.every === 2 || (view.idle && R3.q >= 2) ? 30 : 60;
+        var fps = (view.moving || view.dice || view.emote || !view.idle) ? 60 : (view.every === 2 ? 30 : 60);
         if(reef3dDrawDue(view, now, fps)){ reef3dFrame(view, now); reef3dQTick(view, now); }
       }
       view.raf = requestAnimationFrame(tick);
@@ -43963,7 +44093,7 @@ var ReefCraftedWorld = (function(){
     // bonk: crouch, jump straight up into the ? block, drop back down and land
     bonk: { dur: 950, pose: function(p, q){
       var a = reef3dSeg(p, 0, .16), j = reef3dSeg(p, .16, .42), f = reef3dSeg(p, .46, .78), l = reef3dSeg(p, .78, 1);
-      var top = Math.max(.55, REEF3D_QY + 1.06 - 1.15);   // the height where her head meets the lifted block
+      var top = Math.max(.55, REEF3D_QY + 1.55 - 1.35);   // the height where her head meets the lifted block
       q.y = p < .42 ? top * (1 - Math.pow(1 - j, 2)) : p < .46 ? top : top * (1 - f * f);
       q.sy = 1 - .24 * reef3dBounce(a) + .2 * reef3dBounce(j) - .14 * reef3dBounce(reef3dSeg(p, .42, .5)) - .2 * reef3dBounce(l);
       q.rx = -.3 * reef3dBounce(j); q.flap = p > .16 && p < .8 ? 1 : 0; q.eyes = p > .44 ? .4 : 1;
@@ -44005,11 +44135,12 @@ var ReefCraftedWorld = (function(){
     var body = view.guide.userData.body, g = view.guide, shelly = !!g.userData.shelly;
     function angTo(a, b){ return Math.atan2(Math.sin(b - a), Math.cos(b - a)); }
     function hop(){
-      var a = view.spaces[i ? route[i - 1] : from], b = view.spaces[route[i]], t0 = performance.now();
+      var fromIdx = i ? route[i - 1] : from, toIdx = route[i];
+      var a = view.spaces[fromIdx], b = view.spaces[toIdx], t0 = performance.now();
       var distance = Math.hypot(b.x - a.x, b.z - a.z);
-      var dur = Math.max(590, Math.min(860, 540 + distance * 66));
-      // Buoyant Lighthouse-inspired leaping arc so flat-board hops feel lively & sweeping instead of stiff!
-      var hgt = shelly ? Math.max(.88, Math.min(1.18, .78 + distance * .055)) : .92;
+      var dur = Math.max(590, Math.min(860, 540 + distance * 65));
+      // Buoyant leaping arc so Shelly/Lumi clear tiles, terrain, and nearby objects cleanly
+      var hgt = shelly ? Math.max(1.08, Math.min(1.42, .96 + distance * .065)) : 1.05;
       var ship = view.spaces.ship;
       if(ship && (Math.abs(a.x) < ship.half) !== (Math.abs(b.x) < ship.half)){
         // At the crossing, horizontal progress is u, so the arc must clear
@@ -44024,16 +44155,17 @@ var ReefCraftedWorld = (function(){
       try { Sound.bloop(400 + Math.min(i, 8) * 45, 0, .035); } catch(e){}
       (function step(now){
         // A removed or replaced board cannot receive another landing callback.
-        if(R3.view !== view || (view.wrap && !view.wrap.isConnected)){ view.moving = false; return; }
+        if(R3.view !== view || (view.wrap && !view.wrap.isConnected)){ view.moving = false; view._moveState = null; return; }
         var p = Math.max(0, Math.min(1, (now - t0) / dur));
         var c = .15, l = .84;
         var air = p < c ? 0 : p < l ? (p - c) / (l - c) : 1;
         // Snappy horizontal launch with smooth cushioned arrival
         var travel = air * air * (3 - 2 * air);
         var arc = Math.pow(Math.sin(Math.PI * air), .86);
-        g.position.set(a.x + (b.x - a.x) * travel, .3 + (a.y || 0) + ((b.y || 0) - (a.y || 0)) * travel, a.z + (b.z - a.z) * travel);
+        var gx = a.x + (b.x - a.x) * travel, gz = a.z + (b.z - a.z) * travel;
+        var gy = .3 + (a.y || 0) + ((b.y || 0) - (a.y || 0)) * travel;
+        g.position.set(gx, gy, gz);
         g.rotation.y = ry0 + turnDelta * reef3dEase(Math.min(1, p / .48));
-        body.position.y = hgt * arc;
         // Full-body Nintendo-style 4-phase choreography: eager crouch -> nose-up swim-leap & turn bank -> graceful dive-in -> springy cushioned landing!
         var anticipation = p < c ? Math.sin(Math.PI * (p / c)) : 0;
         var landP = p > l ? (p - l) / (1 - l) : 0;
@@ -44045,13 +44177,23 @@ var ReefCraftedWorld = (function(){
         var bankTurn = Math.max(-0.28, Math.min(0.28, -0.24 * turnDelta)) * airPulse;
         var swimSway = (p >= c && p <= l) ? (0.09 * Math.sin(air * Math.PI * 2)) : 0;
         body.rotation.z = bankTurn + swimSway;
-        var sqY = -0.14 * anticipation + 0.11 * airPulse - 0.15 * landing + 0.045 * landRebound;
-        var sqXZ = 1 - sqY * 0.54;
-        body.scale.set(sqXZ, 1 + sqY, sqXZ);
-        var headBone = view.guide.userData.parts && view.guide.userData.parts.neck;
-        if(headBone && shelly){
-          headBone.rotation.x = -0.18 * anticipation - 0.12 * airPulse + 0.14 * landing;
+        var bodyY = hgt * arc;
+        if(p >= c && p <= l){
+          // Pitch/bank ground-clearance lift so nose/flippers never dip into tiles or terrain
+          bodyY += Math.max(0, body.rotation.x) * .28 + Math.abs(body.rotation.z) * .16;
+          if(typeof view.groundY === 'function' && !(view.spaces && view.spaces.lighthouse)){
+            var midFloor = view.groundY(gx, gz) + .38;
+            var minWorldY = Math.max((a.y || 0) + .30, (b.y || 0) + .30, midFloor) + .35 * arc;
+            if(gy + bodyY < minWorldY) bodyY = minWorldY - gy;
+          }
+          body.scale.set(1, 1, 1);
+        } else {
+          var sqY = -0.14 * anticipation - 0.15 * landing + 0.045 * landRebound;
+          var sqXZ = 1 - sqY * 0.54;
+          body.scale.set(sqXZ, 1 + sqY, sqXZ);
         }
+        body.position.y = bodyY;
+        view._moveState = { active: true, fromIdx: fromIdx, toIdx: toIdx, p: p, air: air, travel: travel, arc: arc, turnDelta: turnDelta, anticipation: anticipation, landing: landing, stepIdx: i, steps: steps };
         if(p < 1) return requestAnimationFrame(step);
         body.position.y = 0; body.rotation.x = 0; body.rotation.z = 0; body.scale.set(1, 1, 1); g.rotation.y = ry1;
         i++; view.at = route[i - 1];
@@ -44059,8 +44201,8 @@ var ReefCraftedWorld = (function(){
         else if(!shelly) reef3dPuff(view, b);
         if(onHop) try { onHop(steps - i); } catch(e){}
         // A landing callback can itself remove the board.
-        if(R3.view !== view || (view.wrap && !view.wrap.isConnected)){ view.moving = false; return; }
-        if(i < steps) hop(); else { view.moving = false; done(); }
+        if(R3.view !== view || (view.wrap && !view.wrap.isConnected)){ view.moving = false; view._moveState = null; return; }
+        if(i < steps) hop(); else { view.moving = false; view._moveState = null; done(); }
       })(t0);
     }
     hop();
@@ -59944,6 +60086,16 @@ var ReefCraftedWorld = (function(){
     if(typeof player.root.getWorldQuaternion!=='function') return;
     var actor=state && state.target && state.target.object;
     if(!actor) return;
+    if(!inEncounter && view){
+      var fN = view.frameN || 0;
+      if(state._gazeIdx == null) state._gazeIdx = (Math.abs(Math.round((actor.position.x || 0) * 3 + (actor.position.z || 0) * 5))) & 1;
+      if((fN & 1) !== state._gazeIdx && player._gazeSettled) return;
+      var camP0 = view.cam && view.cam.position;
+      if(camP0){
+        var cdx = camP0.x - actor.position.x, cdz = camP0.z - actor.position.z;
+        if(cdx * cdx + cdz * cdz > 22 * 22 && player._gazeSettled) return;
+      }
+    }
     if(!player._gazeResolved){
       player._gazeBone=regionResidentFindGazeBone(player.root);
       player._rigBones=regionResidentFindRigBones(player.root);
@@ -60082,7 +60234,7 @@ var ReefCraftedWorld = (function(){
     }
     // 2. Apply active 3D Eyeball tracking + natural periodic blinking on Eye.L / Eye.R!
     if(eyeBones.length){
-      actor.updateMatrixWorld(true);
+      if(bone) bone.updateMatrixWorld(false);
       var blinkPeriod=4.1+(Math.abs(phase)*0.65);
       var blinkPhase=(tSec+phase*1.3)%blinkPeriod;
       var blinkAmt=(!calmNow && blinkPhase<.14) ? Math.sin((blinkPhase/.14)*Math.PI) : 0;
@@ -60188,14 +60340,22 @@ var ReefCraftedWorld = (function(){
   }
   function regionResidentTick(view,now){
     var states=regionResidentStates(view);
+    if(!states.length) return;
     // Give the current encounter its close asset before another near-board
     // resident claims the single global fetch/parse transaction.
-    states.forEach(function(state){
-      if(regionResidentAlive(view,state) && view.encounter && view.encounter.actor===state.target.object &&
-         !view.parked && view.wrap.isConnected && !document.hidden) regionResidentCloseRequest(view,state);
-    });
-    // Prioritize region hosts ahead of the shopkeeper so hosts claim the
-    // single global fetch/parse slot first on regions like Lighthouse.
+    for(var si=0;si<states.length;si++){
+      var st0=states[si];
+      if(regionResidentAlive(view,st0) && view.encounter && view.encounter.actor===st0.target.object &&
+         !view.parked && view.wrap.isConnected && !document.hidden) regionResidentCloseRequest(view,st0);
+    }
+    var anyPending=false;
+    for(var pi=0;pi<states.length;pi++){
+      if(!states[pi].root && !states[pi].failed){ anyPending=true; break; }
+    }
+    if(!anyPending){
+      for(var ai=0;ai<states.length;ai++) regionResidentTickOne(view,states[ai],now,null);
+      return;
+    }
     // Visibility-first: on-screen residents claim the slot before off-screen
     // ones, then nearest to the guide, then hosts ahead of shopkeepers.
     var gp=view.guide && view.guide.position;
@@ -63941,20 +64101,24 @@ var ReefCraftedWorld = (function(){
     // Living animal idle animation for ALL non-GLB procedural residents too (host, Bok, and every Harbor Town resident!)
     if(!(typeof reefCalm==='function' && reefCalm())){
       var tL=now*.001;
-      var glbSet=new Set((p.residents||[]).filter(function(r){ return r && r.target && r.detailed && r.root; }).map(function(r){ return r.target.object; }));
-      var animTargets=[];
-      if(p.actor) animTargets.push({ obj:p.actor, baseY:typeof p.actorBaseY==='number'?p.actorBaseY:(p.shop.y||0), arm:p.arm });
-      if(p.marker) animTargets.push({ obj:p.marker, baseY:p.marker.userData._animBaseY!=null?p.marker.userData._animBaseY:(p.marker.userData._animBaseY=p.marker.position.y) });
-      (p.towns||[]).forEach(function(tw){ if(tw && tw.object) animTargets.push({ obj:tw.object, baseY:tw.object.userData._animBaseY!=null?tw.object.userData._animBaseY:(tw.object.userData._animBaseY=tw.object.position.y) }); });
-      animTargets.forEach(function(at, idx){
-        if(glbSet.has(at.obj) || !at.obj.visible) return;
-        var ph=idx*1.37+(at.obj.position.x*.4), bs=at.obj.userData._animBaseScale || (at.obj.userData._animBaseScale=at.obj.scale.y || 1);
+      function animProc(obj, baseY, arm, idx){
+        if(!obj || !obj.visible || (obj.userData && obj.userData.hasResidentGlb)) return;
+        var ph=idx*1.37+(obj.position.x*.4), bs=obj.userData._animBaseScale || (obj.userData._animBaseScale=obj.scale.y || 1);
         var br=Math.sin(tL*2.5+ph), sw=Math.sin(tL*1.45+ph);
-        at.obj.position.y=at.baseY+Math.max(0, Math.sin(tL*1.8+ph)*.055);
-        at.obj.rotation.z=sw*.048;
-        at.obj.scale.set(bs*(1-.024*br), bs*(1+.032*br), bs*(1-.024*br));
-        if(at.arm) at.arm.rotation.z=Math.sin(tL*2.2+ph)*.18;
-      });
+        obj.position.y=baseY+Math.max(0, Math.sin(tL*1.8+ph)*.055);
+        obj.rotation.z=sw*.048;
+        obj.scale.set(bs*(1-.024*br), bs*(1+.032*br), bs*(1-.024*br));
+        if(arm) arm.rotation.z=Math.sin(tL*2.2+ph)*.18;
+      }
+      var idxA=0;
+      if(p.actor) animProc(p.actor, typeof p.actorBaseY==='number'?p.actorBaseY:(p.shop.y||0), p.arm, idxA++);
+      if(p.marker) animProc(p.marker, p.marker.userData._animBaseY!=null?p.marker.userData._animBaseY:(p.marker.userData._animBaseY=p.marker.position.y), null, idxA++);
+      if(p.towns){
+        for(var twi=0; twi<p.towns.length; twi++){
+          var tw=p.towns[twi];
+          if(tw && tw.object) animProc(tw.object, tw.object.userData._animBaseY!=null?tw.object.userData._animBaseY:(tw.object.userData._animBaseY=tw.object.position.y), null, idxA++);
+        }
+      }
     }
   }
   function regionPeopleApproach(view,person){
@@ -71236,14 +71400,14 @@ var JamboreeVisuals = (function(){
     caus1.position.set(center.x, 0.05, center.z);
     caus2.position.set(center.x, 0.06, center.z);
     caus2.rotation.y = 0.65;
+    caus2.visible = false;
     var initRid = view && view.region && view.region.id;
     if(initRid === 'captain' || initRid === 'light' || initRid === 'town' || initRid === 'beach' || initRid === 'caves'){
       caus1.visible = false;
-      caus2.visible = false;
       foam.visible = false;
       if(initRid === 'captain' || initRid === 'light' || initRid === 'town' || initRid === 'caves') glints.visible = false;
     }
-    group.add(caus1, caus2);
+    group.add(caus1);
 
     st.root.add(group);
     st.ocean = {
@@ -71355,8 +71519,8 @@ var JamboreeVisuals = (function(){
     var beamTex = makeBeamTex(THREE, st);
     var glowTex = makeSoftGlowTex(THREE, st);
 
-    var isMobJv = typeof R3 !== 'undefined' && R3.q >= 2;
-    // 1. Soft additive diagonal sunbeams (6 meshes on desktop; hidden on mobile GPU to save fill-rate & draw calls)
+    var isMobJv = typeof R3 !== 'undefined' && R3.q >= 1;
+    // 1. Soft additive diagonal sunbeams (3 meshes on top-tier desktop; hidden on q >= 1 to save fill-rate & draw calls)
     var rayGroup = new THREE.Group();
     rayGroup.name = 'jv-godrays';
     if(!isMobJv){
@@ -71366,7 +71530,7 @@ var JamboreeVisuals = (function(){
         depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false
       }));
       var rayOffsets = [
-        [-8, -6], [6, -10], [-14, 4], [12, 6], [0, -16], [16, -2]
+        [-8, -6], [6, -10], [12, 6]
       ];
       for(var r = 0; r < rayOffsets.length; r++){
         var rm = makeNoRaycast(new THREE.Mesh(rayGeo, rayMat));
@@ -71486,6 +71650,8 @@ var JamboreeVisuals = (function(){
     beaconGroup.add(coneMesh, coreSprite);
     beaconGroup.position.set(center.x - 14, 14.5, center.z - 18);
     beaconGroup.rotation.x = 0.16;
+    var showBeaconInit = (initRid === 'light') || (!initRid && !!(view && view.night));
+    beaconGroup.visible = showBeaconInit;
     st.root.add(beaconGroup);
 
     // 7. Subtle aurora / sky-glow ribbon dome (1 mesh)
@@ -71496,6 +71662,7 @@ var JamboreeVisuals = (function(){
     }));
     var skyRibbon = makeNoRaycast(new THREE.Mesh(skyRibbonGeo, skyRibbonMat));
     skyRibbon.position.set(center.x, 22, center.z);
+    skyRibbon.visible = false;
     st.root.add(skyRibbon);
 
     st.rays = { group: rayGroup, mat: rayMat };
@@ -71825,14 +71992,21 @@ var JamboreeVisuals = (function(){
         st.tmpColor.setHex(wt.skyGlow);
         st.skyRibbon.mat.color.lerp(st.tmpColor, lerpK);
         st.skyRibbon.mat.opacity += (wt.auroraOp - st.skyRibbon.mat.opacity) * lerpK;
-        if(!calm && st.skyRibbon.mesh) st.skyRibbon.mesh.rotation.y = t * 0.03;
+        if(st.skyRibbon.mesh){
+          st.skyRibbon.mesh.visible = st.skyRibbon.mat.opacity > 0.015;
+          if(st.skyRibbon.mesh.visible && !calm) st.skyRibbon.mesh.rotation.y = t * 0.03;
+        }
       }
       if(st.constellations && st.constellations.starMat){
         var sop = wt.starOp * (calm ? 1.0 : (0.85 + 0.15 * Math.sin(t * 1.4)));
         st.constellations.starMat.opacity += (sop - st.constellations.starMat.opacity) * lerpK;
-        if(st.constellations.lineMat) st.constellations.lineMat.opacity += (sop * 0.55 - st.constellations.lineMat.opacity) * lerpK;
-        for(var gi = 0; gi < (st.constellations.glyphMats || []).length; gi++){
-          st.constellations.glyphMats[gi].opacity += (sop * 0.85 - st.constellations.glyphMats[gi].opacity) * lerpK;
+        var showConst = st.constellations.starMat.opacity > 0.015;
+        if(st.constellations.group) st.constellations.group.visible = showConst;
+        if(showConst){
+          if(st.constellations.lineMat) st.constellations.lineMat.opacity += (sop * 0.55 - st.constellations.lineMat.opacity) * lerpK;
+          for(var gi = 0; gi < (st.constellations.glyphMats || []).length; gi++){
+            st.constellations.glyphMats[gi].opacity += (sop * 0.85 - st.constellations.glyphMats[gi].opacity) * lerpK;
+          }
         }
       }
     }
@@ -71990,9 +72164,13 @@ var JamboreeVisuals = (function(){
       }
     }
 
-    // 8. Slowly sweeping Lighthouse Fresnel light beam
-    if(st.beacon && !calm){
-      st.beacon.group.rotation.y = t * 0.22;
+    // 8. Slowly sweeping Lighthouse Fresnel light beam (only visible on Lighthouse or Midnight Reef)
+    if(st.beacon && st.beacon.group){
+      var bRid = view && view.region && view.region.id;
+      st.beacon.group.visible = (bRid === 'light') || (!bRid && !!(view && view.night));
+      if(st.beacon.group.visible && !calm){
+        st.beacon.group.rotation.y = t * 0.22;
+      }
     }
   }
 
@@ -74544,14 +74722,19 @@ var JamboreeRegions = (function(){
     for(var i = 0; i < items.length; i++){
       var cx = null, cz = null;
       if(Array.isArray(view.spaces) && view.spaces.length > 6){
-        // Place each night-market cart along the open promenade near mid/far loop spaces (strictly clear of pergola & obstacles!)
+        var cxLoop = 0, czLoop = 0;
+        for(var li0 = 0; li0 < view.spaces.length; li0++){ cxLoop += view.spaces[li0].x; czLoop += view.spaces[li0].z; }
+        cxLoop /= view.spaces.length; czLoop /= view.spaces.length;
+        // Place each night-market cart along the outer building promenade (strictly away from the inner harbor canal!)
         for(var ci = 4 + i * 3; ci < view.spaces.length && cx === null; ci++){
           var sA = view.spaces[ci], sB = view.spaces[(ci + 1) % view.spaces.length];
           if(!sA || !sB) continue;
           var tdx = sB.x - sA.x, tdz = sB.z - sA.z, tL = Math.hypot(tdx, tdz) || 1;
           var rnx = -tdz / tL, rnz = tdx / tL;
+          var dA = Math.hypot(sA.x - cxLoop, sA.z - czLoop);
           for(var sd = 1; sd >= -1; sd -= 2){
             var tx = sA.x + rnx * sd * 3.4, tz = sA.z + rnz * sd * 3.4;
+            if(Math.hypot(tx - cxLoop, tz - czLoop) <= dA + 1.5) continue;
             if(townSpotClear(tx, tz, 2.55, 1.35) && placedCarts.every(function(p){ return Math.hypot(p[0] - tx, p[1] - tz) >= 2.2; })){
               cx = tx; cz = tz; break;
             }
@@ -76463,13 +76646,15 @@ window.JamboreeRegions = JamboreeRegions;
     }
     if(!show) return;
     var parcel = new window.THREE.Group();
+    parcel.add(jpMesh(new window.THREE.BoxGeometry(0.30, 0.04, 0.34), jpMat('#7f5539'), 0, -0.10, 0));
     parcel.add(jpMesh(new window.THREE.BoxGeometry(0.28, 0.22, 0.28), jpMat('#f4a261', { emissive: '#f4a261', emissiveIntensity: 0.14 }), 0, 0, 0));
     parcel.add(jpMesh(new window.THREE.BoxGeometry(0.3, 0.05, 0.08), jpMat('#e63946'), 0, 0, 0));
     parcel.add(jpMesh(new window.THREE.BoxGeometry(0.08, 0.05, 0.3), jpMat('#e63946'), 0, 0, 0));
     parcel.add(jpMesh(new window.THREE.SphereGeometry(0.06, 8, 6), jpMat('#ffd166', { emissive: '#ffd166', emissiveIntensity: 0.35 }), 0, 0.14, 0));
-    parcel.position.set(0.58, 0.72, -0.35);
-    parcel.userData.baseY = 0.72;
-    view.guide.add(parcel);
+    var mount = (view.guide.userData && view.guide.userData.body) || view.guide;
+    parcel.position.set(0, 1.12, -0.06);
+    parcel.userData.baseY = 1.12;
+    mount.add(parcel);
     ctx.parcelGroup = parcel;
   }
 
@@ -76871,8 +77056,7 @@ window.JamboreeRegions = JamboreeRegions;
       lan.position.y = lan.userData.baseY + (calm ? 0.1 : Math.sin(t * 1.4 + lan.userData.phase) * 0.25 + (t % 4) * 0.15);
     });
     if(ctx.parcelGroup && !calm){
-      ctx.parcelGroup.position.y = (ctx.parcelGroup.userData.baseY || 0.72) + Math.sin(t * 3.1) * 0.06;
-      ctx.parcelGroup.rotation.y += step * 0.9;
+      ctx.parcelGroup.position.y = (ctx.parcelGroup.userData.baseY || 1.12) + Math.sin(t * 2.6) * 0.015;
     }
   }
 
