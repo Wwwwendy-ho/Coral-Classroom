@@ -28,7 +28,15 @@ var OFFLINE_PACK_FILES = FILES.filter(function (f) { return DEFERRED_SONGS.test(
   'assets/models/restaurant-otter.glb', 'assets/models/shop-octopus.glb',
   'assets/models/taxi-squid.glb', 'assets/models/subway-ray.glb',
   'assets/models/hotel-whale.glb', 'assets/models/pharmacy-shrimp.glb',
-  'assets/models/friend-seal.glb', 'assets/audio/cast/manifest.json'
+  'assets/models/friend-seal.glb', 'assets/audio/cast/manifest.json',
+  'assets/models/props/hat-straw_hat.glb', 'assets/models/props/hat-captain_cap.glb',
+  'assets/models/props/hat-flower_lei.glb', 'assets/models/props/hat-bistro_beret.glb',
+  'assets/models/props/hat-pearl_crown.glb', 'assets/models/props/hat-star_beret.glb',
+  'assets/models/props/decor-teacup_statue.glb', 'assets/models/props/decor-mini_lighthouse.glb',
+  'assets/models/props/decor-origami_boat.glb', 'assets/models/props/decor-crystal_chime.glb',
+  'assets/models/props/decor-coral_lantern.glb', 'assets/models/props/decor-pearl_fountain.glb',
+  'assets/models/props/prop-signboard.glb', 'assets/models/props/prop-bulletin-board.glb',
+  'assets/models/props/prop-bookshelf.glb'
 ]);
 
 self.addEventListener('install', function (e) {

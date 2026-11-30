@@ -85,6 +85,9 @@
   function disposeGroup(grp){
     if(!grp) return;
     grp.traverse(function(o){
+      for(var q = o; q; q = q.parent){
+        if(q.userData && q.userData.isHeroPropGlb) return;
+      }
       if(o.geometry && typeof o.geometry.dispose === 'function') o.geometry.dispose();
       if(o.material){
         (Array.isArray(o.material) ? o.material : [o.material]).forEach(function(m){
@@ -196,6 +199,10 @@
     var k = ((slot.userData && slot.userData.size) || 0.34) / 0.34 * (scaleBoost || 1.45);
     hat.scale.setScalar(k);
     slot.add(hat);
+    if(root.HeroPropsLoader && typeof root.HeroPropsLoader.upgradeAnchor === 'function'){
+      var glbScale = (scaleBoost && scaleBoost < 1) ? 1.15 : 0.62;
+      root.HeroPropsLoader.upgradeAnchor(hat, normalizeHatId(hatId), { scale: glbScale });
+    }
     return true;
   }
 
@@ -293,11 +300,37 @@
 
   function syncDecor(view){
     if(!view || !view.scene || !root.THREE) return;
-    if(view.region && view.region.id && view.region.id !== 'cove') return;
+    var rid = view.region && view.region.id ? view.region.id : 'cove';
+    if(rid !== 'cove' && rid !== 'lagoon') return;
     if(view._ccDecorGroup){
       if(view._ccDecorGroup.parent) view._ccDecorGroup.parent.remove(view._ccDecorGroup);
       disposeGroup(view._ccDecorGroup);
       view._ccDecorGroup = null;
+    }
+    if(rid === 'lagoon'){
+      if(root.HeroPropsLoader && typeof root.HeroPropsLoader.upgradeAnchor === 'function'){
+        var lGrp = new root.THREE.Group();
+        lGrp.name = 'LagoonBookshelf';
+        var shelfAnchor = new root.THREE.Group();
+        var sp0 = view.spaces && view.spaces[0];
+        var lx = (sp0 ? sp0.x : 0) - 2.9, lz = (sp0 ? sp0.z : 0) - 3.6;
+        if(Array.isArray(view.spaces)){
+          for(var st = 0; st < 6; st++){
+            var close = view.spaces.some(function(s){ return Math.hypot(lx - s.x, lz - s.z) < 2.2; });
+            if(!close) break;
+            lx -= 0.7; lz -= 0.6;
+          }
+        }
+        var lSy = (typeof reef3dSurfaceY === 'function') ? reef3dSurfaceY(lx, lz) : 0;
+        if(!isFinite(lSy)) lSy = 0;
+        shelfAnchor.position.set(lx, Math.max(0, lSy), lz);
+        shelfAnchor.rotation.y = 0.45;
+        lGrp.add(shelfAnchor);
+        view.scene.add(lGrp);
+        view._ccDecorGroup = lGrp;
+        root.HeroPropsLoader.upgradeAnchor(shelfAnchor, 'bookshelf', { scale: 1.05 });
+      }
+      return;
     }
     var ws = root.WorldState && typeof root.WorldState.get === 'function' ? root.WorldState.get() : null;
     var items = ws && Array.isArray(ws.homeIsland) ? ws.homeIsland : [];
@@ -316,6 +349,9 @@
       mesh.position.set(pt.x, Math.max(0, sy), pt.z);
       mesh.rotation.y = pt.rot || 0;
       grp.add(mesh);
+      if(root.HeroPropsLoader && typeof root.HeroPropsLoader.upgradeAnchor === 'function'){
+        root.HeroPropsLoader.upgradeAnchor(mesh, id, { scale: 0.92 });
+      }
     });
     view.scene.add(grp);
     view._ccDecorGroup = grp;

@@ -378,6 +378,19 @@
       grp.add(hit);
       hitMeshes.push(hit);
       if(view.hitables) view.hitables.push(hit);
+      if(p.def.id === 'cove-bulletin' && root.HeroPropsLoader && typeof root.HeroPropsLoader.spawn === 'function'){
+        (function(pos){
+          root.HeroPropsLoader.spawn('bulletin-board', {
+            scale: 0.78,
+            pos: { x: pos.x, y: pos.y, z: pos.z },
+            rotY: pos.yaw
+          }).then(function(inst){
+            if(inst && view._worldSigns && view._worldSigns.group === grp){
+              grp.add(inst);
+            }
+          });
+        })(p);
+      }
     });
 
     var postsMerged = typeof reef3dMerge === 'function' && view.rig

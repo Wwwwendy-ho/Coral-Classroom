@@ -200,10 +200,10 @@
         // Seat hat flush on the crown of Hermit's shell or Mochi's head (no floating gap)
         parts.hat.position.set(
           0,
-          name === 'hermit' ? (cb.min.y + ch * 0.86) : (cb.max.y - ch * 0.08),
-          name === 'hermit' ? (cb.min.z + (cb.max.z - cb.min.z) * 0.38) : 0.04
+          name === 'hermit' ? (cb.max.y - ch * 0.04) : (cb.max.y - ch * 0.24),
+          name === 'hermit' ? (cb.min.z + (cb.max.z - cb.min.z) * 0.36) : 0.02
         );
-        parts.hat.userData.size = Math.max(0.14, cw * 0.20);
+        parts.hat.userData.size = Math.max(0.18, cw * 0.24);
         body.add(parts.hat);
       }
       g.userData.has3D = true;
