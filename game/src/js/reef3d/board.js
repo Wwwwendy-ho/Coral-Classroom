@@ -5348,12 +5348,16 @@
     if(view.camPin){ view.cam.position.copy(view.camPin[0]); view.cam.lookAt(view.camPin[1]); }   // test helper: a fixed camera (see __reef3dCamPin)
     reef3dSailFade(view, calm);
     regionEncounterTick(view, now);
+    if(window.OpenWorld && OpenWorld.tick) OpenWorld.tick(view, now, dt);
     if(view.post && view.post.on){
       // Keep MP8 follow-camera vistas crisp & sharp (no blurry DoF on distant ? blocks, buildings, or arches).
       var fp = (view._fp || (view._fp = new THREE.Vector3())).copy(view.guide.position).project(view.cam), fy = Math.min(.8, Math.max(.2, (fp.y + 1) / 2)), zk = Math.min(1, view.zoomNow || 0);
       fy += (.5 - fy) * zk;
       view.post.U.focusY.value += (fy - view.post.U.focusY.value) * (calm ? 1 : .12);
       view.post.tilt = 0; view.post.band = .45 + zk * .15; view.post.extraTilt = 0;
+    }
+    if(window.TuningStudio && TuningStudio.applyFrame) TuningStudio.applyFrame(view, now, dt);
+    if(view.post && view.post.on){
       view.post.render(view.scene, view.cam);
     } else view.renderer.render(view.scene, view.cam);
     if(view.region && !regionEncounterActive(view)) regionPeopleTick(view, now);

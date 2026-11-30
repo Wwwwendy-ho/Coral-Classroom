@@ -224,6 +224,14 @@
 
   function stageFor(def){
     if(!def) return 0;
+    try {
+      if(typeof TuningStudio !== 'undefined' && TuningStudio && typeof TuningStudio.get === 'function'){
+        var ov = TuningStudio.get().signStage;
+        if(ov === '0' || ov === 0) return 0;
+        if(ov === '1' || ov === 1) return 1;
+        if(ov === '2' || ov === 2) return 2;
+      }
+    } catch(_e){}
     var maxR = 0, knownCount = 0;
     if(typeof Learner !== 'undefined' && typeof Learner.retrievability === 'function'){
       (def.keywords || []).forEach(function(kw){

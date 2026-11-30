@@ -1135,3 +1135,57 @@ body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; t
   .pa-stats{ grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
   .pa-tabs4 .rf-tab{ font-size:.68rem; padding:5px 2px; }
 }
+
+/* ---- Live Tuning Studio (Floating Zero-Overflow Control Drawer & Perf Pill) ---- */
+.ts-drawer{
+  position:fixed; top:60px; right:12px; z-index:9500;
+  width:min(94vw, 344px); max-height:calc(100vh - 76px);
+  display:flex; flex-direction:column; gap:7px;
+  padding:10px 12px; border-radius:18px;
+  background:rgba(255, 252, 244, .95); color:#2b1f12;
+  border:2px solid #d9c08c; box-shadow:0 14px 36px rgba(8, 24, 42, .34);
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+  overflow:hidden;
+}
+.ts-drawer button, .ts-drawer label, .ts-drawer output{ color:#2b1f12; }
+.ts-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.ts-title{ display:flex; flex-direction:column; gap:1px; min-width:0; }
+.ts-title b{ font:800 .96rem 'Baloo 2',system-ui,sans-serif; color:#135d63; line-height:1.1; }
+.ts-stats{ font:700 .68rem ui-monospace,SFMono-Regular,Menlo,monospace; color:#3b5e66; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ts-stats.warn{ color:#b8382c; }
+.ts-close{ width:28px; height:28px; flex:none; border:1.5px solid #d9c08c; border-radius:50%; background:#f7eed9; color:#2b1f12 !important; font-weight:800; cursor:pointer; display:grid; place-items:center; padding:0; }
+.ts-tabs{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:4px; }
+.ts-tab{ border:1.5px solid #e2d3b1; border-radius:10px; padding:5px 4px; background:#f7f1e1; color:#4f3212 !important; font:800 .74rem 'Baloo 2',system-ui,sans-serif; cursor:pointer; }
+.ts-tab.on{ background:#135d63; border-color:#0e474c; color:#ffffff !important; }
+.ts-body{ display:flex; flex-direction:column; gap:6px; overflow:hidden; }
+.ts-row{ display:grid; grid-template-columns:88px 1fr 44px; align-items:center; gap:6px; min-height:26px; font-size:.76rem; font-weight:700; }
+.ts-row-pills{ grid-template-columns:82px 1fr; }
+.ts-row-toggle{ grid-template-columns:1fr auto; }
+.ts-lbl{ color:#3b2b18; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ts-lbl small{ color:#6b5539; font-weight:600; font-size:.68rem; }
+.ts-range{ width:100%; margin:0; accent-color:#135d63; cursor:pointer; height:18px; }
+.ts-val{ text-align:right; font:700 .71rem ui-monospace,SFMono-Regular,Menlo,monospace; color:#135d63 !important; }
+.ts-pills{ display:flex; gap:3px; flex-wrap:nowrap; }
+.ts-pill{ flex:1 1 0; border:1.5px solid #dfd0ae; border-radius:8px; padding:4px 2px; background:#fff; color:#3b2b18 !important; font:800 .68rem system-ui,sans-serif; cursor:pointer; white-space:nowrap; }
+.ts-pill.on{ background:#1c8c93; border-color:#136b70; color:#ffffff !important; }
+.ts-toggle{ min-width:54px; border:1.5px solid #d5c49f; border-radius:999px; padding:4px 10px; background:#efe5cb; color:#4f3212 !important; font:800 .72rem system-ui,sans-serif; cursor:pointer; }
+.ts-toggle.on{ background:#2b8c6b; border-color:#1f6d52; color:#ffffff !important; }
+.ts-foot{ display:flex; gap:6px; padding-top:3px; border-top:1px solid #eadcc0; }
+.ts-btn{ flex:1 1 0; border:1.5px solid #d9c08c; border-radius:10px; padding:6px 8px; background:#f5ebd4; color:#4f3212 !important; font:800 .75rem 'Baloo 2',system-ui,sans-serif; cursor:pointer; }
+.ts-btn.main{ background:#135d63; border-color:#0e474c; color:#ffffff !important; }
+.ts-perf-pill{
+  position:fixed; left:10px; bottom:10px; z-index:9490;
+  border:1.5px solid rgba(130,232,236,.45); border-radius:999px;
+  padding:4px 10px; background:rgba(8,26,42,.82); color:#e6fbff !important;
+  font:700 .70rem ui-monospace,SFMono-Regular,Menlo,monospace;
+  cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,.28);
+}
+.ts-perf-pill.warn{ border-color:#ff7e6b; color:#ffd7d0 !important; }
+@media (max-width:640px){
+  .ts-drawer{ top:auto; bottom:8px; left:8px; right:8px; width:auto; max-height:calc(100vh - 96px); padding:9px 10px; gap:6px; border-radius:16px; }
+  .ts-row{ grid-template-columns:80px 1fr 42px; min-height:24px; font-size:.73rem; }
+  .ts-row-pills{ grid-template-columns:72px 1fr; }
+  .ts-row-toggle{ grid-template-columns:1fr auto; }
+  .ts-pill{ font-size:.64rem; padding:3px 2px; }
+  .ts-btn{ padding:5px 6px; font-size:.72rem; }
+}

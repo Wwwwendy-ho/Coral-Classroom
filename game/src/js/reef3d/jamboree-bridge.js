@@ -227,6 +227,11 @@
           LanternFestival.open(typeof R3 !== 'undefined' ? R3.view : null);
         }
       });
+      addHidden('data-jmb-tune', 'Tuning Studio', function(){
+        if(window.TuningStudio && typeof TuningStudio.toggle === 'function'){
+          TuningStudio.toggle();
+        }
+      });
       var tb = addHidden('data-jmb-theme', 'Theme', function(){ toggleTheme(tb); });
       var mode = (window.WorldState && WorldState.get().cultureMode) || 'oceanic';
       tb.setAttribute('data-jmb-theme-mode', mode);

@@ -503,6 +503,7 @@
     ['[data-jmb-festival]', 'sparkle', 'Lantern Festival', 'play'],
     ['[data-jmb-cam]', 'sparkle', 'Shell camera', 'play'],
     ['#askBtn', 'ask', function(b){ return b.getAttribute('aria-label') || 'Ask Shelly'; }, 'play'],
+    ['[data-jmb-tune]', 'settings', 'Tune', 'util'],
     ['[data-act="open-settings"]', 'settings', 'Settings', 'util'],
     ['[data-act="switch-profile"]', 'profiles', 'Switch profile', 'util'],
     ['.done-btn[data-act="exit-manager"]', 'check', 'Done editing', 'util']
