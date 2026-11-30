@@ -1189,3 +1189,57 @@ body.reef-calm .r3-cine, body.reef-calm .r3-cine *{ animation:none !important; t
   .ts-pill{ font-size:.64rem; padding:3px 2px; }
   .ts-btn{ padding:5px 6px; font-size:.72rem; }
 }
+
+/* ---- Seamless 8-Island Open-World Archipelago HUD (Zero-Overflow Desktop & iPhone XS) ---- */
+.r3-sea-quick-row{ display:flex; gap:6px; align-items:stretch; }
+.r3-sea-quick-row .r3-sea-quick{ flex:1 1 0; padding:6px 8px; font-size:.76rem; }
+.r3-sea-quick-row .r3-sea-quick.ow{ background:#135d63; color:#fff; border-color:#0e474c; }
+
+.ow-hud{
+  position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:9460;
+  display:flex; flex-direction:column; align-items:center; gap:5px;
+  max-width:calc(100vw - 16px); pointer-events:none;
+}
+.ow-pill, .ow-jump{ pointer-events:auto; }
+.ow-pill{
+  display:flex; align-items:center; gap:6px; flex-wrap:nowrap;
+  padding:6px 10px; border-radius:999px;
+  background:rgba(255, 252, 244, .94); color:#2b1f12;
+  border:2px solid #d9c08c; box-shadow:0 8px 24px rgba(8, 24, 42, .28);
+  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+}
+.ow-badge{ font:800 .80rem 'Baloo 2',system-ui,sans-serif; color:#135d63; white-space:nowrap; }
+.ow-btn{
+  border:1.5px solid #d9c08c; border-radius:999px; padding:4px 10px;
+  background:#f5ebd4; color:#4f3212 !important;
+  font:800 .74rem 'Baloo 2',system-ui,sans-serif; cursor:pointer; white-space:nowrap;
+}
+.ow-btn.main{ background:#135d63; border-color:#0e474c; color:#ffffff !important; }
+.ow-btn.exit{ background:#ffe8e2; border-color:#e4a89a; color:#8c2d1f !important; }
+.ow-jump{
+  display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:5px;
+  padding:8px; border-radius:16px; width:min(94vw, 460px);
+  background:rgba(255, 252, 244, .96); border:2px solid #d9c08c;
+  box-shadow:0 12px 30px rgba(8, 24, 42, .32);
+}
+.ow-jump[hidden]{ display:none; }
+.ow-jump-btn{
+  display:flex; flex-direction:column; align-items:center; gap:1px;
+  border:1.5px solid #e2d3b1; border-radius:11px; padding:6px 4px;
+  background:#fff; color:#2b1f12 !important; cursor:pointer;
+  font:800 .72rem 'Baloo 2',system-ui,sans-serif;
+}
+.ow-jump-btn small{ font:700 .64rem system-ui,sans-serif; color:#5e4930; }
+.ow-hint{
+  padding:2px 10px; border-radius:999px;
+  background:rgba(8, 26, 42, .68); color:#e6fbff;
+  font:700 .68rem system-ui,sans-serif; white-space:nowrap;
+}
+@media (max-width:640px){
+  .ow-hud{ top:56px; }
+  .ow-pill{ padding:5px 8px; gap:4px; max-width:calc(100vw - 14px); }
+  .ow-badge{ font-size:.72rem; max-width:136px; overflow:hidden; text-overflow:ellipsis; }
+  .ow-btn{ padding:4px 7px; font-size:.69rem; }
+  .ow-jump{ grid-template-columns:repeat(2, minmax(0, 1fr)); width:min(94vw, 340px); padding:7px; gap:5px; }
+  .ow-hint{ font-size:.62rem; max-width:calc(100vw - 24px); overflow:hidden; text-overflow:ellipsis; }
+}

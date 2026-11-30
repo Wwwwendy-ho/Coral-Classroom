@@ -5,22 +5,25 @@
      starts it, and the icon on its button). Story Lagoon (lagoon.js) was the first, Harbor Town (town.js) the second, Echo Caves (caves.js) the third, Pattern Reef (patterns.js) the fourth, Bottle Beach (beach.js) the fifth and the Lighthouse (light.js) the sixth. Only profiles with a language
      course see it for now (reefCourseOn). Tapping an island shows its card; Coral Cove's card leads back to the
      board's own map. */
+  // Non-symmetric Sanho Bay Crescent Geography (mirrors OpenWorld 3D coordinates 1:1!)
+  // Mainland bay curves NW (Story Lagoon) -> W (Harbor Town + Pattern Pier jetty) -> NE (Echo Caves),
+  // opening south past Coral Cove shoal, SW Bottle Beach spit, SE Lighthouse headland, and deep-water Captain's Deck.
   var REEF_REGIONS = [
-    { id:'cove', say:'Coral Cove, for vocabulary and memory.', name:'Coral Cove', teaches:'Vocabulary and memory', x:150, y:198, open:true,
+    { id:'cove', say:'Coral Cove, for vocabulary and memory.', name:'Coral Cove', teaches:'Vocabulary and memory', x:154, y:244, open:true,
       about:'The flashcard reef. Every word you meet anywhere ends up here, reviewed just when you are about to forget it.' },
-    { id:'deck', say:'Captain\'s Deck, for your plan and progress.', name:'Captain\'s Deck', teaches:'Plan and progress', x:150, y:58, open:true, go:'openCaptain', icon:'anchor',
+    { id:'deck', say:'Captain\'s Deck, for your plan and progress.', name:'Captain\'s Deck', teaches:'Plan and progress', x:202, y:336, open:true, go:'openCaptain', icon:'anchor',
       about:'Today\'s voyage, your course with its dates, checkpoints, and what you can now do.' },
-    { id:'lagoon', say:'Story Lagoon, for listening and reading.', name:'Story Lagoon', teaches:'Listening and reading', x:62, y:124, open:true, go:'openLagoon', icon:'story',
+    { id:'lagoon', say:'Story Lagoon, for listening and reading.', name:'Story Lagoon', teaches:'Listening and reading', x:68, y:76, open:true, go:'openLagoon', icon:'story',
       about:'Short stories and conversations made from words you know, to listen to first and then read.' },
-    { id:'caves', say:'Echo Caves, for pronunciation.', name:'Echo Caves', teaches:'Pronunciation', x:238, y:124, open:true, go:'openCaves', icon:'mic',
+    { id:'caves', say:'Echo Caves, for pronunciation.', name:'Echo Caves', teaches:'Pronunciation', x:234, y:80, open:true, go:'openCaves', icon:'mic',
       about:'The sounds you mix up, the sound rules of Korean, and shadowing the voice with your pitch shown beside it.' },
-    { id:'town', say:'Harbor Town, for conversation.', name:'Harbor Town', teaches:'Conversation', x:52, y:252, open:true, go:'openTown', icon:'talk',
+    { id:'town', say:'Harbor Town, for conversation.', name:'Harbor Town', teaches:'Conversation', x:58, y:176, open:true, go:'openTown', icon:'talk',
       about:'Townsfolk for each part of your trip: a cafe, a taxi, a shop, the hotel and a new friend. Listen, then answer in Korean.' },
-    { id:'reef', say:'Pattern Pier, for grammar.', name:'Pattern Pier', teaches:'Grammar', x:248, y:252, open:true, go:'openPatterns', icon:'sentence',
-      about:'A painted wooden pier over harbor water. Build Korean sentence patterns one piece at a time.' },
-    { id:'beach', say:'Bottle Beach, for writing.', name:'Bottle Beach', teaches:'Writing', x:92, y:340, open:true, go:'openBeach', icon:'bottle',
+    { id:'reef', say:'Pattern Pier, for grammar.', name:'Pattern Pier', teaches:'Grammar', x:138, y:162, open:true, go:'openPatterns', icon:'sentence',
+      about:'A painted wooden pier jutting straight out of Harbor Town over calm shallows. Build Korean sentence patterns one piece at a time.' },
+    { id:'beach', say:'Bottle Beach, for writing.', name:'Bottle Beach', teaches:'Writing', x:64, y:316, open:true, go:'openBeach', icon:'bottle',
       about:'Messages in bottles, a travel journal, and a pen-pal who writes back.' },
-    { id:'light', say:'The Lighthouse, for culture and real life.', name:'The Lighthouse', teaches:'Culture and real life', x:210, y:340, open:true, go:'openLight', icon:'lighthouse', openAs:'the Lighthouse',
+    { id:'light', say:'The Lighthouse, for culture and real life.', name:'The Lighthouse', teaches:'Culture and real life', x:246, y:228, open:true, go:'openLight', icon:'lighthouse', openAs:'the Lighthouse',
       about:'Real menus, signs and tickets, and the manners that go with them.' }
   ];
   // Hand-illustrated 2.5D game-cartography mini-islands & bespoke coastline silhouettes (Wind Waker / Mario Party style — ZERO identical ovals!)
@@ -146,7 +149,10 @@
         '<span><b>' + (sum.known || 0) + '</b><small>Mastered</small></span>' +
         '<span><b>' + hearts + ' ♥</b><small>Town hearts</small></span>' +
       '</div>' +
-      (nextObj ? '<button type="button" class="r3-btn r3-sea-quick" data-sea-go="' + nextObj.id + '">' + ccIcon(nextObj.icon || 'anchor') + ' ' + (recObj ? ('Focus next: ' + esc(recObj.name)) : ('Sail to ' + esc(nextObj.name))) + '</button>' : '') +
+      '<div class="r3-sea-quick-row">' +
+        (nextObj ? '<button type="button" class="r3-btn r3-sea-quick" data-sea-go="' + nextObj.id + '">' + ccIcon(nextObj.icon || 'anchor') + ' ' + (recObj ? ('Next: ' + esc(recObj.name)) : ('Sail: ' + esc(nextObj.name))) + '</button>' : '') +
+        '<button type="button" class="r3-btn r3-sea-quick ow" data-sea-openworld>' + ccIcon('island') + ' Free Swim</button>' +
+      '</div>' +
     '</div>';
   }
   function reefSeaHTML(view){
@@ -171,8 +177,8 @@
         '<path d="M0 208 H320 M160 0 V410 M24 72 L296 344 M296 72 L24 344"/>' +
         '<circle cx="160" cy="208" r="118"/>' +
       '</g>';
-    // Organic curving archipelago voyage sea-lanes connecting neighboring islands (like Wind Waker / Mario World!)
-    var pairs = [['cove','deck'],['cove','lagoon'],['cove','caves'],['cove','town'],['cove','reef'],['lagoon','deck'],['deck','caves'],['lagoon','town'],['town','beach'],['beach','light'],['light','reef'],['reef','caves']];
+    // Organic curving Sanho Bay crescent sea-lanes matching OpenWorld.CHANNELS
+    var pairs = [['cove','reef'],['reef','town'],['town','lagoon'],['town','beach'],['cove','beach'],['cove','caves'],['cove','light'],['cove','deck'],['light','deck'],['lagoon','caves']];
     var byId = {}; REEF_REGIONS.forEach(function(r){ byId[r.id] = r; });
     var routes = pairs.map(function(pr, idx){
       var a = byId[pr[0]], b = byId[pr[1]]; if(!a || !b) return '';

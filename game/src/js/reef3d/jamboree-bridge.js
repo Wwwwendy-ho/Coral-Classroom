@@ -67,6 +67,7 @@
       try { if(window.JamboreeRegions && JamboreeRegions.dispose) JamboreeRegions.dispose(view); } catch(e){}
       try { if(window.JamboreePlay && JamboreePlay.dispose) JamboreePlay.dispose(view); } catch(e){}
       try { if(window.CoveCustomizer && CoveCustomizer.dispose) CoveCustomizer.dispose(view); } catch(e){}
+      try { if(window.OpenWorld && OpenWorld.dispose) OpenWorld.dispose(view); } catch(e){}
     }
 
     function onInteriorBegin(view, e){

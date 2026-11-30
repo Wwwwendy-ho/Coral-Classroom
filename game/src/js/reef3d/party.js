@@ -906,6 +906,7 @@
       var place = e.target.closest('[data-r3-select]'); if(place) return selectPlace(+place.dataset.r3Select);
       var tb = e.target.closest('[data-sea-tab]'); if(tb) return tab(tb.dataset.seaTab);
       var sg = e.target.closest('[data-sea-go]'); if(sg){ cleanupMap(); return reefSeaGo(ov, sg.dataset.seaGo); }
+      if(e.target.closest('[data-sea-openworld]')){ close(); if(window.OpenWorld && OpenWorld.setEnabled) OpenWorld.setEnabled(true, view); return; }
       if(e.target.closest('[data-r3-deck]')){ cleanupMap(); return reefSeaGo(ov, 'deck'); }
       var isle = e.target.closest('[data-sea]'); if(isle) return reefSeaInfo(ov, isle.dataset.sea, true);
       if(e.target.closest('[data-r3-close]') || e.target === ov) close();

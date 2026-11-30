@@ -5323,7 +5323,7 @@
       var wantVis = occludes ? 0 : 1;
       s.qVis = s.qVis == null || calm ? wantVis : s.qVis + (wantVis - s.qVis) * Math.min(1, (dt || .016) * 10);
       if(Math.abs(wantVis - s.qVis) < .01) s.qVis = wantVis;
-      s.qb.visible = !(view.encounter && view.encounter.interior) && !(view.dice && view.dice.here === s) && s.qVis > .02;
+      s.qb.visible = !(window.OpenWorld && OpenWorld.isEnabled && OpenWorld.isEnabled()) && !(view.encounter && view.encounter.interior) && !(view.dice && view.dice.here === s) && s.qVis > .02;
       s.qb.scale.setScalar(Math.max(.001, s.qVis));
     });
     // Keep it light on the iPad: full speed while something is moving, half speed when it's calm,
