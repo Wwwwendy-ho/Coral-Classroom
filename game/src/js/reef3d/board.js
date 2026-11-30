@@ -138,11 +138,13 @@
     var sortedGaps = s.gaps.slice().sort(function(a, b){ return a - b; });
     var p95Ms = sortedGaps.length ? sortedGaps[Math.min(sortedGaps.length - 1, Math.floor(sortedGaps.length * 0.95))] : 0;
     try {
-      window.__ccBuild = '2026-11-29-perf2';
+      window.__ccBuild = '2026-11-29-perf3';
       var infoR = view.renderer && view.renderer.info ? view.renderer.info.render : null;
+      var gpuMs = view._gpuMs != null ? +view._gpuMs.toFixed(1) : null;
       window.__ccPerf = {
         build: window.__ccBuild,
         fps: view.fps,
+        gpuMs: gpuMs,
         avgMs: +(span / Math.max(1, s.n)).toFixed(2),
         p95Ms: +p95Ms.toFixed(2),
         dropped: s.dropped,
@@ -159,7 +161,7 @@
           pill.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:99999;background:rgba(8,20,38,.82);color:#8efdf6;font:600 11px/1.3 monospace;padding:4px 8px;border-radius:8px;pointer-events:none;border:1px solid rgba(142,253,246,.3)';
           document.body.appendChild(pill);
         }
-        pill.textContent = window.__ccPerf.fps + 'fps · ' + Math.round(window.__ccPerf.tris/1000) + 'k tris · ' + window.__ccPerf.calls + 'dc · dpr ' + window.__ccPerf.dpr + ' · ' + window.__ccBuild;
+        pill.textContent = window.__ccPerf.fps + 'fps' + (gpuMs != null ? ' · ' + gpuMs + 'ms gpu' : '') + ' · ' + Math.round(window.__ccPerf.tris/1000) + 'k tris · ' + window.__ccPerf.calls + 'dc · q' + window.__ccPerf.q + ' · dpr ' + window.__ccPerf.dpr + ' · ' + window.__ccBuild;
       }
     } catch(e){}
     s.n = 0; s.t0 = now; s.dropped = 0; s.gaps.length = 0;
@@ -5343,7 +5345,7 @@
     // and shadows recalculated only while Shelly moves or now and then for the fish.
     view.frameN = (view.frameN || 0) + 1;
     var shBusy = view.moving || !!view.dice;
-    if(view.renderer.shadowMap.enabled && (view.frameN === 2 || (shBusy && view.frameN % 6 === 0) || view.frameN % 48 === 0)) view.renderer.shadowMap.needsUpdate = true;
+    if(view.renderer.shadowMap.enabled && (view.frameN === 2 || (shBusy && view.frameN % 12 === 0) || view.frameN % 90 === 0)) view.renderer.shadowMap.needsUpdate = true;
     if(view.camPan && !calm){
       var cp0 = view.camPan, cpk = Math.min(1, (now - cp0.t0) / cp0.dur);
       if(cpk >= 1){ view.camPan = null; }
@@ -5498,31 +5500,69 @@
     if(!view || !space || reefCalm()) return;
     view.camPan = { t0: performance.now(), dur: durMs || 1800, space: space };
   }
+  function reef3dGpuReady(view, now){
+    var r = view && view.renderer;
+    var gl = r && typeof r.getContext === 'function' ? r.getContext() : null;
+    if(!gl || typeof gl.fenceSync !== 'function' || !gl.SYNC_GPU_COMMANDS_COMPLETE) return true;
+    var syncs = view._gpuSyncs || (view._gpuSyncs = []);
+    while(syncs.length){
+      var item = syncs[0];
+      var status = gl.getSyncParameter(item.sync, gl.SYNC_STATUS);
+      if(status === gl.SIGNALED || now - item.t > 250){
+        gl.deleteSync(item.sync);
+        syncs.shift();
+        var dur = Math.max(0, now - item.t);
+        view._gpuMs = view._gpuMs == null ? dur : view._gpuMs * .8 + dur * .2;
+      } else {
+        break;
+      }
+    }
+    return syncs.length < 2;
+  }
+  function reef3dGpuFence(view, now){
+    var r = view && view.renderer;
+    var gl = r && typeof r.getContext === 'function' ? r.getContext() : null;
+    if(!gl || typeof gl.fenceSync !== 'function' || !gl.SYNC_GPU_COMMANDS_COMPLETE) return;
+    var syncs = view._gpuSyncs || (view._gpuSyncs = []);
+    var sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if(sync){ syncs.push({ sync: sync, t: now }); gl.flush(); }
+  }
+  function reef3dGpuCleanup(view){
+    var r = view && view.renderer;
+    var gl = r && typeof r.getContext === 'function' ? r.getContext() : null;
+    var syncs = view && view._gpuSyncs;
+    if(syncs && syncs.length){
+      if(gl && typeof gl.deleteSync === 'function'){
+        for(var i = 0; i < syncs.length; i++) gl.deleteSync(syncs[i].sync);
+      }
+      syncs.length = 0;
+    }
+  }
   function reef3dLoop(view){
     if(view.raf) return;
     var firstTick = true;
     function tick(now){
-      if(!document.body.contains(view.wrap)){ view.raf = null; if(view._sizeObs){ try{ view._sizeObs.disconnect(); }catch(e){} view._sizeObs = null; } if(view._onWinResize){ window.removeEventListener('resize', view._onWinResize); view._onWinResize = null; } view._sizeObsInit = false; view._wrapW = 0; view._wrapH = 0; view._sizeDirty = true; if(window.WorldSigns && typeof window.WorldSigns.dispose === 'function') window.WorldSigns.dispose(view); if(window.JamboreeBridge && JamboreeBridge.onDispose) JamboreeBridge.onDispose(view); if(view._tileEnvRT && view._tileEnvRT.dispose){ view._tileEnvRT.dispose(); view._tileEnvRT = null; } reef3dAmbience(view, false); if(!document.querySelector('.r3')) document.body.classList.remove('r3-full'); return; }
+      if(!document.body.contains(view.wrap)){ view.raf = null; reef3dGpuCleanup(view); if(view._sizeObs){ try{ view._sizeObs.disconnect(); }catch(e){} view._sizeObs = null; } if(view._onWinResize){ window.removeEventListener('resize', view._onWinResize); view._onWinResize = null; } view._sizeObsInit = false; view._wrapW = 0; view._wrapH = 0; view._sizeDirty = true; if(window.WorldSigns && typeof window.WorldSigns.dispose === 'function') window.WorldSigns.dispose(view); if(window.JamboreeBridge && JamboreeBridge.onDispose) JamboreeBridge.onDispose(view); if(view._tileEnvRT && view._tileEnvRT.dispose){ view._tileEnvRT.dispose(); view._tileEnvRT = null; } reef3dAmbience(view, false); if(!document.querySelector('.r3')) document.body.classList.remove('r3-full'); return; }
       if(firstTick){ firstTick = false; view.lastT = now; view.drawNext = now; }
       view.tick = (view.tick || 0) + 1;
       if(window.__reefTx && !window.__reefTxLive){ if(view.qs) view.qs.hold = now + 800; view.drawNext = null; }
       else {
         var fps = (view.moving || view.dice || view.emote || !view.idle) ? 60 : (view.every === 2 ? 30 : 60);
-        if(reef3dDrawDue(view, now, fps)){ reef3dFrame(view, now); reef3dQTick(view, now); }
+        if(reef3dDrawDue(view, now, fps) && reef3dGpuReady(view, now)){ reef3dFrame(view, now); reef3dGpuFence(view, now); reef3dQTick(view, now); }
       }
       view.raf = requestAnimationFrame(tick);
     }
     view.raf = requestAnimationFrame(tick);
   }
-  // Time-based pacing stays at 30fps on a 30Hz Low Power Mode display. Skipping
-  // every other callback would halve that display to 15fps.
+  // Time-based pacing stays at 30fps on a 30Hz Low Power Mode display and caps 120-240Hz displays at 60fps
+  // so high-refresh laptops do not flood the GPU queue with 170+ frames/sec.
   function reef3dDrawDue(view, now, fps){
-    if(fps >= 60){ view.drawFps = 60; view.drawNext = now; return true; }
     if(view.drawFps !== fps || view.drawNext == null){ view.drawFps = fps; view.drawNext = now; }
-    if(now + 3.5 < view.drawNext) return false;
+    var slack = fps >= 60 ? 3.0 : 3.5;
+    if(now + slack < view.drawNext) return false;
     var step = 1000 / fps;
     view.drawNext += step;
-    if(view.drawNext < now + 3.5) view.drawNext = now + step;
+    if(view.drawNext < now + slack) view.drawNext = now + step;
     return true;
   }
 

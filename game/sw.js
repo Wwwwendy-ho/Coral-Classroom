@@ -1,6 +1,6 @@
 /* Coral Cove offline support: keeps a copy of the app's files so it still opens without Wi-Fi.
    Network first, so a new upload to GitHub shows up the next time the iPad is online. */
-var CACHE = 'coral-classroom-20261129-v61-perf60-xs';
+var CACHE = 'coral-classroom-20261129-v62-perf60-sync';
 var FILES = [
   './', 'index.html',
   'assets/models/crafted-shelly-view.glb', 'assets/models/crafted-lumi-view.glb',

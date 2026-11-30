@@ -928,15 +928,19 @@
     // Occasional shadow updates, as on the board, to keep the iPad cool.
     view.frameN = (view.frameN || 0) + 1;
     if(view.frameN % (view.every === 2 ? 6 : 12) === 0 || view.frameN < 4) view.renderer.shadowMap.needsUpdate = true;
-    if(!view.post){ view.post = reef3dPost(view.renderer, view.night); if(view.post){ view.post.on = reef3dPostWanted(R3.q); view.post.band = view.portrait ? .32 : .26; view.post.U.focusY.value = view.portrait ? .35 : .38; } }   // the same look as the board (post.js)
-    if(view.post) view.post.render(view.scene, view.cam); else view.renderer.render(view.scene, view.cam);
+    var wantPost = typeof location !== 'undefined' && /[?&]post=1\b/.test(location.search);
+    if(wantPost && !view.post){ view.post = reef3dPost(view.renderer, view.night); if(view.post){ view.post.on = reef3dPostWanted(R3.q); view.post.band = view.portrait ? .32 : .26; view.post.U.focusY.value = view.portrait ? .35 : .38; } }
+    if(view.post && view.post.on) view.post.render(view.scene, view.cam); else view.renderer.render(view.scene, view.cam);
   }
   function reefLobbyLoop(view){
     if(view.raf) return;
     function tick(now){
-      if(!document.body.contains(view.wrap)){ view.raf = null; if(!app.querySelector('.lock-screen .profile-grid')) document.body.classList.remove('r3-lobby'); return; }
+      if(!document.body.contains(view.wrap)){ view.raf = null; if(typeof reef3dGpuCleanup === 'function') reef3dGpuCleanup(view); if(!app.querySelector('.lock-screen .profile-grid')) document.body.classList.remove('r3-lobby'); return; }
       view.tick = (view.tick || 0) + 1;
-      if(view.tick % (view.every || 1) === 0){ reefLobbyFrame(view, now); reef3dQTick(view, now); }
+      var fps = view.every === 2 ? 30 : 60;
+      var due = typeof reef3dDrawDue === 'function' ? reef3dDrawDue(view, now, fps) : (view.tick % (view.every || 1) === 0);
+      var ready = typeof reef3dGpuReady !== 'function' || reef3dGpuReady(view, now);
+      if(due && ready){ reefLobbyFrame(view, now); if(typeof reef3dGpuFence === 'function') reef3dGpuFence(view, now); reef3dQTick(view, now); }
       view.raf = requestAnimationFrame(tick);
     }
     view.raf = requestAnimationFrame(tick);
